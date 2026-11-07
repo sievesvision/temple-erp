@@ -223,7 +223,7 @@
             <tr>
               <td><strong>{{ $don->source ?? 'Anonymous' }}</strong></td>
               <td class="text-success fw-bold">{{ $temple['currency'] }} {{ number_format($don->amount) }}</td>
-              <td>{{ $don->payment_mode ?? 'UPI' }}</td>
+              <td>{{ $don->payment_mode ?? 'N/A' }}</td>
               <td>{{ date('d M Y', strtotime($don->txn_date)) }}</td>
             </tr>
             @empty

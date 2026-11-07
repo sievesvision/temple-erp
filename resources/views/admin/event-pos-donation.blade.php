@@ -1295,7 +1295,7 @@
         // backend and DB everywhere else on this page) — only the on-screen label changes.
         const methodLabels = { 'EFT Terminal': 'Card' };
         function methodLabel(m) { return methodLabels[m] || m; }
-        const methodIcons = { Cash: 'bi-cash-coin', UPI: 'bi-phone-fill', 'Bank Transfer': 'bi-bank2', Cheque: 'bi-postcard-fill', 'EFT Terminal': 'bi-credit-card-2-front-fill', Stripe: 'bi-credit-card-fill' };
+        const methodIcons = { Cash: 'bi-cash-coin', 'Bank Transfer': 'bi-bank2', Cheque: 'bi-postcard-fill', 'EFT Terminal': 'bi-credit-card-2-front-fill', Stripe: 'bi-credit-card-fill' };
         // Fixed display order — Card, Bank Transfer, Cash, then anything else — rather than
         // whatever order the event's own configured method list happens to be in.
         const METHOD_DISPLAY_ORDER = ['EFT Terminal', 'Bank Transfer', 'Cash'];
@@ -2068,7 +2068,7 @@
         function submitGuestDonation(btn, amount, name, emailValue, mobileValue, transactionId, linklySessionId) {
             const today = new Date().toISOString().slice(0, 10);
             const body = new URLSearchParams();
-            // Cash, UPI and an EFT terminal all confirm the money on the spot, so those record
+            // Cash and an EFT terminal (card) both confirm the money on the spot, so those record
             // as Completed/Paid immediately. A Bank Transfer claim can't be verified at the
             // counter — it sits Pending until an admin checks the account and approves it,
             // same as the public donation form. Partial Pledge Payments: completing an
@@ -2134,7 +2134,7 @@
                         }
                         // Cash/Bank Transfer aren't verified on the spot by a terminal, so they
                         // get a clear center-screen confirmation instead of the quieter corner
-                        // toast (UPI/EFT Terminal already have their own on-screen confirmation —
+                        // toast (EFT Terminal already has its own on-screen confirmation —
                         // the terminal prompt/receipt view — so they keep the toast).
                         if (selectedMethod === 'Cash' || selectedMethod === 'Bank Transfer') {
                             showPosConfirm({

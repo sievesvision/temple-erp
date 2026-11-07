@@ -70,7 +70,7 @@ class DonationPaymentService
      * Terminal charge that has ALREADY happened on the physical device (POS completion
      * flow): that money is a real, irreversible fact by the time this runs, so refusing to
      * record it over a stale/rounded outstanding balance would be worse than allowing the
-     * overage. Every typed-amount path (admin Add Payment, Cash/Bank/UPI from the POS)
+     * overage. Every typed-amount path (admin Add Payment, Cash/Bank from the POS)
      * keeps the strict cap.
      */
     public static function recordPayment(string $donationType, int $donationId, array $fields, bool $allowOverage = false): DonationPayment

@@ -1781,7 +1781,7 @@
                                             </div>
                                             <div id="settingsPaymentMethodsList" style="{{ $eventMethodsOverride === null ? 'display:none;' : '' }}">
                                                 <div class="d-flex flex-wrap gap-3">
-                                                    @foreach(['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $method)
+                                                    @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $method)
                                                     <div class="form-check">
                                                         <input type="checkbox" name="enabled_payment_methods[]" value="{{ $method }}" class="form-check-input" id="settingsMethod{{ strtolower(str_replace(' ', '', $method)) }}"
                                                             {{ in_array($method, $eventMethodsOverride ?? $globalPaymentMethods, true) ? 'checked' : '' }}>
@@ -2285,7 +2285,7 @@
                                         {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
                                              picking any real option here is required unless Payment Status stays Pledge. --}}
                                         <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
-                                        @foreach(['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $mode)
+                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $mode)
                                             <option value="{{ $mode }}" {{ $row->payment_method === $mode ? 'selected' : '' }}>{{ $mode }}</option>
                                         @endforeach
                                     </select>
@@ -2398,7 +2398,7 @@
                                         {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
                                              picking any real option here is required unless Payment Status stays Pledge. --}}
                                         <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
-                                        @foreach(['Cash', 'UPI', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $method)
+                                        @foreach(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $method)
                                             <option value="{{ $method }}" {{ $row->payment_method === $method ? 'selected' : '' }}>{{ $method }}</option>
                                         @endforeach
                                     </select>
@@ -2454,7 +2454,7 @@
                                     <label class="form-label fw-semibold">Payment Method</label>
                                     {{-- EFT Terminal excluded — see addGuestPayment()'s own docblock. --}}
                                     <select name="payment_method" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'EFT Manual', 'Stripe'] as $mode)
+                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Manual', 'Stripe'] as $mode)
                                             <option value="{{ $mode }}">{{ $mode }}</option>
                                         @endforeach
                                     </select>
@@ -2507,7 +2507,7 @@
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Payment Method</label>
                                     <select name="payment_method" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'UPI', 'Bank', 'EFT Manual', 'Stripe'] as $method)
+                                        @foreach(['Cash', 'Bank', 'EFT Manual', 'Stripe'] as $method)
                                             <option value="{{ $method }}">{{ $method }}</option>
                                         @endforeach
                                     </select>
@@ -3486,7 +3486,7 @@
                 url = STORE_DEVOTEE_URL;
                 body.set('devotee_id', devoteeIdInput.value);
                 body.set('donation_date', donationDateDevoteeInput.value || new Date().toISOString().slice(0, 10));
-                // Devotee donations only accept Cash/UPI/Bank Transfer/Cheque — not sent at
+                // Devotee donations only accept Cash/Bank Transfer/Cheque — not sent at
                 // all for a pledge, since no method has been chosen yet.
                 if (!isPledge) { body.set('payment_mode', paymentSelect.value); }
                 body.set('purpose', purposeValue);
@@ -3503,7 +3503,7 @@
                 body.set('donation_date', donationDateInput.value || new Date().toISOString().slice(0, 10));
                 body.set('email', guestEmail);
                 body.set('mobile', guestMobile);
-                // Guest donations only accept Cash/UPI/Bank — translate the shared payment
+                // Guest donations only accept Cash/Bank — translate the shared payment
                 // method list's "Bank Transfer" label to the value this route actually
                 // accepts. Not sent at all for a pledge, since no method has been chosen yet.
                 if (!isPledge) {

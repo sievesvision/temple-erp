@@ -49,13 +49,13 @@ class KioskDevicesPageLayoutTest extends TestCase
     public function test_the_page_shows_payment_methods_and_module_details(): void
     {
         $admin = $this->admin();
-        KioskDeviceService::register('Donation Kiosk', null, 'tickets', null, null, ['Cash', 'UPI'], $admin);
+        KioskDeviceService::register('Donation Kiosk', null, 'tickets', null, null, ['Cash', 'Bank Transfer'], $admin);
 
         $response = $this->actingAs($admin)->get(route('admin.kiosk-devices.index'));
 
         $response->assertOk();
         $response->assertSee('Cash');
-        $response->assertSee('UPI');
+        $response->assertSee('Bank Transfer');
         $response->assertSee('Tickets');
     }
 }

@@ -156,7 +156,7 @@ class DonationController extends Controller
         $eventOptionsByEventId = $events->keyBy('event_id')->map(fn ($e) => $e->donationOptions);
 
         // Which payment methods show up in the "Log Devotee/Guest Donation" forms — set in
-        // System Settings > Donations & Payments. UPI is excluded by default.
+        // System Settings > Donations & Payments.
         $enabledPaymentMethods = json_decode(Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
 
         // Structured per-option breakdown for every donation, keyed "type:id" — lets the
@@ -578,7 +578,7 @@ class DonationController extends Controller
             }
             return $method !== '' ? $method : 'Unspecified';
         };
-        $preferredOrder = ['Cash', 'Bank Transfer', 'Stripe', 'UPI', 'Cheque'];
+        $preferredOrder = ['Cash', 'Bank Transfer', 'Stripe', 'Cheque'];
         $methodTotals = $paidRows->groupBy(fn ($r) => $normalizeMethod($r->payment_method))->map->sum('amount');
         $methodTotals = $methodTotals->sortBy(function ($total, $method) use ($preferredOrder) {
             $pos = array_search($method, $preferredOrder, true);
@@ -796,7 +796,7 @@ class DonationController extends Controller
             // 'EFT Manual' — portal-only, see storeGuestDonation()'s own identical note.
             // Not required when payment_status is Pledge — see storeGuestDonation()'s
             // identical note on payment_method.
-            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal,EFT Manual',
+            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank Transfer,Cheque,EFT Terminal,EFT Manual',
             'transaction_id' => 'nullable|string|max:100',
             'purpose' => 'nullable|string|max:255',
             'remarks' => 'nullable|string|max:2000',
@@ -1862,7 +1862,7 @@ class DonationController extends Controller
             'amount' => 'required|numeric|min:1',
             // Partial Pledge Payments at creation: the total being pledged, when it's more
             // than what's actually being paid right now (e.g. pledging $1000, paying $200
-            // today) — only meaningful alongside a real payment (Cash/UPI/EFT), never for
+            // today) — only meaningful alongside a real payment (Cash/Bank/EFT), never for
             // Pending/Pledge, which have no "amount paid now" to distinguish from their own
             // total. Defaults to, and is floored at, 'amount' itself in insertGuestDonationRecord().
             'pledge_amount' => 'nullable|numeric|min:1',
@@ -1873,7 +1873,7 @@ class DonationController extends Controller
             // EFT Terminal charge flow, so there's no gateway ledger row to link it to.
             // Not required when payment_status is Pledge — a pledge is just a donor's
             // commitment to pay later, with no method chosen yet.
-            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,UPI,Bank,EFT Terminal,EFT Manual',
+            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank,EFT Terminal,EFT Manual',
             'transaction_id' => 'nullable|string|max:100',
             // Bank/cheque details are a convenience field, not a requirement — an admin
             // recording a donation from a bank statement or receipt may not have every
@@ -1979,7 +1979,7 @@ class DonationController extends Controller
         $validated = $request->validate([
             'event_id' => 'nullable|exists:events,event_id',
             'amount' => 'required|numeric|min:1',
-            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal,EFT Manual,Stripe',
+            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank Transfer,Cheque,EFT Terminal,EFT Manual,Stripe',
             'payment_status' => 'required|string|in:Paid,Pending,Partially Paid,Pledge,Cancelled,Failed,Refunded',
             'transaction_id' => 'nullable|string|max:100',
             'purpose' => 'nullable|string|max:255',
@@ -2128,7 +2128,7 @@ class DonationController extends Controller
             'amount' => 'required|numeric|min:1',
             'purpose' => 'required|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
-            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,UPI,Bank,EFT Terminal,EFT Manual,Stripe',
+            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank,EFT Terminal,EFT Manual,Stripe',
             'payment_status' => 'required|string|in:Paid,Pending,Partially Paid,Pledge,Cancelled,Failed,Refunded',
             'transaction_id' => 'nullable|string|max:100',
             'donation_date' => 'required|date',
@@ -2474,7 +2474,7 @@ class DonationController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:Cash,UPI,Bank,EFT Manual,Stripe',
+            'payment_method' => 'required|string|in:Cash,Bank,EFT Manual,Stripe',
             'payment_status' => 'required|string|in:Pending,Completed',
             'transaction_id' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:2000',
@@ -2524,7 +2524,7 @@ class DonationController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:Cash,UPI,Bank Transfer,Cheque,EFT Manual,Stripe',
+            'payment_method' => 'required|string|in:Cash,Bank Transfer,Cheque,EFT Manual,Stripe',
             'payment_status' => 'required|string|in:Pending,Completed',
             'transaction_id' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:2000',
@@ -2558,7 +2558,7 @@ class DonationController extends Controller
      * Completes an existing Pending/Pledge/Partially Paid guest donation from the POS —
      * Partial Pledge Payments' own browser-driven completion path, reached via
      * event-pos-donation.blade.php's submitGuestDonation() whenever currentEditDonationId
-     * is set (Cash/Bank Transfer/UPI directly, EFT Terminal via Linkly's own poll-success
+     * is set (Cash/Bank Transfer directly, EFT Terminal via Linkly's own poll-success
      * callback). Deliberately distinct from updateGuestDonation() — that one is the admin's
      * manual field-correction form (donor name, dates, etc); this always records a NEW
      * payment event via DonationPaymentService::recordPayment() rather than overwriting the
@@ -2582,7 +2582,7 @@ class DonationController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:Cash,UPI,Bank,EFT Terminal,EFT Manual,Stripe',
+            'payment_method' => 'required|string|in:Cash,Bank,EFT Terminal,EFT Manual,Stripe',
             'payment_status' => 'required|string|in:Pending,Completed',
             'transaction_id' => 'nullable|string|max:100',
             // Set only for an EFT Terminal payment via Linkly — links this payment back to
@@ -2616,7 +2616,7 @@ class DonationController extends Controller
 
         $this->linkLedgerToDonation($linklySessionId, 'guest', (int) $id);
         // wasRecentlyCreated — see createDonationIfApprovedPurchaseUnrecorded()'s identical
-        // note; Cash/Bank/UPI completions reach here too, but those never retry with the
+        // note; Cash/Bank completions reach here too, but those never retry with the
         // same transaction_id, so this only ever matters for the EFT/Linkly case.
         if ($payment->wasRecentlyCreated) {
             DonationReceiptService::sendForInstallment('guest', $payment);
@@ -3139,6 +3139,12 @@ class DonationController extends Controller
 
         $sessionId = $event->data->object->id ?? null;
         if (($event->type ?? null) === 'checkout.session.completed' && $sessionId) {
+            $metadata = (array) ($event->data->object->metadata ?? []);
+            if (($metadata['flow'] ?? null) === 'devotee_payment') {
+                app(DevoteeController::class)->confirmDevoteeStripePayment($metadata, $sessionId);
+                return response('OK', 200);
+            }
+
             [$table, $donation] = $this->findStripeDonationByTransactionId($sessionId);
 
             if ($table && $donation) {

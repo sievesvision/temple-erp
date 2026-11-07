@@ -219,7 +219,7 @@
                     </div>
                     <div class="mb-1">
                         <label class="form-label fw-semibold">Payment Methods <span class="text-muted fw-normal">(optional — defaults to the global enabled methods)</span></label>
-                        @foreach(['Cash','UPI','Bank Transfer','Cheque','EFT Terminal'] as $method)
+                        @foreach(['Cash','Bank Transfer','Cheque','EFT Terminal'] as $method)
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="{{ $method }}" id="pm-{{ Str::slug($method) }}">
                             <label class="form-check-label" for="pm-{{ Str::slug($method) }}">{{ $method }}</label>

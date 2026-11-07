@@ -589,63 +589,28 @@ class ChatController extends Controller
             return;
         }
 
-        // Confirm / Complete Payment Step
-        if ($state['step'] === 'payment') {
-            if ($normalizedInput === 'completed' || $normalizedInput === 'payment completed') {
-                $this->completePoojaBooking($sessionId, $state);
-            } else {
-                $this->sendBotMessage($sessionId, "Payment status not confirmed. Would you like to confirm payment or cancel booking?", [
-                    'options' => [
-                        ['label' => '✅ Payment Completed', 'value' => 'Completed'],
-                        ['label' => '❌ Cancel Booking', 'value' => 'Cancel Booking']
-                    ]
-                ]);
-            }
-        }
+        // The 'payment' step is now terminal (see showPoojaPaymentStep() below) — the
+        // booking is created there and the conversation state is cleared immediately, so
+        // this step is never actually re-entered. No handler needed here any more.
     }
 
     /**
-     * Show Payment QR and details.
+     * Creates the pooja booking as Pending (same shape as BookingController::storeBooking()'s
+     * own per-item insert) and hands the devotee a real "Pay Now" link into the Stripe
+     * Checkout flow — replaces the old UPI QR code + self-reported "Payment Completed"
+     * flow, which trusted the devotee's own word with no actual payment verification and
+     * confirmed the booking immediately regardless. The booking now only confirms once
+     * DevoteeController::confirmDevoteeStripePayment() verifies a real Stripe payment,
+     * exactly like the dashboard's own "Pay Now" button.
      */
     private function showPoojaPaymentStep($sessionId, $state)
     {
         $poojaFee = (float)$state['pooja_fee'];
         $shipping = ($state['booking_type'] === 'Online') ? (float)Setting::get('online_pooja_shipping_charge', '50.00') : 0.00;
         $totalAmount = $poojaFee + $shipping;
-
-        // Save calculated values in state
-        $state['shipping_charge'] = $shipping;
-        $state['total_amount'] = $totalAmount;
-        $state['step'] = 'payment';
-        session(['chatbot_booking_state' => $state]);
-
-        $summary = "📋 **Booking Summary**:\nPooja: **{$state['pooja_name']}**\nDate: **{$state['booking_date']}**\nTime: **{$state['booking_time']}**\nType: **{$state['booking_type']}**\n";
-        if ($state['booking_type'] === 'Online') {
-            $summary .= "Address: *{$state['delivery_address']}*\n";
-        }
         $currencyCode = Setting::get('currency_code', 'AUD');
-        $summary .= "\n**Payment Details**:\nPooja Fee: {$currencyCode} " . number_format($poojaFee, 2) . "\nShipping Fee: {$currencyCode} " . number_format($shipping, 2) . "\n**Total Amount: {$currencyCode} " . number_format($totalAmount, 2) . "**\n\nPlease scan the QR code to complete the UPI payment:";
 
-        // Send payment details and QR trigger metadata
-        $this->sendBotMessage($sessionId, $summary, [
-            'payment_qr' => true,
-            'qr_amount' => $totalAmount,
-            'qr_payee' => Setting::get('temple_name', 'Golden Temple'),
-            'options' => [
-                ['label' => '✅ Payment Completed', 'value' => 'Completed'],
-                ['label' => '❌ Cancel Booking', 'value' => 'Cancel Booking']
-            ]
-        ]);
-    }
-
-    /**
-     * Create the real Pooja Booking in database.
-     */
-    private function completePoojaBooking($sessionId, $state)
-    {
         $userId = Auth::id();
-
-        // Get devotee record
         $devotee = DB::table('devotees')->where('user_id', $userId)->first();
         if (!$devotee) {
             $this->sendBotMessage($sessionId, "An error occurred: Devotee profile not found. Please contact support.");
@@ -655,10 +620,8 @@ class ChatController extends Controller
 
         DB::beginTransaction();
         try {
-            // Priest Assignment
             $assignedPriestId = $this->autoAssignPriest($state['pooja_id'], $state['booking_date'], $state['booking_time']);
-            
-            // Create Pooja Booking record
+
             $bookingId = DB::table('pooja_bookings')->insertGetId([
                 'devotee_id' => $devotee->devotee_id,
                 'pooja_id' => $state['pooja_id'],
@@ -667,61 +630,62 @@ class ChatController extends Controller
                 'booking_time' => $state['booking_time'],
                 'booking_type' => $state['booking_type'],
                 'delivery_address' => $state['delivery_address'],
-                'shipping_charge' => $state['shipping_charge'],
-                'amount' => $state['pooja_fee'],
+                'shipping_charge' => $shipping,
+                'amount' => $poojaFee,
                 'discount_amount' => 0.00,
-                'total_amount' => $state['total_amount'],
-                'payment_method' => 'UPI',
-                'payment_status' => 'Paid',
-                'booking_status' => 'Confirmed',
+                'total_amount' => $totalAmount,
+                'payment_method' => 'Stripe',
+                'payment_status' => 'Pending',
+                'booking_status' => 'Pending',
                 'created_at' => now(),
                 'updated_at' => now()
             ]);
 
-            // Create Status Log
             DB::table('booking_status_logs')->insert([
                 'booking_id' => $bookingId,
                 'status_from' => null,
-                'status_to' => 'Confirmed',
+                'status_to' => 'Pending',
                 'changed_by' => $userId,
-                'remarks' => 'Booking created and paid via AI Chatbot.',
+                'remarks' => 'Booking created via AI Chatbot.',
                 'created_at' => now(),
                 'updated_at' => now()
             ]);
 
-            // Create Payment record
             DB::table('booking_payments')->insert([
                 'booking_id' => $bookingId,
-                'payment_method' => 'UPI',
+                'payment_method' => 'Stripe',
                 'transaction_id' => 'BOT' . strtoupper(uniqid()),
-                'amount' => $state['total_amount'],
-                'status' => 'Paid',
+                'amount' => $totalAmount,
+                'status' => 'Pending',
                 'created_at' => now(),
                 'updated_at' => now()
             ]);
 
             DB::commit();
 
-            NotificationService::notify($userId, "Pooja Booking Confirmed! Your booking for {$state['pooja_name']} on {$state['booking_date']} has been successfully confirmed. Booking ID: #{$bookingId}.");
             NotificationService::notifyAdmin("New booking created via Chatbot (Booking ID #{$bookingId}).");
             AuditLogService::log("Pooja booking created via chatbot for Devotee ID {$devotee->devotee_id} (Booking ID #{$bookingId})");
 
-            $templeName = Setting::get('temple_name', 'SRI SELVA VINAYAKAR KOYIL (GANESHA TEMPLE)');
-            $successMsg = "🎉 **Booking Confirmed!**\n\nYour Pooja booking has been successfully recorded!\n\nBooking ID: **#{$bookingId}**\nStatus: **Confirmed**\nPayment: **Paid**\n\nThank you for choosing {$templeName}! Seek blessings! 🙏";
-            
-            session()->forget('chatbot_booking_state');
+            $summary = "📋 **Booking Summary**:\nPooja: **{$state['pooja_name']}**\nDate: **{$state['booking_date']}**\nTime: **{$state['booking_time']}**\nType: **{$state['booking_type']}**\n";
+            if ($state['booking_type'] === 'Online') {
+                $summary .= "Address: *{$state['delivery_address']}*\n";
+            }
+            $summary .= "\n**Payment Details**:\nPooja Fee: {$currencyCode} " . number_format($poojaFee, 2) . "\nShipping Fee: {$currencyCode} " . number_format($shipping, 2) . "\n**Total Amount: {$currencyCode} " . number_format($totalAmount, 2) . "**\n\nYour booking (ID #{$bookingId}) has been placed and is awaiting payment. Tap below to pay securely by card — your booking confirms automatically once payment goes through.";
 
-            $this->sendBotMessage($sessionId, $successMsg, [
+            $this->sendBotMessage($sessionId, $summary, [
+                'payment_link' => true,
+                'payment_url' => route('devotee.payment', ['type' => 'pooja', 'booking_ids' => $bookingId]),
+                'payment_amount' => $totalAmount,
                 'options' => [
                     ['label' => '🛕 Temple Timings', 'value' => 'Temple Timings'],
                     ['label' => '📅 Next Event', 'value' => 'Next Event'],
-                    ['label' => '📞 Contact Team', 'value' => 'Contact Team'],
                 ]
             ]);
 
+            session()->forget('chatbot_booking_state');
         } catch (\Exception $e) {
             DB::rollBack();
-            $this->sendBotMessage($sessionId, "An error occurred while confirming your booking: " . $e->getMessage() . ". Please try again.");
+            $this->sendBotMessage($sessionId, "An error occurred while placing your booking: " . $e->getMessage() . ". Please try again.");
         }
     }
 

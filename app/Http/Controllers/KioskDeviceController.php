@@ -53,7 +53,7 @@ class KioskDeviceController extends Controller
             'event_id' => 'nullable|integer|exists:events,event_id',
             'eft_terminal_id' => 'nullable|integer|exists:eft_terminals,id',
             'enabled_payment_methods' => 'nullable|array',
-            'enabled_payment_methods.*' => 'string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal',
+            'enabled_payment_methods.*' => 'string|in:Cash,Bank Transfer,Cheque,EFT Terminal',
         ]);
 
         \App\Services\KioskDeviceService::register(
@@ -82,7 +82,7 @@ class KioskDeviceController extends Controller
             'event_id' => 'nullable|integer|exists:events,event_id',
             'eft_terminal_id' => 'nullable|integer|exists:eft_terminals,id',
             'enabled_payment_methods' => 'nullable|array',
-            'enabled_payment_methods.*' => 'string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal',
+            'enabled_payment_methods.*' => 'string|in:Cash,Bank Transfer,Cheque,EFT Terminal',
         ]);
 
         \App\Services\KioskDeviceService::updateConfiguration($kioskDevice, $validated, $user);

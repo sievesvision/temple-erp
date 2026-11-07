@@ -4,12 +4,16 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use App\Services\AccountSetupService;
+use App\Services\StripeConfigService;
 use App\Models\Setting;
 use App\Models\RolePermission;
 use App\Models\User;
+use Stripe\StripeClient;
 
 
 class DevoteeController extends Controller
@@ -475,6 +479,13 @@ public function dashboard(Request $request)
         return 0;
     }
 
+    /**
+     * Starts a Stripe Checkout session for a pending pooja booking or a membership
+     * purchase — replaces the old UPI QR code page, which only ever trusted the devotee's
+     * own "I've paid" click with no actual payment verification. Mirrors
+     * DonationController::startStripeCheckout()'s own pattern, redirecting straight to
+     * Stripe rather than rendering an intermediate page.
+     */
     public function showPaymentPage(Request $request)
     {
         $user = Auth::user();
@@ -489,9 +500,15 @@ public function dashboard(Request $request)
         $amount = 0;
         $title = '';
         $remarks = '';
+        $metadata = [
+            'flow' => 'devotee_payment',
+            'devotee_payment_type' => $type,
+            'devotee_id' => (string) $devotee->devotee_id,
+            'devotee_user_id' => (string) $user->id,
+        ];
 
         if ($type === 'pooja') {
-            $bookingIds = explode(',', $request->get('booking_ids', ''));
+            $bookingIds = array_filter(explode(',', $request->get('booking_ids', '')));
             $bookings = DB::table('pooja_bookings')
                 ->whereIn('booking_id', $bookingIds)
                 ->where('devotee_id', $devotee->devotee_id)
@@ -500,10 +517,14 @@ public function dashboard(Request $request)
             if ($bookings->isEmpty()) {
                 return redirect()->route('devotee.dashboard')->with('error', 'No valid pending bookings found.');
             }
+            if ($bookings->contains(fn ($b) => $b->payment_status === 'Paid')) {
+                return redirect()->route('devotee.dashboard')->with('error', 'One or more of these bookings has already been paid.');
+            }
 
             $amount = $bookings->sum('total_amount');
             $title = 'Pooja Booking Payment';
             $remarks = 'Pooja Booking #' . implode(', #', $bookingIds);
+            $metadata['booking_ids'] = implode(',', $bookingIds);
         } elseif ($type === 'membership') {
             if (!RolePermission::can('Devotee', 'membership', 'add')) {
                 return redirect()->route('devotee.dashboard')->with('error', 'Membership self-service is not available. Please contact the temple office.');
@@ -534,142 +555,169 @@ public function dashboard(Request $request)
                 return redirect()->route('devotee.dashboard')->with('error', 'You cannot purchase a plan lower than or equal to your current active tier until it expires.');
             }
 
-            $amount = $membershipPlan->membership_fee;
+            // 'price' is the real column (see database/migrations/2026_06_21_000000_create_core_domain_tables.php) —
+            // this used to read a 'membership_fee' column that doesn't exist, which silently
+            // priced every subscription at $0 under the old honor-system "QR scanned" flow.
+            // That never surfaced because nothing actually verified payment; it would have
+            // surfaced immediately once real Stripe charges went through this page.
+            $amount = $membershipPlan->price;
             $title = $membershipPlan->membership_name . ' Membership Subscription';
             $remarks = $membershipPlan->membership_name . ' subscription';
+            $metadata['membership_id'] = (string) $membershipId;
         } else {
             return redirect()->route('devotee.dashboard')->with('error', 'Invalid payment type.');
         }
 
-        // Generate dynamic UPI payment URL
-        $upiString = "upi://pay?pa=rohandevadigapithrodi-1@oksbi&pn=" . urlencode(Setting::get('temple_name', 'SRI SELVA VINAYAKAR KOYIL (GANESHA TEMPLE)')) . "&am=" . number_format($amount, 2, '.', '') . "&cu=" . Setting::get('currency_code', 'AUD') . "&tn=" . urlencode($remarks);
-        $qrCodeUrl = "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=" . urlencode($upiString);
+        if (!Setting::get('stripe_enabled', true) || !StripeConfigService::secret()) {
+            return redirect()->route('devotee.dashboard')->with('error', 'Online payment is currently unavailable. Please contact the temple office.');
+        }
 
-        return view('devotee.payment', compact('user', 'devotee', 'type', 'amount', 'title', 'remarks', 'qrCodeUrl', 'request'));
+        $currency = strtolower(Setting::get('currency_code', 'AUD'));
+        $templeName = Setting::get('temple_name', 'Temple Donation');
+
+        try {
+            $stripe = new StripeClient(StripeConfigService::secret());
+            $session = $stripe->checkout->sessions->create([
+                'mode' => 'payment',
+                'payment_method_types' => ['card'],
+                'customer_email' => $user->email,
+                'line_items' => [[
+                    'price_data' => [
+                        'currency' => $currency,
+                        'unit_amount' => (int) round($amount * 100),
+                        'product_data' => [
+                            'name' => $title . ' — ' . $templeName,
+                            'description' => $remarks,
+                        ],
+                    ],
+                    'quantity' => 1,
+                ]],
+                'success_url' => route('devotee.payment.stripe.success') . '?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => route('devotee.payment.stripe.cancel'),
+                'metadata' => $metadata,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Devotee Stripe checkout session creation failed: ' . $e->getMessage());
+            return redirect()->route('devotee.dashboard')->with('error', 'Unable to start the online payment right now. Please try again later.');
+        }
+
+        return redirect($session->url);
     }
 
-    public function processPayment(Request $request)
+    /**
+     * Stripe redirects the devotee here after a successful Checkout Session.
+     */
+    public function stripeSuccess(Request $request)
     {
-        $user = Auth::user();
-        $devotee = DB::table('devotees')->where('user_id', $user->id)->first();
-        if (!$devotee) {
-            return redirect()->route('devotee.dashboard')->with('error', 'Devotee profile not found.');
+        $sessionId = $request->query('session_id');
+        if (!$sessionId) {
+            return redirect()->route('devotee.dashboard')->with('error', 'Missing payment session.');
         }
 
-        $this->initializeDevoteeMembershipDates($devotee);
-
-        $type = $request->input('type');
-        
-        DB::beginTransaction();
         try {
-            if ($type === 'pooja') {
-                $bookingIds = explode(',', $request->input('booking_ids', ''));
-                $bookings = DB::table('pooja_bookings')
-                    ->whereIn('booking_id', $bookingIds)
-                    ->where('devotee_id', $devotee->devotee_id)
-                    ->get();
-
-                if ($bookings->isEmpty()) {
-                    return redirect()->route('devotee.dashboard')->with('error', 'No bookings found.');
-                }
-
-                // Update booking status and payment status
-                DB::table('pooja_bookings')
-                    ->whereIn('booking_id', $bookingIds)
-                    ->update([
-                        'payment_status' => 'Paid',
-                        'booking_status' => 'Confirmed',
-                        'updated_at' => now()
-                    ]);
-
-                // Update booking payments status
-                DB::table('booking_payments')
-                    ->whereIn('booking_id', $bookingIds)
-                    ->update([
-                        'status' => 'Paid',
-                        'updated_at' => now()
-                    ]);
-
-                // Write to status logs for each booking
-                foreach ($bookingIds as $bId) {
-                    $b = $bookings->firstWhere('booking_id', intval($bId));
-                    DB::table('booking_status_logs')->insert([
-                        'booking_id' => $bId,
-                        'status_from' => $b ? $b->booking_status : 'Pending',
-                        'status_to' => 'Confirmed',
-                        'changed_by' => $user->id,
-                        'remarks' => 'Payment completed via UPI QR code. Status auto-confirmed.',
-                        'created_at' => now(),
-                        'updated_at' => now()
-                    ]);
-                }
-
-                DB::commit();
-                return redirect()->route('devotee.dashboard')
-                    ->with('success', 'Payment successful! Your bookings have been paid and confirmed.');
-            } elseif ($type === 'membership') {
-                if (!RolePermission::can('Devotee', 'membership', 'add')) {
-                    DB::rollBack();
-                    return redirect()->route('devotee.dashboard')->with('error', 'Membership self-service is not available. Please contact the temple office.');
-                }
-
-                $membershipId = $request->input('membership_id');
-                $membershipPlan = DB::table('memberships')->where('membership_id', $membershipId)->first();
-                if (!$membershipPlan) {
-                    return redirect()->route('devotee.dashboard')->with('error', 'Invalid membership plan.');
-                }
-
-                // Check active membership
-                $daysRemaining = null;
-                if ($devotee->membership_id && $devotee->membership_end_date) {
-                    $endDate = strtotime($devotee->membership_end_date);
-                    $diff = $endDate - strtotime(date('Y-m-d'));
-                    $daysRemaining = max(0, intval(round($diff / (60 * 60 * 24))));
-                }
-
-                $activeLevel = 0;
-                if ($devotee->membership_id && $daysRemaining > 0) {
-                    $activeLevel = $this->getMembershipLevel($devotee->membership_id);
-                }
-
-                $newLevel = $this->getMembershipLevel($membershipId);
-
-                // If user has an active membership and tries to downgrade or buy same tier
-                if ($activeLevel > 0 && $newLevel <= $activeLevel) {
-                    return redirect()->route('devotee.dashboard')->with('error', 'You cannot purchase a plan lower than or equal to your current active tier until it expires.');
-                }
-
-                // Calculate dates
-                $months = $membershipPlan->duration_months ?? 1;
-                $startDate = date('Y-m-d');
-
-                // If it is an upgrade (lower to higher level)
-                if ($activeLevel > 0 && $newLevel > $activeLevel) {
-                    $endDate = date('Y-m-d', strtotime("+$months months +5 days"));
-                } else {
-                    $endDate = date('Y-m-d', strtotime("+$months months"));
-                }
-
-                DB::table('devotees')
-                    ->where('devotee_id', $devotee->devotee_id)
-                    ->update([
-                        'membership_id' => $membershipId,
-                        'membership_start_date' => $startDate,
-                        'membership_end_date' => $endDate,
-                        'updated_at' => now()
-                    ]);
-
-                DB::commit();
-
-                $bonusMsg = ($activeLevel > 0 && $newLevel > $activeLevel) ? " with a bonus of 5 extra days!" : ".";
-                return redirect()->route('devotee.dashboard')
-                    ->with('success', 'Subscription successful! You are now a ' . $membershipPlan->membership_name . ' member' . $bonusMsg);
-            } else {
-                return redirect()->route('devotee.dashboard')->with('error', 'Invalid payment type.');
-            }
+            $stripe = new StripeClient(StripeConfigService::secret());
+            $session = $stripe->checkout->sessions->retrieve($sessionId);
         } catch (\Exception $e) {
-            DB::rollBack();
-            return redirect()->route('devotee.dashboard')->with('error', 'Payment failed: ' . $e->getMessage());
+            Log::error('Devotee Stripe session verification failed: ' . $e->getMessage());
+            return redirect()->route('devotee.dashboard')->with('error', 'Could not verify your payment. Please contact the temple office if you were charged.');
         }
+
+        if ($session->payment_status !== 'paid') {
+            return redirect()->route('devotee.dashboard')->with('error', 'Payment was not completed.');
+        }
+
+        $result = $this->confirmDevoteeStripePayment((array) $session->metadata, $sessionId);
+
+        return redirect()->route('devotee.dashboard')->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Stripe redirects the devotee here if they abandon Checkout without paying — the
+     * booking/membership itself is left exactly as it was (still Pending), same as any
+     * other unpaid booking, so they can retry "Pay Now" or settle it at the temple office.
+     */
+    public function stripeCancel(Request $request)
+    {
+        return redirect()->route('devotee.dashboard')->with('error', 'Payment was cancelled — no charge was made.');
+    }
+
+    /**
+     * Authoritative confirmation shared by stripeSuccess() above and DonationController::
+     * stripeWebhook()'s devotee_payment branch, so a booking/membership is confirmed
+     * whichever of the two reaches it first — and only once. A pooja booking has its own
+     * payment_status to guard on (same pattern as donations); a membership purchase has no
+     * equivalent per-purchase row, so the Checkout Session id itself is the idempotency key.
+     */
+    public function confirmDevoteeStripePayment(array $metadata, string $sessionId): array
+    {
+        if (!Cache::add('stripe_session_processed:' . $sessionId, true, now()->addDay())) {
+            return ['success' => true, 'message' => 'Payment already processed.'];
+        }
+
+        $type = $metadata['devotee_payment_type'] ?? null;
+
+        if ($type === 'pooja') {
+            $bookingIds = array_filter(explode(',', $metadata['booking_ids'] ?? ''));
+            if (!$bookingIds) {
+                return ['success' => false, 'message' => 'Payment confirmed but no booking reference was found — please contact the temple office.'];
+            }
+
+            $justConfirmed = DB::table('pooja_bookings')
+                ->whereIn('booking_id', $bookingIds)
+                ->where('payment_status', '!=', 'Paid')
+                ->update(['payment_status' => 'Paid', 'booking_status' => 'Confirmed', 'updated_at' => now()]);
+
+            if ($justConfirmed) {
+                DB::table('booking_payments')->whereIn('booking_id', $bookingIds)->update(['status' => 'Paid', 'updated_at' => now()]);
+                foreach ($bookingIds as $bId) {
+                    DB::table('booking_status_logs')->insert([
+                        'booking_id' => $bId, 'status_from' => 'Pending', 'status_to' => 'Confirmed',
+                        'changed_by' => isset($metadata['devotee_user_id']) ? (int) $metadata['devotee_user_id'] : null,
+                        'remarks' => 'Payment completed via Stripe. Status auto-confirmed.',
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            return ['success' => true, 'message' => 'Payment successful! Your bookings have been paid and confirmed.'];
+        }
+
+        if ($type === 'membership') {
+            $membershipId = $metadata['membership_id'] ?? null;
+            $devoteeId = $metadata['devotee_id'] ?? null;
+            $membershipPlan = $membershipId ? DB::table('memberships')->where('membership_id', $membershipId)->first() : null;
+            $devotee = $devoteeId ? DB::table('devotees')->where('devotee_id', $devoteeId)->first() : null;
+
+            if (!$membershipPlan || !$devotee) {
+                return ['success' => false, 'message' => 'Payment confirmed but the membership plan could not be found — please contact the temple office.'];
+            }
+
+            $daysRemaining = null;
+            if ($devotee->membership_id && $devotee->membership_end_date) {
+                $endDate = strtotime($devotee->membership_end_date);
+                $diff = $endDate - strtotime(date('Y-m-d'));
+                $daysRemaining = max(0, intval(round($diff / (60 * 60 * 24))));
+            }
+
+            $activeLevel = ($devotee->membership_id && $daysRemaining > 0) ? $this->getMembershipLevel($devotee->membership_id) : 0;
+            $newLevel = $this->getMembershipLevel($membershipId);
+            $isUpgrade = $activeLevel > 0 && $newLevel > $activeLevel;
+
+            $months = $membershipPlan->duration_months ?? 1;
+            $startDate = date('Y-m-d');
+            $endDate = $isUpgrade ? date('Y-m-d', strtotime("+$months months +5 days")) : date('Y-m-d', strtotime("+$months months"));
+
+            DB::table('devotees')->where('devotee_id', $devotee->devotee_id)->update([
+                'membership_id' => $membershipId,
+                'membership_start_date' => $startDate,
+                'membership_end_date' => $endDate,
+                'updated_at' => now(),
+            ]);
+
+            $bonusMsg = $isUpgrade ? ' with a bonus of 5 extra days!' : '.';
+            return ['success' => true, 'message' => 'Subscription successful! You are now a ' . $membershipPlan->membership_name . ' member' . $bonusMsg];
+        }
+
+        return ['success' => false, 'message' => 'Payment confirmed but the purchase type was not recognised — please contact the temple office.'];
     }
 }

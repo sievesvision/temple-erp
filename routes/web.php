@@ -298,8 +298,6 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
         $hoursWeekendPooja = \App\Models\Setting::get('hours_weekend_pooja', '9:00 am - 9:30 am');
         $stripeEnabled = (bool) \App\Models\Setting::get('stripe_enabled', true);
         $stripeMode = \App\Models\Setting::get('stripe_mode', 'test');
-        // UPI is excluded by default — only Cash/Bank Transfer/Cheque show up in the manual
-        // "Log Donation" forms out of the box; an admin opts UPI back in here if they use it.
         $enabledPaymentMethods = json_decode(\App\Models\Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
         $systemNotificationEmail = \App\Models\Setting::get('system_notification_email', 'admin@hasq.org');
         $templeOpeningTime = \App\Models\Setting::get('temple_opening_time', '06:00');
@@ -439,7 +437,7 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
             'stripe_enabled' => 'nullable|boolean',
             'stripe_mode' => 'nullable|string|in:test,live',
             'enabled_payment_methods' => 'nullable|array',
-            'enabled_payment_methods.*' => 'string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal',
+            'enabled_payment_methods.*' => 'string|in:Cash,Bank Transfer,Cheque,EFT Terminal',
             'system_notification_email' => 'nullable|email|max:255',
             'temple_opening_time' => 'required|string|max:10',
             'temple_closing_time' => 'required|string|max:10',
@@ -883,9 +881,11 @@ Route::middleware(['auth', 'role.devotee'])->group(function () {
     Route::post('/devotee/book_pooja', [BookingController::class, 'storeBooking']);
     Route::post('/devotee/bookings/{id}/cancel', [BookingController::class, 'cancelBooking'])->name('devotee.bookings.cancel');
 
-    // Devotee Payment Routes
+    // Devotee Payment Routes — Stripe Checkout for a pending pooja booking or a
+    // membership purchase (see DevoteeController::showPaymentPage()).
     Route::get('/devotee/payment', [DevoteeController::class, 'showPaymentPage'])->name('devotee.payment');
-    Route::post('/devotee/payment/process', [DevoteeController::class, 'processPayment'])->name('devotee.payment.process');
+    Route::get('/devotee/payment/stripe/success', [DevoteeController::class, 'stripeSuccess'])->name('devotee.payment.stripe.success');
+    Route::get('/devotee/payment/stripe/cancel', [DevoteeController::class, 'stripeCancel'])->name('devotee.payment.stripe.cancel');
 
     // Devotee Donation Routes (same Bank/Cash/Online flow as the public donation pages)
     Route::get('/devotee/donate', [\App\Http\Controllers\DonationController::class, 'showDevoteeDonatePage'])->name('devotee.donate');

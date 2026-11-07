@@ -26,8 +26,7 @@ class QrLink extends Model
     }
 
     /**
-     * A scannable QR code image for the short URL, rendered via a free public QR API
-     * (same service already used elsewhere in this app for UPI payment QR codes).
+     * A scannable QR code image for the short URL, rendered via a free public QR API.
      */
     public function qrImageUrl(int $size = 220): string
     {
