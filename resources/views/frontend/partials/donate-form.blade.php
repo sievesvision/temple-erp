@@ -143,7 +143,7 @@
     </div>
     <div class="donate-method-info mb-4" data-method-info="Cash" style="display:none;">
         <div class="donation-bank-card">
-            <p class="mb-0"><i class="bi bi-info-circle me-2"></i>You can hand your offering directly to the temple counter during opening hours. Submitting this form records your pledge so we can prepare your receipt when you visit.</p>
+            <p class="mb-0"><i class="bi bi-info-circle me-2"></i>You can hand your offering directly to the temple counter during opening hours. Submitting this form records your donation so we can prepare your receipt when you visit.</p>
         </div>
     </div>
     <div class="donate-method-info mb-4" data-method-info="Stripe" style="display:none;">
@@ -336,7 +336,7 @@
             </div>
 
             <div class="col-12">
-                <button class="btn w-100 py-3 donate-submit-btn" type="submit" data-label-Bank="Record my bank transfer" data-label-Cash="Record my cash pledge" data-label-Stripe="Continue with Stripe"><i class="bi bi-heart-fill"></i> <span class="donate-submit-label">Record my bank transfer</span> <i class="bi bi-arrow-right"></i></button>
+                <button class="btn w-100 py-3 donate-submit-btn" type="submit" data-label-Bank="Record my bank transfer" data-label-Cash="Record my cash donation" data-label-Stripe="Continue with Stripe"><i class="bi bi-heart-fill"></i> <span class="donate-submit-label">Record my bank transfer</span> <i class="bi bi-arrow-right"></i></button>
                 <small class="text-muted d-block mt-2 text-center"><i class="bi bi-shield-check me-1"></i>Secure {{ $temple['currency'] }} donation processing</small>
             </div>
         </div>

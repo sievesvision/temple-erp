@@ -110,6 +110,7 @@ class DonationReceiptService
                 donationDate: $donation['donation_date'] ?? now()->toDateString(),
                 transactionId: $donation['transaction_id'] ?? null,
                 isDonorCopy: $isDonorCopy,
+                receiptNumber: $donation['receipt_number'] ?? null,
             );
         }, true);
     }

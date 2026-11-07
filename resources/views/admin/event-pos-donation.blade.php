@@ -334,6 +334,10 @@
              like it was describing a value just entered, rather than guiding what to type. --}}
         .pos-amount-hint { padding: 10px 16px 0; font-size: 0.8rem; color: var(--text-secondary); }
 
+        .pos-pledge-amount-wrap { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
+        .pos-pledge-amount-label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+        .pos-pledge-amount-hint { font-weight: 500; color: var(--text-secondary); }
+
         .pos-section-title { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 0.95rem; color: var(--text-primary); margin: 20px 0 10px; }
         .pos-section-title:first-child { margin-top: 0; }
         .pos-section-title i { font-size: 1rem; color: var(--gold-hover); }
@@ -940,6 +944,21 @@
                             </div>
                         </div>
                     </div>
+                    {{-- Partial Pledge Payments at creation: a separate, optional total pledged —
+                         only shown for a method that confirms money on the spot (Bank Transfer
+                         stays a plain Pending claim for its own full amount, never a partial
+                         pledge — see methodIsImmediate()/updatePosPledgeVisibility() below).
+                         Mirrors the Amount field live until the operator types their own value,
+                         so leaving it alone always means "pledge total = amount paid now". --}}
+                    <div id="posPledgeAmountWrap" class="pos-pledge-amount-wrap" hidden>
+                        <label class="pos-pledge-amount-label" for="posPledgeAmount">
+                            Pledge Amount <span class="pos-pledge-amount-hint">(total promised — only if more than the amount above)</span>
+                        </label>
+                        <div class="pos-amount-input-wrap">
+                            <span class="pos-amount-prefix">{{ $temple['currency'] ?? '$' }}</span>
+                            <input type="text" inputmode="decimal" id="posPledgeAmount" placeholder="Same as amount">
+                        </div>
+                    </div>
                 </div>
 
                 <div class="pos-card">
@@ -1351,13 +1370,32 @@
             if (summaryMethod) { summaryMethod.textContent = selectedMethod ? ('via ' + methodLabel(selectedMethod)) : ''; }
 
             const saveBtn = document.getElementById('posSaveBtn');
-            if (!saveBtn) { return; }
-            if (selectedMethod === 'EFT Terminal') {
-                saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '') + ' <span class="pos-save-btn-terminal">on ' + escapeHtmlPos(currentTerminalLabel()) + ' Terminal</span>';
-            } else if (methodIsImmediate(selectedMethod)) {
-                saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '');
-            } else {
-                saveBtn.innerHTML = '<i class="bi bi-bookmark-check-fill me-2"></i>Record Pledge' + (amt > 0 ? ' — ' + amtText : '');
+            if (saveBtn) {
+                if (selectedMethod === 'EFT Terminal') {
+                    saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '') + ' <span class="pos-save-btn-terminal">on ' + escapeHtmlPos(currentTerminalLabel()) + ' Terminal</span>';
+                } else if (methodIsImmediate(selectedMethod)) {
+                    saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '');
+                } else {
+                    // Bank Transfer/Cheque: a committed amount awaiting confirmation, never a
+                    // Pledge (no payment method chosen) — the two are deliberately kept
+                    // distinct everywhere else, so this label must not call it "Pledge" either.
+                    saveBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Record' + (amt > 0 ? ' — ' + amtText : '') + ' <span class="pos-save-btn-terminal">pending confirmation</span>';
+                }
+            }
+
+            // Partial Pledge Payments at creation: only offered for a brand-new donation
+            // (never while completing an existing one — its total is already fixed) paid by
+            // a method that confirms money on the spot right now. Hidden for Bank Transfer —
+            // see the Save button label note just above for why.
+            if (pledgeAmountWrap) {
+                const showPledgeField = !currentEditDonationId && methodIsImmediate(selectedMethod);
+                pledgeAmountWrap.hidden = !showPledgeField;
+                if (!showPledgeField) {
+                    pledgeAmountInput.value = '';
+                    pledgeAmountTouched = false;
+                } else if (!pledgeAmountTouched) {
+                    pledgeAmountInput.value = amountInput.value;
+                }
             }
         }
         document.getElementById('posGuestName').addEventListener('input', updatePosSummary);
@@ -1430,6 +1468,12 @@
         // Donation amount — single-option auto-select / multi-option tiers / plain amount,
         // same logic as the full console's Quick Entry, restyled for touch.
         const amountInput = document.getElementById('posAmount');
+        // Partial Pledge Payments at creation — see the field's own HTML comment. Mirrors
+        // amountInput live until the operator edits it directly; typing back to empty resumes
+        // mirroring, so there's no "stuck" stale value left behind after it's cleared.
+        const pledgeAmountInput = document.getElementById('posPledgeAmount');
+        const pledgeAmountWrap = document.getElementById('posPledgeAmountWrap');
+        let pledgeAmountTouched = false;
         const quickAmountsRow = document.getElementById('posQuickAmounts');
         const tiersWrap = document.getElementById('posTiersWrap');
         const simpleAmountWrap = document.getElementById('posSimpleAmountWrap');
@@ -1564,7 +1608,12 @@
                 quickAmountsRow.querySelectorAll('.pos-quick-amount-btn').forEach(function (b) {
                     b.classList.toggle('active', parseFloat(b.textContent.replace(/[^0-9.]/g, '')) === parseFloat(amountInput.value));
                 });
+                if (!pledgeAmountTouched) { pledgeAmountInput.value = amountInput.value; }
                 updatePosSummary();
+            });
+            bindDecimalSanitizer(pledgeAmountInput);
+            pledgeAmountInput.addEventListener('input', function () {
+                pledgeAmountTouched = pledgeAmountInput.value.trim() !== '';
             });
             purposeValue = 'Event Donation';
             window.posResetTiers = function () {
@@ -1746,6 +1795,7 @@
                 return {
                     purpose: attempt.purpose || '', purpose_details: attempt.purposeDetails || '',
                     edit_donation_id: attempt.editDonationId || '',
+                    pledge_amount: attempt.pledgeAmount ? attempt.pledgeAmount.toFixed(2) : '',
                 };
             },
             onToast: function (message, isError) { showToast(message, isError); },
@@ -1988,6 +2038,8 @@
             document.getElementById('posGuestEmail').value = '';
             document.getElementById('posDetails').value = '';
             amountInput.value = '';
+            pledgeAmountInput.value = '';
+            pledgeAmountTouched = false;
             if (window.posResetTiers) { window.posResetTiers(); }
             // Whatever pending transaction this page loaded to complete is done (or the
             // operator just hit Clear to abandon it) — the next donation entered is always a
@@ -2046,6 +2098,11 @@
                 body.set('is_anonymous', isAnonymousDonation() ? '1' : '0');
                 body.set('purpose', purposeValue);
                 body.set('purpose_details', document.getElementById('posDetails').value);
+                // Partial Pledge Payments at creation — only sent when it's actually more
+                // than the amount being paid now (the field mirrors amount otherwise, so
+                // there's nothing to override).
+                const pledgeAmountVal = parseFloat((pledgeAmountInput.value || '').trim()) || 0;
+                if (!isBank && pledgeAmountVal > amount) { body.set('pledge_amount', pledgeAmountVal.toFixed(2)); }
             }
 
             // Completing an existing Pending/Pledge/Partially Paid transaction (reached via
@@ -2136,6 +2193,11 @@
                 }
                 btn.disabled = true;
 
+                // Partial Pledge Payments at creation — see submitGuestDonation()'s identical
+                // computation. Empty/0 (never sent) while completing an existing donation,
+                // since the field is hidden and cleared in that case.
+                const eftPledgeAmount = parseFloat((pledgeAmountInput.value || '').trim()) || 0;
+
                 if (selectedTerminal.provider === 'cba_sci') {
                     activeEftProvider = 'cba_sci';
                     sciPaymentFlow.start(btn, {
@@ -2153,6 +2215,7 @@
                         // consts — otherwise every later payment this same page session ever
                         // takes keeps re-targeting the first pending donation it completed.
                         editDonationId: currentEditDonationId,
+                        pledgeAmount: eftPledgeAmount > amount ? eftPledgeAmount : null,
                     });
                     return;
                 }
@@ -2163,6 +2226,7 @@
                     name: name,
                     email: emailValue,
                     mobile: mobileValue,
+                    pledgeAmount: eftPledgeAmount > amount ? eftPledgeAmount : null,
                     // Sent on to startEftCharge() too (not just kept for submitGuestDonation
                     // later) so the server can save the donation itself if the browser never
                     // gets the chance to — see createDonationIfApprovedPurchaseUnrecorded().
@@ -2203,6 +2267,7 @@
             startBody.set('purpose_details', attempt.purposeDetails || '');
             startBody.set('is_anonymous', isAnonymousDonation() ? '1' : '0');
             if (attempt.editDonationId) { startBody.set('edit_donation_id', attempt.editDonationId); }
+            if (attempt.pledgeAmount) { startBody.set('pledge_amount', attempt.pledgeAmount.toFixed(2)); }
             const startTerminal = defaultTerminal();
             if (startTerminal) { startBody.set('terminal_id', startTerminal.id); }
 

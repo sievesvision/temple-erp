@@ -254,6 +254,9 @@ class CbaSciController extends Controller
             'mobile' => 'nullable|string|max:20',
             'purpose' => 'nullable|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
+            // Partial Pledge Payments at creation — see DonationController::storeGuestDonation()'s
+            // identical field. Donation-only; ticket/booking charges never set this.
+            'pledge_amount' => 'nullable|numeric|min:1',
             'cart_json' => 'nullable|string',
             'terminal_id' => 'nullable|integer|exists:eft_terminals,id',
             // Set only when this charge is completing an existing Pending guest donation —
@@ -355,6 +358,7 @@ class CbaSciController extends Controller
                     'purpose' => $validated['purpose'] ?? null,
                     'purpose_details' => $validated['purpose_details'] ?? null,
                     'edit_donation_id' => $validated['edit_donation_id'] ?? null,
+                    'pledge_amount' => $validated['pledge_amount'] ?? null,
                 ];
             }
 
@@ -819,6 +823,7 @@ class CbaSciController extends Controller
             'payment_status' => 'Paid',
             'transaction_id' => $transactionRef,
             'donation_date' => now()->toDateString(),
+            'pledge_amount' => $meta['pledge_amount'] ?? null,
         ]);
         // Reverse link — see the edit_donation_id branch's identical note above. A brand
         // new donation has exactly one payment, created moments ago in this same request.

@@ -956,6 +956,8 @@ class DonationController extends Controller
             'mobile' => 'nullable|string|max:20',
             'purpose' => 'nullable|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
+            // Partial Pledge Payments at creation — see storeGuestDonation()'s identical field.
+            'pledge_amount' => 'nullable|numeric|min:1',
             'is_anonymous' => 'nullable|boolean',
             // Ticket-order fields only.
             'cart_json' => 'nullable|string',
@@ -1087,6 +1089,7 @@ class DonationController extends Controller
                     'purpose_details' => $validated['purpose_details'] ?? null,
                     'is_anonymous' => (bool) ($validated['is_anonymous'] ?? false),
                     'edit_donation_id' => $validated['edit_donation_id'] ?? null,
+                    'pledge_amount' => $validated['pledge_amount'] ?? null,
                 ];
             }
 
@@ -1316,12 +1319,25 @@ class DonationController extends Controller
      */
     public function insertGuestDonationRecord(array $fields): int
     {
+        $status = $fields['payment_status'] ?? 'Paid';
+        // Partial Pledge Payments at creation: an optional, separate pledge total — only
+        // meaningful when a real payment is actually happening now (a Pending/Pledge row's
+        // 'amount' already IS its own total, with nothing paid yet to distinguish it from).
+        // Never less than what's actually being paid now; defaults to it when omitted, so
+        // every existing caller that never passes pledge_amount keeps behaving exactly as
+        // before (pledge total === the one amount paid).
+        $isImmediatePayment = !in_array($status, ['Pending', 'Pledge'], true);
+        $pledgeTotal = (float) $fields['amount'];
+        if ($isImmediatePayment && !empty($fields['pledge_amount'])) {
+            $pledgeTotal = max((float) $fields['pledge_amount'], $pledgeTotal);
+        }
+
         $donationId = DB::table('donations_without_logins')->insertGetId([
             'donor_name' => $fields['donor_name'],
             'event_id' => $fields['event_id'] ?? null,
             'email' => $fields['email'] ?? null,
             'mobile' => $fields['mobile'] ?? null,
-            'amount' => $fields['amount'],
+            'amount' => $pledgeTotal,
             'purpose' => $fields['purpose'],
             'purpose_details' => $fields['purpose_details'] ?? null,
             'payment_method' => $fields['payment_method'] ?? null,
@@ -1340,43 +1356,47 @@ class DonationController extends Controller
 
         // Partial Pledge Payments: the ledger is the source of truth for every payment,
         // old and new — a Pledge correctly gets zero ledger rows (nothing paid yet); any
-        // other status gets its one payment recorded immediately, which also recomputes
-        // donation_status/the mirrored payment_method/payment_status correctly (this
-        // amount always equals the full pledge for a brand-new donation, so it never hits
-        // the outstanding-balance cap).
-        if (($fields['payment_status'] ?? 'Paid') !== 'Pledge') {
-            DonationPaymentService::recordPayment('guest', $donationId, [
+        // other status gets its one payment recorded immediately (the amount actually paid
+        // now, which may be less than $pledgeTotal above), which also recomputes
+        // donation_status/the mirrored payment_method/payment_status correctly.
+        $payment = null;
+        if ($status !== 'Pledge') {
+            $payment = DonationPaymentService::recordPayment('guest', $donationId, [
                 'amount' => $fields['amount'],
                 'payment_method' => $fields['payment_method'] ?? null,
-                'payment_status' => ($fields['payment_status'] ?? 'Paid') === 'Paid' ? 'Completed' : ($fields['payment_status'] ?? 'Paid'),
+                'payment_status' => $status === 'Paid' ? 'Completed' : $status,
                 'transaction_id' => $fields['transaction_id'] ?? null,
                 'received_at' => now(),
             ]);
         }
 
-        $receiptPayload = [
-            'donor_name' => $fields['donor_name'],
-            'donor_email' => $fields['email'] ?? null,
-            'donor_mobile' => $fields['mobile'] ?? null,
-            'amount' => $fields['amount'],
-            'payment_method' => $fields['payment_method'] ?? null,
-            'purpose' => $fields['purpose_details'] ?? $fields['purpose'],
-            'event_id' => $fields['event_id'] ?? null,
-            'donation_date' => $fields['donation_date'],
-            'transaction_id' => $fields['transaction_id'] ?? null,
-            'receipt_number' => DonationReceiptService::receiptNumber('G', $donationId),
-        ];
-        // A Pledge has no payment yet — same "not finalised" notice as Pending rather
-        // than a completed-donation receipt.
-        if (in_array($fields['payment_status'] ?? 'Paid', ['Pending', 'Pledge'], true)) {
-            DonationReceiptService::sendPendingNotice($receiptPayload);
-        } else {
-            DonationReceiptService::send($receiptPayload);
+        // A Pledge/Pending donation has no confirmed payment yet — the "not finalised"
+        // notice, same as before. Once a real payment has landed, sendForInstallment()
+        // itself decides between the full "fully paid" receipt and the running-total
+        // partial-payment receipt depending on whether $pledgeTotal is now fully covered —
+        // this is also what makes a same-amount (non-partial) creation behave exactly as it
+        // always has (outstanding resolves to 0, so the full receipt still goes out).
+        if (in_array($status, ['Pending', 'Pledge'], true)) {
+            DonationReceiptService::sendPendingNotice([
+                'donor_name' => $fields['donor_name'],
+                'donor_email' => $fields['email'] ?? null,
+                'donor_mobile' => $fields['mobile'] ?? null,
+                'amount' => $pledgeTotal,
+                'payment_method' => $fields['payment_method'] ?? null,
+                'purpose' => $fields['purpose_details'] ?? $fields['purpose'],
+                'event_id' => $fields['event_id'] ?? null,
+                'donation_date' => $fields['donation_date'],
+                'transaction_id' => $fields['transaction_id'] ?? null,
+                'receipt_number' => DonationReceiptService::receiptNumber('G', $donationId),
+            ]);
+        } elseif ($payment) {
+            DonationReceiptService::sendForInstallment('guest', $payment);
         }
 
         $paymentMethodLabel = $fields['payment_method'] ?? 'Pledge, no payment method';
+        $pledgeNote = $pledgeTotal > (float) $fields['amount'] ? ", pledging {$pledgeTotal} total" : '';
         AuditLogService::log(
-            "Recorded guest donation of {$fields['amount']} from {$fields['donor_name']} ({$paymentMethodLabel})",
+            "Recorded guest donation of {$fields['amount']} from {$fields['donor_name']} ({$paymentMethodLabel}){$pledgeNote}",
             null,
             $fields['event_id'] ?? null
         );
@@ -1494,6 +1514,7 @@ class DonationController extends Controller
             'transaction_id' => $transactionRef,
             'donation_date' => now()->toDateString(),
             'is_anonymous' => (bool) ($meta['is_anonymous'] ?? false),
+            'pledge_amount' => $meta['pledge_amount'] ?? null,
         ]);
         $this->linkLedgerToDonation($sessionId, 'guest', $donationId);
 
@@ -1839,6 +1860,12 @@ class DonationController extends Controller
             'email' => ($requireEmail ? 'required' : 'nullable') . '|email|max:255',
             'mobile' => ($requireMobile ? 'required' : 'nullable') . '|string|max:20',
             'amount' => 'required|numeric|min:1',
+            // Partial Pledge Payments at creation: the total being pledged, when it's more
+            // than what's actually being paid right now (e.g. pledging $1000, paying $200
+            // today) — only meaningful alongside a real payment (Cash/UPI/EFT), never for
+            // Pending/Pledge, which have no "amount paid now" to distinguish from their own
+            // total. Defaults to, and is floored at, 'amount' itself in insertGuestDonationRecord().
+            'pledge_amount' => 'nullable|numeric|min:1',
             'purpose' => 'required|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
             // 'EFT Manual' — portal-only, for recording a terminal-card payment that was
@@ -1892,6 +1919,7 @@ class DonationController extends Controller
                 'email' => $validated['email'] ?? null,
                 'mobile' => $validated['mobile'] ?? null,
                 'amount' => $validated['amount'],
+                'pledge_amount' => $validated['pledge_amount'] ?? null,
                 'purpose' => $validated['purpose'],
                 'purpose_details' => $validated['purpose_details'] ?? null,
                 'payment_method' => $validated['payment_method'] ?? null,
@@ -2730,6 +2758,7 @@ class DonationController extends Controller
             'event_id' => $validated['event_id'] ?? null,
             'donation_date' => now()->toDateString(),
             'transaction_id' => $transactionId,
+            'receipt_number' => DonationReceiptService::receiptNumber('D', $donationId),
         ]);
 
         $currency = Setting::get('currency_code', 'AUD');
@@ -2738,7 +2767,7 @@ class DonationController extends Controller
         if ($validated['payment_method'] === 'Bank') {
             $message = 'Thank you! Please complete your bank transfer using the details shown. Your donation will be confirmed once we verify the transfer, and a receipt will be emailed to you then.';
         } elseif ($validated['payment_method'] === 'Cash') {
-            $message = 'Thank you! Your pledge has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
+            $message = 'Thank you! Your donation has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
         }
 
         return redirect()->route('devotee.dashboard')->with('success', $message);
@@ -2829,6 +2858,7 @@ class DonationController extends Controller
             'event_id' => $validated['event_id'] ?? null,
             'donation_date' => now()->toDateString(),
             'transaction_id' => $transactionId,
+            'receipt_number' => DonationReceiptService::receiptNumber('G', $donationId),
         ]);
 
         $currency = Setting::get('currency_code', 'AUD');
@@ -2837,7 +2867,7 @@ class DonationController extends Controller
         if ($validated['payment_method'] === 'Bank') {
             $message = 'Thank you! Please complete your bank transfer using the details shown. Your donation of ' . $currency . ' ' . number_format($validated['amount'], 2) . ' will be confirmed once we verify the transfer, and a receipt will be emailed to you then.';
         } elseif ($validated['payment_method'] === 'Cash') {
-            $message = 'Thank you! Your pledge of ' . $currency . ' ' . number_format($validated['amount'], 2) . ' has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
+            $message = 'Thank you! Your donation of ' . $currency . ' ' . number_format($validated['amount'], 2) . ' has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
         }
 
         // The official receipt is not sent here — Bank/Cash donations are still unverified
