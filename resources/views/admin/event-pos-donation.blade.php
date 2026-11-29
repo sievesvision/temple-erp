@@ -382,8 +382,21 @@
         .pos-tier-free-quick-amounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; width: 100%; margin-bottom: 12px; }
         .pos-tier-total-row { display: none; }
 
-        .pos-method-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-        .pos-method-btn { position: relative; flex: 1 1 calc(33.33% - 7px); min-width: 96px; padding: 12px 8px; min-height: 92px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--shade); font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        /* One row of equal tiles (column count set from JS as --method-count, since Pledge
+           can be shown/hidden), keyed off the Payment Method card's own width rather than the
+           viewport — that card is a narrow side column on a tablet even when the screen isn't.
+           Too narrow for one row → a 2-column grid, with a lone last tile spanning both. */
+        .pos-method-container { container-type: inline-size; }
+        .pos-method-row { display: grid; gap: 10px; grid-template-columns: repeat(var(--method-count, 3), minmax(0, 1fr)); margin-bottom: 10px; }
+        @container (max-width: 400px) {
+            .pos-method-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .pos-method-row .pos-method-btn.pos-method-span { grid-column: 1 / -1; }
+        }
+        .pos-method-btn[hidden] { display: none; }
+        /* Pledge records a promise, not money — dashed outline so it never reads as just
+           another way of paying right now. */
+        .pos-method-btn.pos-method-pledge:not(.active) { border-style: dashed; background: var(--white); }
+        .pos-method-btn { position: relative; min-width: 0; padding: 12px 8px; text-align: center; line-height: 1.2; min-height: 92px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--shade); font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
         .pos-method-btn.active { border-color: var(--gold); background: var(--gold); color: white; box-shadow: 0 4px 10px rgba(201,149,46,0.3); }
         .pos-method-btn.active::after {
             content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
@@ -503,15 +516,42 @@
         .pt-table thead th { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #8A6A1E; background: #faf8f5; padding: 10px 14px; text-align: left; border-bottom: 1px solid #f0ece6; position: sticky; top: 0; }
         .pt-table tbody td { padding: 9px 14px; border-bottom: 1px solid #f5f0ea; font-size: 0.85rem; vertical-align: middle; color: var(--text-primary); }
         .pt-table tbody tr:last-child td { border-bottom: none; }
-        .pt-table tbody tr:hover { background: #faf8f5; }
         .pt-table .text-end { text-align: right; }
         .pt-masked { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
         .pt-amount { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--maroon); }
-        .pt-select-btn {
-            display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid var(--border); background: var(--white);
-            border-radius: 20px; padding: 5px 14px; font-weight: 700; font-size: 0.78rem; color: var(--text-primary); text-decoration: none;
+        /* The whole row is the tap target (no separate Select button that a narrow,
+           horizontally-scrolling table could push off-screen). A trailing chevron is the
+           only affordance, always in the last, narrow column so it never scrolls away. */
+        .pt-row { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.12s; }
+        .pt-row:hover { background: #faf8f5; }
+        .pt-row:active { background: var(--cream); }
+        .pt-row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; background: #faf8f5; }
+        .pt-chevron-cell { width: 28px; padding-left: 0 !important; color: var(--text-secondary); }
+        .pt-row:hover .pt-chevron-cell, .pt-row:focus-visible .pt-chevron-cell { color: var(--maroon); }
+        .pt-meta { display: none; }
+
+        /* Compact layout — keyed off the popup's own width (it's sized to the Donor Details
+           card, which can be narrow on a tablet even when the viewport isn't), not the
+           viewport. Each row becomes a two-line card: donor + amount on top, date and
+           masked contact details underneath, chevron on the right. No horizontal scroll. */
+        .pt-table-wrap { container-type: inline-size; }
+        @container (max-width: 640px) {
+            .pt-table, .pt-table tbody { display: block; white-space: normal; }
+            .pt-table thead { display: none; }
+            .pt-table tbody tr.pt-row {
+                display: grid; grid-template-columns: minmax(0, 1fr) auto 22px;
+                grid-template-areas: "name amount chev" "meta meta chev";
+                align-items: center; column-gap: 10px; row-gap: 3px;
+                padding: 12px 14px; border-bottom: 1px solid #f5f0ea;
+            }
+            .pt-table tbody tr.pt-row:last-child { border-bottom: none; }
+            .pt-table tbody tr.pt-row td { padding: 0; border: none; }
+            .pt-table tbody td.pt-date, .pt-table tbody td.pt-mobile, .pt-table tbody td.pt-email { display: none; }
+            .pt-table tbody td.pt-name { grid-area: name; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .pt-table tbody td.pt-amount { grid-area: amount; white-space: nowrap; }
+            .pt-table tbody td.pt-meta { grid-area: meta; display: block; font-size: 0.76rem; color: var(--text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
+            .pt-table tbody td.pt-chevron-cell { grid-area: chev; width: auto; text-align: right; font-size: 1rem; }
         }
-        .pt-select-btn:active { background: var(--cream); }
 
         /* Cash/Bank Transfer confirmation — these two methods aren't verified on the spot by
            a terminal, so the clerk and donor both need a clear "it's recorded, a receipt is
@@ -763,9 +803,6 @@
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-status-box,
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-decline-hint { display: none; }
 
-        @media (max-width: 600px) {
-            .pos-method-btn { flex: 1 1 calc(50% - 5px); }
-        }
     </style>
 </head>
 <body>
@@ -984,7 +1021,7 @@
                 <div class="pos-card">
                     <div class="pos-card-title"><span class="pos-step-badge">4</span>Payment Method</div>
                     <div class="pos-card-subtitle">Select how the donor would like to pay</div>
-                    <div class="pos-method-row" id="posMethodRow"></div>
+                    <div class="pos-method-container"><div class="pos-method-row" id="posMethodRow"></div></div>
                 </div>
 
                 <div class="pos-actions-row">
@@ -1295,7 +1332,13 @@
         // backend and DB everywhere else on this page) — only the on-screen label changes.
         const methodLabels = { 'EFT Terminal': 'Card' };
         function methodLabel(m) { return methodLabels[m] || m; }
-        const methodIcons = { Cash: 'bi-cash-coin', 'Bank Transfer': 'bi-bank2', Cheque: 'bi-postcard-fill', 'EFT Terminal': 'bi-credit-card-2-front-fill', Stripe: 'bi-credit-card-fill' };
+        const methodIcons = { Cash: 'bi-cash-coin', 'Bank Transfer': 'bi-bank2', Cheque: 'bi-postcard-fill', 'EFT Terminal': 'bi-credit-card-2-front-fill', Stripe: 'bi-credit-card-fill', Pledge: 'bi-journal-bookmark-fill' };
+        // Pledge isn't a payment method at all — it records the whole amount entered as a
+        // promise (payment_status=Pledge, no payment_method, no ledger row), to be paid off
+        // later from the Pending Transactions popup. Always offered for a new donation,
+        // never as the default, and hidden while completing an existing one (see
+        // updatePosSummary()).
+        const PLEDGE_METHOD = 'Pledge';
         // Fixed display order — Card, Bank Transfer, Cash, then anything else — rather than
         // whatever order the event's own configured method list happens to be in.
         const METHOD_DISPLAY_ORDER = ['EFT Terminal', 'Bank Transfer', 'Cash'];
@@ -1314,11 +1357,11 @@
         const posDefaultMethod = (posMethodList.includes('EFT Terminal') && eftTerminalAvailable())
             ? 'EFT Terminal'
             : posMethodList.find(function (m) { return m !== 'EFT Terminal' || eftTerminalAvailable(); }) || posMethodList[0];
-        posMethodList.forEach(function (m) {
+        posMethodList.concat([PLEDGE_METHOD]).forEach(function (m) {
             const btn = document.createElement('button');
             btn.type = 'button';
             const disabled = m === 'EFT Terminal' && !eftTerminalAvailable();
-            btn.className = 'pos-method-btn' + (m === posDefaultMethod ? ' active' : '') + (disabled ? ' disabled' : '');
+            btn.className = 'pos-method-btn' + (m === posDefaultMethod ? ' active' : '') + (disabled ? ' disabled' : '') + (m === PLEDGE_METHOD ? ' pos-method-pledge' : '');
             btn.innerHTML = '<span class="pos-method-icon-badge"><i class="bi ' + (methodIcons[m] || 'bi-wallet2') + '"></i></span>' + methodLabel(m);
             btn.dataset.method = m;
             if (disabled) { btn.title = 'No card terminal is currently paired.'; }
@@ -1349,13 +1392,33 @@
         // record a claim to be verified later ("pledge") — drives both the summary card's
         // method line and the main action button's label/icon.
         function methodIsImmediate(m) {
-            return m && m !== 'Bank Transfer' && m !== 'Cheque';
+            return m && m !== 'Bank Transfer' && m !== 'Cheque' && m !== PLEDGE_METHOD;
+        }
+
+        // Pledge tile only for a brand-new donation — completing an existing one is by
+        // definition taking a payment. Falls back to the default method if it was selected.
+        function syncPledgeTile() {
+            const pledgeBtn = methodRow.querySelector('.pos-method-pledge');
+            if (!pledgeBtn) { return; }
+            pledgeBtn.hidden = !!currentEditDonationId;
+            const visible = methodRow.querySelectorAll('.pos-method-btn:not([hidden])');
+            methodRow.style.setProperty('--method-count', visible.length);
+            // In the narrow 2-column layout a lone last tile spans both columns (CSS below).
+            methodRow.querySelectorAll('.pos-method-btn').forEach(function (b) { b.classList.remove('pos-method-span'); });
+            if (visible.length % 2 === 1) { visible[visible.length - 1].classList.add('pos-method-span'); }
+            if (pledgeBtn.hidden && selectedMethod === PLEDGE_METHOD) {
+                const fallback = methodRow.querySelector('.pos-method-btn[data-method="' + posDefaultMethod + '"]');
+                methodRow.querySelectorAll('.pos-method-btn').forEach(function (b) { b.classList.remove('active'); });
+                if (fallback) { fallback.classList.add('active'); }
+                selectedMethod = posDefaultMethod;
+            }
         }
 
         // Right-hand Donation Summary card + the main action button's label both track the
         // amount/name/method live, so the operator (and the donor watching the screen) always
         // see exactly what's about to be charged/recorded before pressing anything.
         function updatePosSummary() {
+            syncPledgeTile();
             const amt = parseFloat((amountInput.value || '').trim()) || 0;
             const amtText = CURRENCY_CODE + ' ' + amt.toFixed(2);
             const name = document.getElementById('posGuestName').value.trim();
@@ -1367,11 +1430,17 @@
             if (summaryAmount) { summaryAmount.textContent = amtText; }
             if (summaryTotal) { summaryTotal.textContent = amtText; }
             if (summaryName) { summaryName.textContent = name || 'Donor not entered yet'; }
-            if (summaryMethod) { summaryMethod.textContent = selectedMethod ? ('via ' + methodLabel(selectedMethod)) : ''; }
+            if (summaryMethod) {
+                summaryMethod.textContent = selectedMethod === PLEDGE_METHOD
+                    ? 'Pledge — pay later'
+                    : (selectedMethod ? ('via ' + methodLabel(selectedMethod)) : '');
+            }
 
             const saveBtn = document.getElementById('posSaveBtn');
             if (saveBtn) {
-                if (selectedMethod === 'EFT Terminal') {
+                if (selectedMethod === PLEDGE_METHOD) {
+                    saveBtn.innerHTML = '<i class="bi bi-journal-bookmark-fill me-2"></i>Record Pledge' + (amt > 0 ? ' — ' + amtText : '') + ' <span class="pos-save-btn-terminal">no payment taken</span>';
+                } else if (selectedMethod === 'EFT Terminal') {
                     saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '') + ' <span class="pos-save-btn-terminal">on ' + escapeHtmlPos(currentTerminalLabel()) + ' Terminal</span>';
                 } else if (methodIsImmediate(selectedMethod)) {
                     saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '');
@@ -1709,9 +1778,14 @@
         // find the confirmation already gone.
         function showPosConfirm(opts) {
             const amountHtml = '<span class="pos-confirm-amount">' + escapeHtmlPos(opts.currency + ' ' + opts.amount.toFixed(2)) + '</span>';
-            let html = 'Donation of ' + amountHtml + (opts.pending ? ' recorded as pending bank transfer.' : ' recorded.');
+            let html = opts.pledge
+                ? 'Pledge of ' + amountHtml + ' recorded — no payment taken yet.'
+                : 'Donation of ' + amountHtml + (opts.pending ? ' recorded as pending bank transfer.' : ' recorded.');
             if (opts.email) {
-                html += ' A receipt will be emailed to <span class="pos-confirm-email">' + escapeHtmlPos(opts.email) + '</span>.';
+                // A pledge gets the "not finalised" notice, not a receipt (see
+                // DonationController::insertGuestDonationRecord()).
+                html += (opts.pledge ? ' A confirmation will be emailed to ' : ' A receipt will be emailed to ')
+                    + '<span class="pos-confirm-email">' + escapeHtmlPos(opts.email) + '</span>.';
             }
             document.getElementById('posConfirmMessage').innerHTML = html;
             document.getElementById('posConfirmOverlay').classList.add('active');
@@ -1942,16 +2016,21 @@
                 return;
             }
             resultsEl.innerHTML = '<div class="pt-table-wrap"><table class="pt-table"><thead><tr>'
-                + '<th>Date</th><th>Donor</th><th>Mobile</th><th>Email</th><th class="text-end">Amount</th><th></th>'
+                + '<th>Date</th><th>Donor</th><th>Mobile</th><th>Email</th><th class="text-end">Amount</th><th aria-hidden="true"></th>'
                 + '</tr></thead><tbody>'
                 + results.map(function (r) {
-                    return '<tr>'
-                        + '<td>' + escapeHtmlPos(r.date_time) + '</td>'
-                        + '<td>' + escapeHtmlPos(r.name) + '</td>'
-                        + '<td class="pt-masked">' + escapeHtmlPos(r.masked_mobile || '—') + '</td>'
-                        + '<td class="pt-masked">' + escapeHtmlPos(r.masked_email || '—') + '</td>'
+                    const meta = [r.date_time, r.masked_mobile, r.masked_email].filter(Boolean).map(escapeHtmlPos).join(' · ');
+                    // escapeHtmlPos() doesn't touch quotes — fine for text, not for attributes.
+                    const attr = function (s) { return escapeHtmlPos(s).replace(/"/g, '&quot;'); };
+                    return '<tr class="pt-row" tabindex="0" role="link" data-href="' + attr(r.edit_url) + '"'
+                        + ' aria-label="Complete pending transaction for ' + attr(r.name) + ', ' + CURRENCY_CODE + ' ' + attr(r.amount) + '">'
+                        + '<td class="pt-date">' + escapeHtmlPos(r.date_time) + '</td>'
+                        + '<td class="pt-name">' + escapeHtmlPos(r.name) + '</td>'
+                        + '<td class="pt-masked pt-mobile">' + escapeHtmlPos(r.masked_mobile || '—') + '</td>'
+                        + '<td class="pt-masked pt-email">' + escapeHtmlPos(r.masked_email || '—') + '</td>'
                         + '<td class="text-end pt-amount">' + CURRENCY_CODE + ' ' + escapeHtmlPos(r.amount) + '</td>'
-                        + '<td class="text-end"><a class="pt-select-btn" href="' + r.edit_url + '">Select</a></td>'
+                        + '<td class="pt-meta">' + meta + '</td>'
+                        + '<td class="text-end pt-chevron-cell" aria-hidden="true"><i class="bi bi-chevron-right"></i></td>'
                         + '</tr>';
                 }).join('')
                 + '</tbody></table></div>';
@@ -2012,6 +2091,22 @@
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape' && overlay.classList.contains('active')) { closeModal(); }
             });
+
+            // Tapping (or Enter/Space on) anywhere in a row opens that transaction — one
+            // delegated listener, since the rows are re-rendered on every search.
+            function openPendingRow(row) {
+                if (row && row.dataset.href) { window.location.href = row.dataset.href; }
+            }
+            if (resultsEl) {
+                resultsEl.addEventListener('click', function (e) {
+                    openPendingRow(e.target.closest('.pt-row'));
+                });
+                resultsEl.addEventListener('keydown', function (e) {
+                    if (e.key !== 'Enter' && e.key !== ' ') { return; }
+                    const row = e.target.closest('.pt-row');
+                    if (row) { e.preventDefault(); openPendingRow(row); }
+                });
+            }
 
             if (input && resultsEl) {
                 input.addEventListener('input', function () {
@@ -2075,8 +2170,11 @@
             // existing donation uses the ledger's own Completed/Pending vocabulary (not the
             // legacy Paid/Pending one STORE_GUEST_URL still expects for a brand-new donation).
             const isBank = selectedMethod === 'Bank Transfer';
+            // Pledge: the whole amount entered IS the pledged total — no payment method and
+            // nothing paid yet (insertGuestDonationRecord() writes no ledger row for it).
+            const isPledge = selectedMethod === PLEDGE_METHOD && !currentEditDonationId;
             body.set('amount', amount.toFixed(2));
-            body.set('payment_method', isBank ? 'Bank' : selectedMethod);
+            if (!isPledge) { body.set('payment_method', isBank ? 'Bank' : selectedMethod); }
             body.set('transaction_id', transactionId || '');
             // Links this donation back to its Linkly accreditation ledger row — set only for
             // an EFT Terminal payment (see DonationController::linkLedgerToDonation()).
@@ -2090,7 +2188,7 @@
                 // tiered-option breakdown to save (that's only ever set at creation) —
                 // selections_json only ever applies when creating a brand new donation.
                 body.set('selections_json', JSON.stringify(selections));
-                body.set('payment_status', isBank ? 'Pending' : 'Paid');
+                body.set('payment_status', isPledge ? 'Pledge' : (isBank ? 'Pending' : 'Paid'));
                 body.set('donor_name', name);
                 body.set('donation_date', today);
                 body.set('email', emailValue);
@@ -2102,7 +2200,7 @@
                 // than the amount being paid now (the field mirrors amount otherwise, so
                 // there's nothing to override).
                 const pledgeAmountVal = parseFloat((pledgeAmountInput.value || '').trim()) || 0;
-                if (!isBank && pledgeAmountVal > amount) { body.set('pledge_amount', pledgeAmountVal.toFixed(2)); }
+                if (!isBank && !isPledge && pledgeAmountVal > amount) { body.set('pledge_amount', pledgeAmountVal.toFixed(2)); }
             }
 
             // Completing an existing Pending/Pledge/Partially Paid transaction (reached via
@@ -2136,10 +2234,11 @@
                         // get a clear center-screen confirmation instead of the quieter corner
                         // toast (EFT Terminal already has its own on-screen confirmation —
                         // the terminal prompt/receipt view — so they keep the toast).
-                        if (selectedMethod === 'Cash' || selectedMethod === 'Bank Transfer') {
+                        if (selectedMethod === 'Cash' || selectedMethod === 'Bank Transfer' || isPledge) {
                             showPosConfirm({
                                 amount: amount, currency: CURRENCY_CODE, email: emailValue,
                                 pending: selectedMethod === 'Bank Transfer',
+                                pledge: isPledge,
                             });
                         } else {
                             const pendingNote = selectedMethod === 'Bank Transfer' ? ' (Pending)' : '';
