@@ -327,7 +327,7 @@
                          shared donate-form partial itself (so it's visible regardless of
                          scroll position after the post-submit redirect lands back at the top
                          of the page), not a plain inline alert here. --}}
-                    @include('frontend.partials.donate-form', ['temple' => $temple, 'lockedEvent' => $event, 'donationOptions' => $donationOptions, 'formAction' => route('donate.without.login'), 'formId' => 'event-donate-form', 'stripeEnabled' => $stripeEnabled, 'requireDonorEmail' => $requireDonorEmail, 'requireDonorMobile' => $requireDonorMobile, 'requireCaptcha' => true])
+                    @include('frontend.partials.donate-form', ['temple' => $temple, 'lockedEvent' => $event, 'donationOptions' => $donationOptions, 'formAction' => route('donate.without.login'), 'formId' => 'event-donate-form', 'pledgeMode' => true, 'stripeEnabled' => $stripeEnabled, 'requireDonorEmail' => $requireDonorEmail, 'requireDonorMobile' => $requireDonorMobile, 'requireCaptcha' => true])
                 @endif
                 </div>
             </div>

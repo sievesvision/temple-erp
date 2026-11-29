@@ -423,15 +423,9 @@
                         <h5 class="fw-bold mb-4"><i class="bi bi-wallet2 text-warning"></i> Choose Payment Method</h5>
                         <div class="row g-3">
                             <div class="col-sm-6">
-                                <input type="radio" class="btn-check" name="payment_method" id="payUPI" value="UPI" checked onchange="saveDraftState()">
-                                <label class="btn btn-outline-warning w-100 py-3 rounded-4 fw-bold" for="payUPI">
-                                    <i class="bi bi-qr-code fs-4 d-block mb-1"></i> UPI QR Code
-                                </label>
-                            </div>
-                            <div class="col-sm-6">
-                                <input type="radio" class="btn-check" name="payment_method" id="payRazorpay" value="Razorpay" onchange="saveDraftState()">
-                                <label class="btn btn-outline-warning w-100 py-3 rounded-4 fw-bold" for="payRazorpay">
-                                    <i class="bi bi-credit-card fs-4 d-block mb-1"></i> Card / NetBanking
+                                <input type="radio" class="btn-check" name="payment_method" id="payStripe" value="Stripe" checked onchange="saveDraftState()">
+                                <label class="btn btn-outline-warning w-100 py-3 rounded-4 fw-bold" for="payStripe">
+                                    <i class="bi bi-credit-card fs-4 d-block mb-1"></i> Card / Online Payment
                                 </label>
                             </div>
                             <div class="col-sm-6">

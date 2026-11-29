@@ -276,7 +276,7 @@ class TicketController extends Controller
         $validated = $request->validate([
             'use_global_payment_methods' => 'nullable|boolean',
             'payment_methods' => 'nullable|array',
-            'payment_methods.*' => 'in:Cash,UPI,Bank Transfer',
+            'payment_methods.*' => 'in:Cash,Bank Transfer',
         ]);
 
         if ($request->boolean('use_global_payment_methods')) {
@@ -397,7 +397,7 @@ class TicketController extends Controller
         }
 
         $tickets = Ticket::active()->orderBy('sort_order')->orderBy('name')->get();
-        // The Ticket Console's own Settings pane can override which of Cash/UPI/Bank
+        // The Ticket Console's own Settings pane can override which of Cash/Bank
         // Transfer the POS page offers, independent of the global enabled_payment_methods
         // Setting donations elsewhere use — null means "inherit that global list" (the
         // POS page's original behaviour, unchanged).
@@ -407,7 +407,7 @@ class TicketController extends Controller
         // donation POS page offers it — not gated behind the global enabled_payment_methods
         // list (which predates EFT Terminal and is about the *manual* Log Donation forms).
         $paymentMethods = array_values(array_unique(array_merge(
-            array_intersect($basePaymentMethods, ['Cash', 'UPI', 'Bank Transfer']),
+            array_intersect($basePaymentMethods, ['Cash', 'Bank Transfer']),
             ['EFT Terminal']
         )));
         $temple = \App\Models\Setting::templeBranding();
@@ -522,7 +522,7 @@ class TicketController extends Controller
     }
 
     /**
-     * Records a ticket order for a synchronous payment method (Cash/UPI/Bank Transfer) —
+     * Records a ticket order for a synchronous payment method (Cash/Bank Transfer) —
      * the EFT Terminal path instead goes through DonationController::startEftCharge()/
      * pollEftCharge(), which calls createOrderFromCart() below once Linkly confirms approval.
      */
@@ -539,7 +539,7 @@ class TicketController extends Controller
             'email' => 'nullable|email|max:255',
             'mobile' => 'nullable|string|max:20',
             'cart_json' => 'required|string',
-            'payment_method' => 'required|string|in:Cash,UPI,Bank Transfer',
+            'payment_method' => 'required|string|in:Cash,Bank Transfer',
         ]);
 
         $cart = $this->decodeCart($validated['cart_json']);
@@ -561,7 +561,7 @@ class TicketController extends Controller
     }
 
     /**
-     * Shared by storeOrder() (Cash/UPI/Bank, called directly) and
+     * Shared by storeOrder() (Cash/Bank, called directly) and
      * DonationController::createDonationIfApprovedPurchaseUnrecorded() (EFT Terminal, called
      * once Linkly confirms approval) — the one place a TicketOrder + its TicketOrderItems +
      * TicketStubs are actually created, so both payment paths can never drift into building

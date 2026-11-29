@@ -384,10 +384,6 @@
                                     <label class="form-check-label" for="pm_cash">Cash</label>
                                 </div>
                                 <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="UPI" id="pm_upi" {{ in_array('UPI', $enabledPaymentMethods) ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="pm_upi">UPI</label>
-                                </div>
-                                <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="Bank Transfer" id="pm_bank_transfer" {{ in_array('Bank Transfer', $enabledPaymentMethods) ? 'checked' : '' }}>
                                     <label class="form-check-label" for="pm_bank_transfer">Bank Transfer</label>
                                 </div>

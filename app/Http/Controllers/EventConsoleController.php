@@ -72,8 +72,13 @@ class EventConsoleController extends Controller
             $row->settlement_id = $settlementKeyMap[$row->donation_type . ':' . $row->id] ?? null;
         });
 
-        $paidRows = $rows->where('payment_status', 'Paid');
-        $pendingRows = $rows->where('payment_status', 'Pending');
+        // Partial Pledge Payments: "paid" = any money received (Paid, plus the received part
+        // of a Partially Paid pledge) and "pending" = anything still owed (Pending, Pledge,
+        // plus a Partially Paid pledge's outstanding balance) — see DonationTotals. With no
+        // Pledge/Partially Paid rows this is exactly the old Paid/Pending split.
+        $paidRows = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
+        $pendingRows = $rows->filter(fn ($r) => \App\Services\DonationTotals::isOpen($r));
+        $receivedOf = fn ($r) => \App\Services\DonationTotals::received($r);
         $todayRows = $paidRows->where('donation_date', now()->toDateString());
         // A rough donor headcount: distinct devotees by id, distinct guests by whichever
         // identifying detail they gave (email, else mobile, else just their name) — good
@@ -87,25 +92,35 @@ class EventConsoleController extends Controller
             ? 'Bank Transfer'
             : (trim((string) $m) ?: 'Unspecified');
 
+        // A partially paid pledge contributes its option split scaled by the share received.
+        $receivedShare = fn ($r) => (float) $r->amount > 0 ? $receivedOf($r) / (float) $r->amount : 0;
+        $methodTotals = [];
+        foreach ($paidRows as $r) {
+            foreach (\App\Services\DonationTotals::receivedByMethod($r) as $m => $amt) {
+                $key = $normalizeMethod($m);
+                $methodTotals[$key] = ($methodTotals[$key] ?? 0) + $amt;
+            }
+        }
+
         $summary = [
-            'paid_total' => $paidRows->sum('amount'),
+            'paid_total' => $paidRows->sum($receivedOf),
             'paid_count' => $paidRows->count(),
-            'pending_total' => $pendingRows->sum('amount'),
+            'pending_total' => $pendingRows->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r)),
             'pending_count' => $pendingRows->count(),
             'donation_count' => $rows->count(),
-            'today_total' => $todayRows->sum('amount'),
+            'today_total' => $todayRows->sum($receivedOf),
             'total_donors' => $totalDonors,
             'option_totals' => $options->mapWithKeys(fn ($opt) => [
-                $opt->id => $paidRows->sum(fn ($r) => $r->option_amounts[$opt->id] ?? 0),
+                $opt->id => $paidRows->sum(fn ($r) => ($r->option_amounts[$opt->id] ?? 0) * $receivedShare($r)),
             ]),
-            'method_totals' => $paidRows->groupBy(fn ($r) => $normalizeMethod($r->payment_method))->map->sum('amount'),
+            'method_totals' => collect($methodTotals),
         ];
 
         // Donation Trend (Dashboard) — paid totals bucketed by week (last 8) and by month
         // (last 6), so a coordinator can see whether giving is picking up or slowing down
         // without opening the full table. Dates parsed once and reused across both buckets
         // rather than re-parsing donation_date on every week/month comparison.
-        $paidRowsWithDate = $paidRows->map(fn ($r) => (object) ['amount' => $r->amount, 'date' => \Carbon\Carbon::parse($r->donation_date)]);
+        $paidRowsWithDate = $paidRows->map(fn ($r) => (object) ['amount' => $receivedOf($r), 'date' => \Carbon\Carbon::parse($r->donation_date)]);
         $weeklyTrend = collect(range(7, 0))->map(function ($weeksAgo) use ($paidRowsWithDate) {
             $weekStart = now()->subWeeks($weeksAgo)->startOfWeek();
             $weekEnd = now()->subWeeks($weeksAgo)->endOfWeek();
@@ -169,7 +184,7 @@ class EventConsoleController extends Controller
         // donation entry/edit/approve; event-admin adds Settings and coordinator management.
         $canAddDonation = $activeRole === 'Admin' || RolePermission::can($activeRole, 'donations', 'add') || EventCoordinatorLevel::atLeast($coordinatorLevel, 'entry');
         $canEditDonation = $activeRole === 'Admin' || RolePermission::can($activeRole, 'donations', 'edit') || EventCoordinatorLevel::atLeast($coordinatorLevel, 'entry');
-        $canDeleteDonation = $activeRole === 'Admin' || RolePermission::can($activeRole, 'donations', 'delete');
+        $canDeleteDonation = $activeRole === 'Admin' || RolePermission::can($activeRole, 'donations', 'delete') || EventCoordinatorLevel::atLeast($coordinatorLevel, 'entry');
         // Event settings (donation options, contacts, gallery, status, etc.) — only an
         // event-admin coordinator gets this, not event-entry/event-view.
         $canEditEvent = $activeRole === 'Admin' || RolePermission::can($activeRole, 'events', 'edit') || EventCoordinatorLevel::atLeast($coordinatorLevel, 'admin');

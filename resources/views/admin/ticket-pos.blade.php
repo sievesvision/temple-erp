@@ -1538,12 +1538,12 @@
         // ---------- Payment method ----------
         const methodRow = document.getElementById('posMethodRow');
         let selectedMethod = null;
-        const methodIcons = { Cash: 'bi-cash-coin', UPI: 'bi-phone-fill', 'Bank Transfer': 'bi-bank2', 'EFT Terminal': 'bi-credit-card-2-front-fill' };
+        const methodIcons = { Cash: 'bi-cash-coin', 'Bank Transfer': 'bi-bank2', 'EFT Terminal': 'bi-credit-card-2-front-fill' };
         // Display terms only — the underlying method value ('EFT Terminal', 'Bank
         // Transfer') is unchanged everywhere else on this page and in the backend
         // (payment_method columns, every selectedMethod === '...' check), since renaming
         // those would mean a wider schema/reporting change than what was asked for.
-        const methodLabels = { Cash: 'Cash', UPI: 'UPI', 'Bank Transfer': 'Bank', 'EFT Terminal': 'Card' };
+        const methodLabels = { Cash: 'Cash', 'Bank Transfer': 'Bank', 'EFT Terminal': 'Card' };
 
         // The Pay button's own label/icon track the live cart total and selected method,
         // same pattern as event-pos-donation's PAY {amount} — called from recalcCartTotal()

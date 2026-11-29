@@ -271,7 +271,28 @@
         .donations-filter-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
         .donations-filter-pills button { background: var(--white); border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; padding: 7px 14px; min-height: 36px; border-radius: 8px; font-size: 0.8rem; }
         .donations-filter-pills button.active { background: #dee2e6; border-color: #ced4da; color: var(--text-primary); }
-        .donations-filter-clear { background: var(--white); border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; padding: 10px 16px; min-height: 42px; border-radius: 8px; font-size: 0.85rem; }
+        /* A small red "x" pinned to the filter box's own top-right corner, not a button
+           competing for space in the filter row below — "clear everything" reads as a
+           distinct, slightly destructive action, not a peer of the quick-range pills. */
+        /* Extra top padding reserves a header strip for the absolutely-positioned
+           Clear (x) button below, so it never overlaps whichever pill group's
+           content ends up rendered in that top-right corner. */
+        .donations-filter-card { position: relative; padding-top: 52px; }
+        .donations-filter-clear-x {
+            position: absolute; top: 16px; right: 16px; width: 28px; height: 28px; border-radius: 50%;
+            border: 1.5px solid #f5c2c7; background: var(--white); color: #dc3545;
+            display: flex; align-items: center; justify-content: center; font-size: 0.8rem; z-index: 2;
+        }
+        .donations-filter-clear-x:hover { background: #fdf0f0; border-color: #dc3545; }
+        /* Quick-range pills, the date range, and Clear now share one row (see
+           .donations-filter-row-combined below) — the pills' own standalone margin-bottom
+           only made sense as a separate row, so it's dropped here to keep everything on
+           one baseline. The search box moves into this same row too, but stays small and
+           pinned to the right via margin-left:auto, rather than the wide flex-growing box
+           it was before — it's a quick lookup, not the row's main control. */
+        .donations-filter-row-combined .donations-filter-pills { margin-bottom: 0; }
+        .donations-search-wrap-compact { flex: 0 0 200px; min-width: 160px; margin-left: auto; }
+        @media (max-width: 640px) { .donations-search-wrap-compact { flex: 1 1 100%; margin-left: 0; } }
         .donations-filter-summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 2px 2px; font-size: 0.85rem; color: var(--text-secondary); }
         .donations-filter-total { font-weight: 700; color: var(--text-secondary); }
 
@@ -295,6 +316,7 @@
         .pill-dot.dot-success { background: var(--success); }
         .pill-dot.dot-warning { background: var(--warning); }
         .pill-dot.dot-danger { background: #c94b4b; }
+        .pill-dot.dot-info { background: #2a6fdb; }
 
         /* All Donations table: simplified columns + a clickable row opening the full
            detail modal (everything the row itself doesn't show inline). */
@@ -311,6 +333,14 @@
         .donation-detail-grid .ddv { display: block; font-size: 0.92rem; color: var(--text-primary); }
         .donation-detail-breakdown { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
         .donation-detail-breakdown .ddl { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-secondary); }
+        .donation-detail-pledge { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+        .donation-detail-pledge .ddl { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-secondary); }
+        .pledge-progress-bar { height: 8px; border-radius: 6px; background: var(--cream); overflow: hidden; margin-top: 10px; }
+        .pledge-progress-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-hover)); border-radius: 6px; }
+        .pledge-payment-history { width: 100%; font-size: 0.82rem; border-collapse: collapse; }
+        .pledge-payment-history th { text-align: left; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+        .pledge-payment-history td { padding: 6px 8px; border-bottom: 1px solid var(--border); color: var(--text-primary); }
+        .pledge-payment-history tbody tr:last-child td { border-bottom: none; }
         .donations-filter-total .amt { font-weight: 800; color: var(--gold-hover); font-size: 1rem; }
 
         /* ---------- All Donations: clickable/sortable column headers ---------- */
@@ -342,9 +372,13 @@
         table.console-table td.col-txn { max-width: 100px; overflow: hidden; text-overflow: ellipsis; font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace; font-size: 0.74rem; color: var(--text-secondary); }
         table.console-table tbody tr:hover { background: var(--cream); }
         .status-pill { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.72rem; font-weight: 700; }
-        .status-pill.status-paid { background: var(--success-bg); color: var(--success); }
-        .status-pill.status-pending { background: var(--pending-bg); color: var(--warning); }
-        .status-pill.status-cancelled, .status-pill.status-failed { background: var(--error-bg); color: var(--error); }
+        .status-pill.status-paid, .status-pill.status-completed { background: var(--success-bg); color: var(--success); }
+        .status-pill.status-pending, .status-pill.status-pledge { background: var(--pending-bg); color: var(--warning); }
+        .status-pill.status-cancelled, .status-pill.status-failed, .status-pill.status-refunded { background: var(--error-bg); color: var(--error); }
+        {{-- Pledge-level status (donation_status) — "Partially Paid" gets its own blue tone
+             (per the original spec's badge colours: Pending amber, Partially Paid blue,
+             Completed green, Cancelled red) distinct from a payment-level status pill. --}}
+        .status-pill.status-partially-paid { background: #e3eefc; color: #2a6fdb; }
 
         .btn-refresh { background: var(--white); border: 1.5px solid var(--border); padding: 9px 20px; border-radius: 10px; font-weight: 700; font-size: 0.85rem; color: var(--text-primary); }
         .btn-refresh:hover { background: var(--cream); }
@@ -865,16 +899,59 @@
                     @endif
 
                     @php
-                        $distinctStatuses = $rows->pluck('payment_status')->filter()->unique()->sort()->values();
+                        // Pills are built from whatever statuses actually appear on screen —
+                        // real donation rows AND the EFT "orphan" rows below (declined/
+                        // cancelled terminal attempts that never became a donation). Without
+                        // the orphan half, an event whose only Cancelled-looking rows are
+                        // failed EFT attempts (no donation ever had Cancelled status) never
+                        // gets a "Cancelled" pill at all — so those rows had no way to ever
+                        // become visible, "All" included, since "All" only re-activates pills
+                        // that exist. $oPillClass below mirrors the one computed per-row
+                        // further down (paid/pending/cancelled) — kept in sync by hand since
+                        // there's no shared place to compute it once for both.
+                        $orphanStatusLabels = ($eftOrphanRows ?? collect())->map(function ($orow) {
+                            $ot = $orow->txn;
+                            $pillClass = $orow->provider === 'linkly'
+                                ? match($ot->status) { 'approved' => 'paid', 'initiated', 'in_progress' => 'pending', default => 'cancelled' }
+                                : match(true) { $ot->result_financial_status === 'APPROVED' => 'paid', in_array($ot->status, ['PENDING', 'AWAITING_POS']) => 'pending', default => 'cancelled' };
+                            return ucfirst($pillClass);
+                        });
+                        $distinctStatuses = $rows->pluck('payment_status')->filter()
+                            ->concat($orphanStatusLabels)
+                            ->unique()->sort()->values();
                         $distinctPaymentMethods = $rows->pluck('payment_method')->filter()->unique()->sort()->values();
-                        // Completed + Pending are on by default — Cancelled/Failed are
-                        // available to opt into but don't clutter the view by default.
-                        $defaultActiveStatuses = ['paid', 'pending'];
+                        // Completed + Pending + Pledge are on by default — Cancelled/Failed
+                        // are available to opt into but don't clutter the view by default.
+                        $defaultActiveStatuses = ['paid', 'partially paid', 'pending', 'pledge'];
                         // For the table's own Settlement column/badge — same settlement list
                         // the filter dropdown's own options are built from.
                         $settlementById = $cashSettlements->keyBy('id');
+                        $distinctPledgeStatuses = $rows->pluck('donation_status')->filter()->unique()->sort()->values();
+
+                        // Partial Pledge Payments, Phase D — flatten every row's own already-
+                        // loaded $row->payments (see EventDonationBreakdown::forEvent(), Phase B)
+                        // into one list for the Payments view below, carrying the donor/pledge
+                        // context each payment needs to display without a second query.
+                        $allPayments = $rows->flatMap(function ($row) {
+                            return $row->payments->map(function ($p) use ($row) {
+                                $p->donor_name = $row->display_name;
+                                $p->display_id = $row->display_id;
+                                $p->donation_type = $row->donation_type;
+                                $p->mobile = $row->mobile;
+                                $p->email = $row->email;
+                                return $p;
+                            });
+                        })->sortByDesc(fn ($p) => $p->received_at ?? $p->created_at)->values();
+                        $paymentDistinctMethods = $allPayments->pluck('payment_method')->filter()->unique()->sort()->values();
+                        $paymentDistinctStatuses = $allPayments->pluck('payment_status')->filter()->unique()->sort()->values();
                     @endphp
-                    <div class="card-panel">
+                    <div class="donations-view-toggle trend-toggle" style="margin-bottom:14px;">
+                        <button type="button" class="active" id="viewTogglePledges">Pledges</button>
+                        <button type="button" id="viewTogglePayments">Payments</button>
+                    </div>
+                    <div id="pledgesView">
+                    <div class="card-panel donations-filter-card">
+                        <button type="button" class="donations-filter-clear-x" id="donationsFilterClear" title="Clear all filters"><i class="bi bi-x-lg"></i></button>
                         <div class="donations-pill-groups">
                             <div class="donations-pill-group">
                                 <span class="donations-pill-group-label">Status</span>
@@ -883,7 +960,7 @@
                                     @foreach($distinctStatuses as $status)
                                     @php
                                         $sv = strtolower($status);
-                                        $dotClass = match($sv) { 'paid' => 'dot-success', 'pending' => 'dot-warning', default => 'dot-danger' };
+                                        $dotClass = match($sv) { 'paid' => 'dot-success', 'pending', 'pledge', 'partially paid' => 'dot-warning', default => 'dot-danger' };
                                     @endphp
                                     <button type="button" class="donations-multi-pill{{ in_array($sv, $defaultActiveStatuses, true) ? ' active' : '' }}" data-value="{{ $sv }}"><span class="pill-dot {{ $dotClass }}"></span>{{ $status === 'Paid' ? 'Completed' : $status }}</button>
                                     @endforeach
@@ -892,9 +969,24 @@
                             <div class="donations-pill-group">
                                 <span class="donations-pill-group-label">Payment Method</span>
                                 <div class="donations-filter-pills" id="donationsPaymentPills">
+                                    {{-- "All" alone starts active — an empty active set already means
+                                         "no restriction" to applyFilters() below, so this needs no
+                                         special-casing there; every individual pill starts unselected
+                                         rather than all pre-lit, so clicking one reads as "narrow to
+                                         just this" instead of "deselect everything else". --}}
                                     <button type="button" class="donations-multi-pill donations-pill-all active" data-all="1">All</button>
                                     @foreach($distinctPaymentMethods as $method)
-                                    <button type="button" class="donations-multi-pill active" data-value="{{ strtolower($method) }}">{{ $method }}</button>
+                                    <button type="button" class="donations-multi-pill" data-value="{{ strtolower($method) }}">{{ $method }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="donations-pill-group">
+                                <span class="donations-pill-group-label">Pledge Status</span>
+                                <div class="donations-filter-pills" id="donationsPledgeStatusPills">
+                                    <button type="button" class="donations-multi-pill donations-pill-all active" data-all="1">All</button>
+                                    @foreach($distinctPledgeStatuses as $pstatus)
+                                    @php $plsv = strtolower(str_replace(' ', '-', $pstatus)); @endphp
+                                    <button type="button" class="donations-multi-pill" data-value="{{ $plsv }}"><span class="pill-dot {{ match($plsv) { 'completed' => 'dot-success', 'partially-paid' => 'dot-info', 'pending' => 'dot-warning', default => 'dot-danger' } }}"></span>{{ $pstatus }}</button>
                                     @endforeach
                                 </div>
                             </div>
@@ -911,22 +1003,21 @@
                             </div>
                             @endif
                         </div>
-                        <div class="donations-filter-row">
-                            <div class="donations-search-wrap">
-                                <i class="bi bi-search"></i>
-                                <input type="text" id="donationsSearchInput" placeholder="Search by name or email...">
+                        <div class="donations-filter-row donations-filter-row-combined">
+                            <div class="donations-filter-pills" id="donationsQuickFilters">
+                                <button type="button" class="active" data-range="all">All Time</button>
+                                <button type="button" data-range="today">Today</button>
+                                <button type="button" data-range="week">This Week</button>
+                                <button type="button" data-range="month">This Month</button>
+                                <button type="button" data-range="last_month">Last Month</button>
                             </div>
                             <input type="date" class="donations-date-input" id="donationsDateFrom">
                             <span class="text-muted small">to</span>
                             <input type="date" class="donations-date-input" id="donationsDateTo">
-                            <button type="button" class="donations-filter-clear" id="donationsFilterClear"><i class="bi bi-x-circle me-1"></i>Clear</button>
-                        </div>
-                        <div class="donations-filter-pills" id="donationsQuickFilters">
-                            <button type="button" class="active" data-range="all">All Time</button>
-                            <button type="button" data-range="today">Today</button>
-                            <button type="button" data-range="week">This Week</button>
-                            <button type="button" data-range="month">This Month</button>
-                            <button type="button" data-range="last_month">Last Month</button>
+                            <div class="donations-search-wrap donations-search-wrap-compact">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="donationsSearchInput" placeholder="Search by name...">
+                            </div>
                         </div>
                         <div class="donations-filter-summary">
                             <span id="donationsFilterCount"></span>
@@ -938,10 +1029,13 @@
                         <table class="console-table" id="donationsTable">
                             <thead>
                                 <tr>
+                                    <th class="sortable" data-sort="donationId">Donation ID<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th class="sortable" data-sort="timestamp">Date &amp; Time<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th class="sortable" data-sort="name">Donor Name<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th>Contact</th>
-                                    <th class="col-amount sortable" data-sort="amount">Amount<i class="bi bi-arrow-down-up sort-icon"></i></th>
+                                    <th class="col-amount sortable" data-sort="amount">Pledged<i class="bi bi-arrow-down-up sort-icon"></i></th>
+                                    <th class="col-amount">Paid</th>
+                                    <th class="col-amount">Outstanding</th>
                                     <th class="sortable" data-sort="payment">Payment Method<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th>Transaction ID</th>
                                     <th class="sortable" data-sort="status">Status<i class="bi bi-arrow-down-up sort-icon"></i></th>
@@ -976,11 +1070,18 @@
                                     data-donation-id="{{ $row->display_id }}"
                                     data-name="{{ strtolower($row->display_name) }}"
                                     data-amount="{{ $row->amount }}"
-                                    data-payment="{{ strtolower($row->payment_method) }}"
+                                    data-payment="{{ strtolower($row->payment_method ?? '') }}"
                                     data-status="{{ strtolower($row->payment_status) }}"
                                     data-settlement="{{ $row->settlement_id ?? 'current' }}"
+                                    data-pledge-status="{{ strtolower(str_replace(' ', '-', $row->donation_status)) }}"
                                     class="donations-row-clickable" data-bs-toggle="modal" data-bs-target="#{{ $rowModalId }}">
-                                    <td>{{ date('d M Y', strtotime($row->donation_date)) }}<div class="text-muted small">{{ date('g:i A', strtotime($row->created_at)) }}</div></td>
+                                    <td class="text-muted">{{ $row->display_id }}</td>
+                                    {{-- donation_date is a business/accounting date an entry can be deliberately
+                                         backdated to (the Add Transaction modal's own date picker) — shown as the
+                                         main line since it's what the donation is dated as. created_at is the real,
+                                         uneditable moment the record was actually saved — shown underneath so both
+                                         stay visible rather than one silently standing in for the other. --}}
+                                    <td>{{ date('d M Y', strtotime($row->donation_date)) }}<div class="text-muted small">Recorded {{ date('d M Y, g:i A', strtotime($row->created_at)) }}</div></td>
                                     <td class="col-name">{{ $row->display_name }}</td>
                                     <td class="col-contact">
                                         @if($row->mobile)<div>{{ $row->mobile }}</div>@endif
@@ -988,7 +1089,9 @@
                                         @if(!$row->mobile && !$row->email)—@endif
                                     </td>
                                     <td class="col-amount total">{{ number_format($row->amount, 2) }}</td>
-                                    <td>{{ $row->payment_method }}</td>
+                                    <td class="col-amount text-success">{{ number_format($row->total_paid, 2) }}</td>
+                                    <td class="col-amount{{ $row->outstanding_balance > 0 ? ' text-warning' : '' }}">{{ number_format($row->outstanding_balance, 2) }}</td>
+                                    <td>{{ $row->payment_method ?? '—' }}</td>
                                     <td class="col-txn" title="{{ $row->transaction_id }}">{{ $row->transaction_id ?: '—' }}</td>
                                     <td><span class="status-pill status-{{ strtolower($row->payment_status) }}">{{ $row->payment_status === 'Paid' ? 'Completed' : $row->payment_status }}</span></td>
                                     <td><span class="settlement-badge{{ $row->settlement_id ? '' : ' current' }}">{{ $row->_settlementLabel ?? 'Current (Unsettled)' }}</span></td>
@@ -998,7 +1101,7 @@
                                 </tr>
                                 @empty
                                 @if(($eftOrphanRows ?? collect())->isEmpty())
-                                <tr><td colspan="9" class="text-center text-muted py-5">No transactions recorded for this event yet.</td></tr>
+                                <tr><td colspan="12" class="text-center text-muted py-5">No transactions recorded for this event yet.</td></tr>
                                 @endif
                                 @endforelse
                                 @if($canEditEvent)
@@ -1030,9 +1133,17 @@
                                          should add into the "Filtered Total" the search/filter JS sums up. --}}
                                     data-amount="0"
                                     data-payment="eft terminal"
-                                    data-status="{{ strtolower($oStatusWord) }}"
+                                    {{-- Normalized to the same paid/pending/cancelled vocabulary the
+                                         Status pills use (see $oPillClass just above) — the raw provider
+                                         status word (e.g. "declined", "AWAITING_POS") never matched any
+                                         pill's own value, so those rows silently never showed under any
+                                         status filter, "All" included. --}}
+                                    data-status="{{ $oPillClass }}"
                                     data-settlement="current"
+                                    data-donation-id=""
+                                    data-pledge-status=""
                                     class="donations-row-clickable" data-bs-toggle="modal" data-bs-target="#{{ $orphanModalId }}">
+                                    <td class="text-muted">—</td>
                                     <td>{{ $ot->created_at->format('d M Y') }}<div class="text-muted small">{{ $ot->created_at->format('g:i A') }}</div></td>
                                     <td class="col-name">{{ $oDonorName ?: '—' }} <span class="text-muted small text-capitalize">({{ $oIsRefund ? 'Refund' : 'Attempt' }})</span></td>
                                     <td class="col-contact">
@@ -1041,6 +1152,8 @@
                                         @if(!$oMobile && !$oEmail)—@endif
                                     </td>
                                     <td class="col-amount total">{{ $ot->amount !== null ? number_format($ot->amount, 2) : '—' }}</td>
+                                    <td class="col-amount text-muted">—</td>
+                                    <td class="col-amount text-muted">—</td>
                                     <td>EFT Terminal<div class="text-muted small">{{ $oProvider }}@if($oTerminalLabel) · {{ $oTerminalLabel }}@endif</div></td>
                                     <td class="col-txn" title="{{ $oRef }}">{{ $oRef ?: '—' }}</td>
                                     <td><span class="status-pill status-{{ $oPillClass }}">{{ $oIsRefund ? 'Refunded' : ucfirst(strtolower($oStatusWord)) }}</span></td>
@@ -1051,11 +1164,110 @@
                                 </tr>
                                 @endforeach
                                 @endif
-                                <tr id="donationsNoMatchRow" style="display:none;"><td colspan="9" class="text-center text-muted py-5">No transactions match your search/filter.</td></tr>
+                                <tr id="donationsNoMatchRow" style="display:none;"><td colspan="12" class="text-center text-muted py-5">No transactions match your search/filter.</td></tr>
                             </tbody>
                         </table>
                         </div>
                     </div>
+                    </div><!-- /pledgesView -->
+
+                    {{-- Payments view — Partial Pledge Payments, Phase D: one row per actual
+                         payment (see $allPayments above), not per donation — the Pledges view's
+                         own Amount/Paid/Outstanding columns can never show a single pledge's
+                         real per-method breakdown once it's been paid off in more than one
+                         installment, so this is the only place that breakdown is visible. --}}
+                    <div id="paymentsView" style="display:none;">
+                    <div class="card-panel donations-filter-card">
+                        <button type="button" class="donations-filter-clear-x" id="paymentsFilterClear" title="Clear all filters"><i class="bi bi-x-lg"></i></button>
+                        <div class="donations-pill-groups">
+                            <div class="donations-pill-group">
+                                <span class="donations-pill-group-label">Status</span>
+                                <div class="donations-filter-pills" id="paymentsStatusPills">
+                                    <button type="button" class="donations-multi-pill donations-pill-all active" data-all="1">All</button>
+                                    @foreach($paymentDistinctStatuses as $status)
+                                    @php $psv = strtolower($status); @endphp
+                                    <button type="button" class="donations-multi-pill" data-value="{{ $psv }}"><span class="pill-dot {{ match($psv) { 'completed' => 'dot-success', 'pending' => 'dot-warning', default => 'dot-danger' } }}"></span>{{ $status }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="donations-pill-group">
+                                <span class="donations-pill-group-label">Payment Method</span>
+                                <div class="donations-filter-pills" id="paymentsMethodPills">
+                                    <button type="button" class="donations-multi-pill donations-pill-all active" data-all="1">All</button>
+                                    @foreach($paymentDistinctMethods as $method)
+                                    <button type="button" class="donations-multi-pill" data-value="{{ strtolower($method) }}">{{ $method }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                        <div class="donations-filter-row donations-filter-row-combined">
+                            <div class="donations-filter-pills" id="paymentsQuickFilters">
+                                <button type="button" class="active" data-range="all">All Time</button>
+                                <button type="button" data-range="today">Today</button>
+                                <button type="button" data-range="week">This Week</button>
+                                <button type="button" data-range="month">This Month</button>
+                                <button type="button" data-range="last_month">Last Month</button>
+                            </div>
+                            <input type="date" class="donations-date-input" id="paymentsDateFrom">
+                            <span class="text-muted small">to</span>
+                            <input type="date" class="donations-date-input" id="paymentsDateTo">
+                            <div class="donations-search-wrap donations-search-wrap-compact">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="paymentsSearchInput" placeholder="Search by name or reference...">
+                            </div>
+                        </div>
+                        <div class="donations-filter-summary">
+                            <span id="paymentsFilterCount"></span>
+                            <span class="donations-filter-total" id="paymentsFilterTotal"></span>
+                        </div>
+                    </div>
+                    <div class="card-panel" style="padding:0;">
+                        <div class="table-scroll-wrap" style="max-height: calc(100vh - 220px);">
+                        <table class="console-table" id="paymentsTable">
+                            <thead>
+                                <tr>
+                                    <th>Date &amp; Time</th>
+                                    <th>Pledge</th>
+                                    <th>Reference</th>
+                                    <th class="col-amount">Amount</th>
+                                    <th>Method</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($allPayments as $p)
+                                <tr data-payment-date="{{ $p->received_at ? date('Y-m-d', strtotime($p->received_at)) : date('Y-m-d', strtotime($p->created_at)) }}"
+                                    data-search="{{ strtolower(($p->donor_name ?? '') . ' ' . ($p->transaction_id ?? '')) }}"
+                                    data-method="{{ strtolower($p->payment_method ?? '') }}"
+                                    data-pstatus="{{ strtolower($p->payment_status) }}"
+                                    data-amount="{{ $p->amount }}">
+                                    <td>{{ $p->received_at ? date('d M Y, g:i A', strtotime($p->received_at)) : date('d M Y, g:i A', strtotime($p->created_at)) }}</td>
+                                    <td class="text-muted">{{ $p->display_id }} <span class="col-name">{{ $p->donor_name }}</span></td>
+                                    <td class="col-txn" title="{{ $p->transaction_id }}">{{ $p->transaction_id ?: '—' }}</td>
+                                    <td class="col-amount total">{{ number_format($p->amount, 2) }}</td>
+                                    <td>{{ $p->payment_method ?? '—' }}</td>
+                                    <td><span class="status-pill status-{{ strtolower($p->payment_status) }}">{{ $p->payment_status }}</span></td>
+                                    <td class="text-end">
+                                        @if($canEditDonation && $p->payment_status === 'Pending')
+                                        <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm this payment was received?')">
+                                            @csrf
+                                            <button type="submit" class="btn-action-approve" style="padding:4px 10px; font-size:0.72rem;" title="Confirm this payment was received">
+                                                <i class="bi bi-check-circle-fill"></i> Confirm
+                                            </button>
+                                        </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr><td colspan="7" class="text-center text-muted py-5">No payments recorded for this event yet.</td></tr>
+                                @endforelse
+                                <tr id="paymentsNoMatchRow" style="display:none;"><td colspan="7" class="text-center text-muted py-5">No payments match your search/filter.</td></tr>
+                            </tbody>
+                        </table>
+                        </div>
+                    </div>
+                    </div><!-- /paymentsView -->
                 </div>
 
                 {{-- Per-row detail modals — everything the simplified table above doesn't
@@ -1083,7 +1295,7 @@
                                 <div class="donation-detail-grid">
                                     <div><span class="ddl">Amount</span><span class="ddv fw-bold">{{ $temple['currency'] ?? '' }} {{ number_format($row->amount, 2) }}</span></div>
                                     <div><span class="ddl">Status</span><span class="ddv"><span class="status-pill status-{{ strtolower($row->payment_status) }}">{{ $row->payment_status === 'Paid' ? 'Completed' : $row->payment_status }}</span></span></div>
-                                    <div><span class="ddl">Payment Method</span><span class="ddv">{{ $row->payment_method }}@if($row->_eftProvider) · {{ $row->_eftProvider }}@if($row->_eftTerminalLabel) ({{ $row->_eftTerminalLabel }})@endif @endif</span></div>
+                                    <div><span class="ddl">Payment Method</span><span class="ddv">{{ $row->payment_method ?? 'Not selected (Pledge)' }}@if($row->_eftProvider) · {{ $row->_eftProvider }}@if($row->_eftTerminalLabel) ({{ $row->_eftTerminalLabel }})@endif @endif</span></div>
                                     <div><span class="ddl">Date &amp; Time</span><span class="ddv">{{ date('d M Y, g:i A', strtotime($row->created_at)) }}</span></div>
                                     <div><span class="ddl">Settlement</span><span class="ddv">{{ $row->_settlementLabel ?? 'Current (Unsettled)' }}</span></div>
                                     @if($row->mobile || $row->email)
@@ -1099,6 +1311,62 @@
                                     @endif
                                     @if($row->purpose && $row->purpose !== 'Event Donation')
                                     <div><span class="ddl">Purpose</span><span class="ddv">{{ $row->purpose }}</span></div>
+                                    @endif
+                                </div>
+                                {{-- Partial Pledge Payments — compact summary + history, shown for every
+                                     donation (not just an in-progress pledge) so Pledged/Paid/Outstanding
+                                     is always visible at a glance; a donation paid in one shot still has
+                                     exactly one payment row (every pre-existing donation was backfilled
+                                     with one), so this never shows an empty/broken state for old data. --}}
+                                <div class="donation-detail-pledge">
+                                    <div class="ddl mb-2">Pledge Summary</div>
+                                    <div class="donation-detail-grid">
+                                        <div><span class="ddl">Pledged</span><span class="ddv fw-bold">{{ number_format($row->amount, 2) }}</span></div>
+                                        <div><span class="ddl">Paid</span><span class="ddv fw-bold text-success">{{ number_format($row->total_paid, 2) }}</span></div>
+                                        <div><span class="ddl">Outstanding</span><span class="ddv fw-bold{{ $row->outstanding_balance > 0 ? ' text-warning' : '' }}">{{ number_format($row->outstanding_balance, 2) }}</span></div>
+                                        <div><span class="ddl">Pledge Status</span><span class="ddv"><span class="status-pill status-{{ strtolower(str_replace(' ', '-', $row->donation_status)) }}">{{ $row->donation_status }}</span></span></div>
+                                    </div>
+                                    <div class="pledge-progress-bar"><div class="pledge-progress-fill" style="width: {{ $row->amount > 0 ? min(100, round($row->total_paid / $row->amount * 100)) : 0 }}%"></div></div>
+
+                                    <div class="ddl mt-3 mb-1">Payment History</div>
+                                    @if($row->payments->isEmpty())
+                                    <p class="text-muted small mb-0">No payments recorded yet.</p>
+                                    @else
+                                    <div class="table-responsive">
+                                        <table class="pledge-payment-history">
+                                            <thead><tr><th>Date &amp; Time</th><th>Reference</th><th>Amount</th><th>Method</th><th>Status</th><th></th></tr></thead>
+                                            <tbody>
+                                                @foreach($row->payments as $p)
+                                                <tr>
+                                                    <td>{{ $p->received_at ? date('d M Y, g:i A', strtotime($p->received_at)) : '—' }}</td>
+                                                    <td>{{ $p->transaction_id ?: '—' }}</td>
+                                                    <td>{{ number_format($p->amount, 2) }}</td>
+                                                    <td>{{ $p->payment_method ?? '—' }}</td>
+                                                    <td><span class="status-pill status-{{ strtolower($p->payment_status) }}">{{ $p->payment_status }}</span></td>
+                                                    <td class="text-end">
+                                                        {{-- Per-payment confirm — needed whenever more than one payment can be
+                                                             Pending at once (approveGuestDonation()/approveDevoteeDonation()'s
+                                                             own "Confirm & Send Receipt" button only handles exactly one). --}}
+                                                        @if($canEditDonation && $p->payment_status === 'Pending')
+                                                        <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm this payment was received?')">
+                                                            @csrf
+                                                            <button type="submit" class="btn-action-approve" style="padding:4px 10px; font-size:0.72rem;" title="Confirm this payment was received">
+                                                                <i class="bi bi-check-circle-fill"></i> Confirm
+                                                            </button>
+                                                        </form>
+                                                        @endif
+                                                    </td>
+                                                </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    @endif
+
+                                    @if($canEditDonation && $row->outstanding_balance > 0 && $row->donation_status !== 'Cancelled')
+                                    <button type="button" class="btn-action-edit mt-2" data-bs-toggle="modal" data-bs-target="#addPaymentModal{{ $row->donation_type }}{{ $row->id }}">
+                                        <i class="bi bi-plus-circle"></i> Add Payment
+                                    </button>
                                     @endif
                                 </div>
                                 @if($options->isNotEmpty())
@@ -1277,7 +1545,18 @@
                             </div>
 
                             <div class="section-title"><span class="icon-badge-sm"><i class="bi bi-credit-card-fill"></i></span>Payment Details</div>
-                            <div class="field-row two-col">
+                            <div class="field-row">
+                                <div class="field-group">
+                                    <label class="field-label">Status</label>
+                                    <i class="bi bi-check2-circle field-icon"></i>
+                                    <select id="qePaymentStatus">
+                                        <option value="Pending" selected>Pending</option>
+                                        <option value="Paid">Completed</option>
+                                        <option value="Pledge">Pledge (no payment yet)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="field-row two-col" id="qePaymentMethodRow">
                                 <div class="field-group">
                                     <label class="field-label">Payment Method</label>
                                     <i class="bi bi-wallet2 field-icon"></i>
@@ -1289,16 +1568,12 @@
                                     <input type="text" id="qeTransactionId" placeholder="Transaction / cheque no.">
                                 </div>
                             </div>
-                            <div class="field-row">
-                                <div class="field-group">
-                                    <label class="field-label">Status</label>
-                                    <i class="bi bi-check2-circle field-icon"></i>
-                                    <select id="qePaymentStatus">
-                                        <option value="Paid">Completed</option>
-                                        <option value="Pending">Pending</option>
-                                    </select>
-                                </div>
-                            </div>
+                            {{-- A pledge is just the donor's promise to pay later — no method
+                                 chosen yet, so the field above is hidden rather than asking the
+                                 operator to pick one that doesn't apply. --}}
+                            <p class="text-muted small" id="qePledgeHint" style="display:none; margin-top:-6px;">
+                                <i class="bi bi-info-circle me-1"></i>No payment method needed for a pledge — it can be added later once the donor pays.
+                            </p>
 
                             <div class="form-actions">
                                 <button type="button" class="btn-reset" id="qeResetBtn"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button>
@@ -1506,7 +1781,7 @@
                                             </div>
                                             <div id="settingsPaymentMethodsList" style="{{ $eventMethodsOverride === null ? 'display:none;' : '' }}">
                                                 <div class="d-flex flex-wrap gap-3">
-                                                    @foreach(['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $method)
+                                                    @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $method)
                                                     <div class="form-check">
                                                         <input type="checkbox" name="enabled_payment_methods[]" value="{{ $method }}" class="form-check-input" id="settingsMethod{{ strtolower(str_replace(' ', '', $method)) }}"
                                                             {{ in_array($method, $eventMethodsOverride ?? $globalPaymentMethods, true) ? 'checked' : '' }}>
@@ -1994,13 +2269,23 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label fw-semibold">Donation Amount</label>
-                                <input type="number" step="0.01" name="amount" class="form-control rounded-3" value="{{ $row->amount }}" required>
+                                {{-- Partial Pledge Payments: once this pledge has a confirmed payment
+                                     (donation_status left Pending), its total is fixed — adjusting it
+                                     in place would corrupt the outstanding-balance math downstream.
+                                     Still editable for a pure Pledge with no confirmed payment yet. --}}
+                                <input type="number" step="0.01" name="amount" class="form-control rounded-3" value="{{ $row->amount }}" required {{ $row->donation_status !== 'Pending' ? 'readonly' : '' }}>
+                                @if($row->donation_status !== 'Pending')
+                                <p class="text-muted small mt-1 mb-0">Locked — this pledge already has a confirmed payment. Record further payments instead of changing the total.</p>
+                                @endif
                             </div>
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Payment Mode</label>
-                                    <select name="payment_mode" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $mode)
+                                    <select name="payment_mode" class="form-select rounded-3">
+                                        {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
+                                             picking any real option here is required unless Payment Status stays Pledge. --}}
+                                        <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
+                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $mode)
                                             <option value="{{ $mode }}" {{ $row->payment_method === $mode ? 'selected' : '' }}>{{ $mode }}</option>
                                         @endforeach
                                     </select>
@@ -2008,7 +2293,7 @@
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Payment Status</label>
                                     <select name="payment_status" class="form-select rounded-3" required>
-                                        @foreach(['Paid', 'Pending', 'Cancelled', 'Failed'] as $status)
+                                        @foreach(['Paid', 'Pending', 'Partially Paid', 'Pledge', 'Cancelled', 'Failed', 'Refunded'] as $status)
                                             <option value="{{ $status }}" {{ $row->payment_status === $status ? 'selected' : '' }}>{{ $status }}</option>
                                         @endforeach
                                     </select>
@@ -2079,7 +2364,11 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Donation Amount</label>
-                                    <input type="number" step="0.01" name="amount" class="form-control rounded-3" value="{{ $row->amount }}" required>
+                                    {{-- See the devotee edit modal's identical note above. --}}
+                                    <input type="number" step="0.01" name="amount" class="form-control rounded-3" value="{{ $row->amount }}" required {{ $row->donation_status !== 'Pending' ? 'readonly' : '' }}>
+                                    @if($row->donation_status !== 'Pending')
+                                    <p class="text-muted small mt-1 mb-0">Locked — already has a confirmed payment.</p>
+                                    @endif
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Donation Date</label>
@@ -2105,8 +2394,11 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Payment Method</label>
-                                    <select name="payment_method" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'UPI', 'Bank', 'EFT Terminal', 'Stripe'] as $method)
+                                    <select name="payment_method" class="form-select rounded-3">
+                                        {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
+                                             picking any real option here is required unless Payment Status stays Pledge. --}}
+                                        <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
+                                        @foreach(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $method)
                                             <option value="{{ $method }}" {{ $row->payment_method === $method ? 'selected' : '' }}>{{ $method }}</option>
                                         @endforeach
                                     </select>
@@ -2114,7 +2406,7 @@
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Payment Status</label>
                                     <select name="payment_status" class="form-select rounded-3" required>
-                                        @foreach(['Paid', 'Pending', 'Cancelled', 'Failed'] as $status)
+                                        @foreach(['Paid', 'Pending', 'Partially Paid', 'Pledge', 'Cancelled', 'Failed', 'Refunded'] as $status)
                                             <option value="{{ $status }}" {{ $row->payment_status === $status ? 'selected' : '' }}>{{ $status }}</option>
                                         @endforeach
                                     </select>
@@ -2128,6 +2420,118 @@
                         <div class="modal-footer border-0 pt-0">
                             <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
                             <button type="submit" class="btn btn-primary text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2a6fdb, #548ee8); border:none;">Save Changes</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        @endforeach
+    @endif
+
+    <!-- ADD PAYMENT MODALS (devotee + guest) — Partial Pledge Payments, Phase B. Only
+         rendered where the "Add Payment" button in the detail modal actually links to one:
+         outstanding balance remaining and the pledge isn't Cancelled. -->
+    @if($canEditDonation)
+        @foreach($rows->where('donation_type', 'devotee') as $row)
+        @continue($row->outstanding_balance <= 0 || $row->donation_status === 'Cancelled')
+        <div class="modal fade" id="addPaymentModaldevotee{{ $row->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <form action="{{ route('admin.donations.addPaymentDevotee', $row->id) }}" method="POST">
+                        @csrf
+                        <div class="modal-header border-0 pb-0">
+                            <h5 class="modal-title fw-bold text-dark"><i class="bi bi-plus-circle text-success me-2"></i>Add Payment</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body py-3">
+                            <p class="text-muted small">{{ $row->display_name }} — Outstanding: {{ number_format($row->outstanding_balance, 2) }} of {{ number_format($row->amount, 2) }} pledged.</p>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Amount</label>
+                                <input type="number" step="0.01" min="0.01" max="{{ $row->outstanding_balance }}" name="amount" class="form-control rounded-3" value="{{ $row->outstanding_balance }}" required>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Payment Method</label>
+                                    {{-- EFT Terminal excluded — see addGuestPayment()'s own docblock. --}}
+                                    <select name="payment_method" class="form-select rounded-3" required>
+                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Manual', 'Stripe'] as $mode)
+                                            <option value="{{ $mode }}">{{ $mode }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Status</label>
+                                    <select name="payment_status" class="form-select rounded-3" required>
+                                        <option value="Completed" selected>Completed</option>
+                                        <option value="Pending">Pending</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Reference (Optional)</label>
+                                <input type="text" name="transaction_id" class="form-control rounded-3" placeholder="Transaction / cheque no.">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Notes (Optional)</label>
+                                <textarea name="notes" rows="2" class="form-control rounded-3"></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 pt-0">
+                            <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
+                            <button type="submit" class="btn btn-success text-white fw-bold rounded-pill px-4">Record Payment</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        @endforeach
+
+        @foreach($rows->where('donation_type', 'guest') as $row)
+        @continue($row->outstanding_balance <= 0 || $row->donation_status === 'Cancelled')
+        <div class="modal fade" id="addPaymentModalguest{{ $row->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <form action="{{ route('admin.donations.addPaymentGuest', $row->id) }}" method="POST">
+                        @csrf
+                        <div class="modal-header border-0 pb-0">
+                            <h5 class="modal-title fw-bold text-dark"><i class="bi bi-plus-circle text-success me-2"></i>Add Payment</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body py-3">
+                            <p class="text-muted small">{{ $row->display_name }} — Outstanding: {{ number_format($row->outstanding_balance, 2) }} of {{ number_format($row->amount, 2) }} pledged.</p>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Amount</label>
+                                <input type="number" step="0.01" min="0.01" max="{{ $row->outstanding_balance }}" name="amount" class="form-control rounded-3" value="{{ $row->outstanding_balance }}" required>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Payment Method</label>
+                                    <select name="payment_method" class="form-select rounded-3" required>
+                                        @foreach(['Cash', 'Bank', 'EFT Manual', 'Stripe'] as $method)
+                                            <option value="{{ $method }}">{{ $method }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Status</label>
+                                    <select name="payment_status" class="form-select rounded-3" required>
+                                        <option value="Completed" selected>Completed</option>
+                                        <option value="Pending">Pending</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Reference (Optional)</label>
+                                <input type="text" name="transaction_id" class="form-control rounded-3" placeholder="Transaction / cheque no.">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Notes (Optional)</label>
+                                <textarea name="notes" rows="2" class="form-control rounded-3"></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer border-0 pt-0">
+                            <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
+                            <button type="submit" class="btn btn-success text-white fw-bold rounded-pill px-4">Record Payment</button>
                         </div>
                     </form>
                 </div>
@@ -2324,6 +2728,173 @@
             });
         })();
 
+        // All Transactions: Pledges/Payments view toggle — Partial Pledge Payments, Phase D.
+        // Both tables are rendered server-side; this just swaps which one is visible, same
+        // pattern as the Donation Trend weekly/monthly toggle just above.
+        (function () {
+            const pledgesBtn = document.getElementById('viewTogglePledges');
+            const paymentsBtn = document.getElementById('viewTogglePayments');
+            const pledgesView = document.getElementById('pledgesView');
+            const paymentsView = document.getElementById('paymentsView');
+            if (!pledgesBtn || !paymentsBtn) { return; }
+            pledgesBtn.addEventListener('click', function () {
+                pledgesBtn.classList.add('active');
+                paymentsBtn.classList.remove('active');
+                pledgesView.style.display = '';
+                paymentsView.style.display = 'none';
+            });
+            paymentsBtn.addEventListener('click', function () {
+                paymentsBtn.classList.add('active');
+                pledgesBtn.classList.remove('active');
+                paymentsView.style.display = '';
+                pledgesView.style.display = 'none';
+            });
+        })();
+
+        // Payments view: client-side search + multi-select method/status + date filter,
+        // same mechanism as the Pledges view's own filter IIFE above (one row per payment
+        // instead of per donation — see $allPayments in the Blade above).
+        (function () {
+            const searchInput = document.getElementById('paymentsSearchInput');
+            const dateFrom = document.getElementById('paymentsDateFrom');
+            const dateTo = document.getElementById('paymentsDateTo');
+            const clearBtn = document.getElementById('paymentsFilterClear');
+            const countEl = document.getElementById('paymentsFilterCount');
+            const totalEl = document.getElementById('paymentsFilterTotal');
+            const noMatchRow = document.getElementById('paymentsNoMatchRow');
+            const pillsWrap = document.getElementById('paymentsQuickFilters');
+            if (!searchInput) { return; }
+            const rows = Array.from(document.querySelectorAll('#paymentsTable tbody tr[data-payment-date]'));
+            const pills = pillsWrap ? Array.from(pillsWrap.querySelectorAll('button')) : [];
+            const paymentsCurrency = @json($temple['currency'] ?? '');
+
+            const multiGroups = [
+                { wrapId: 'paymentsStatusPills', field: 'pstatus' },
+                { wrapId: 'paymentsMethodPills', field: 'method' },
+            ].map(function (g) {
+                const wrap = document.getElementById(g.wrapId);
+                const allButtons = wrap ? Array.from(wrap.querySelectorAll('.donations-multi-pill')) : [];
+                const allPill = allButtons.find(function (b) { return b.dataset.all; }) || null;
+                const buttons = allButtons.filter(function (b) { return !b.dataset.all; });
+                const active = new Set(buttons.filter(function (b) { return b.classList.contains('active'); }).map(function (b) { return b.dataset.value; }));
+                return { field: g.field, buttons: buttons, allPill: allPill, active: active, defaultActive: new Set(active) };
+            }).filter(function (g) { return g.buttons.length; });
+
+            function syncAllPill(g) {
+                if (g.allPill) { g.allPill.classList.toggle('active', g.active.size === 0 || g.active.size === g.buttons.length); }
+            }
+            multiGroups.forEach(syncAllPill);
+
+            function applyFilters() {
+                const term = (searchInput.value || '').trim().toLowerCase();
+                const from = dateFrom.value || null;
+                const to = dateTo.value || null;
+                let visible = 0;
+                let totalAmount = 0;
+                rows.forEach(function (row) {
+                    const matchesSearch = !term || row.dataset.search.indexOf(term) !== -1;
+                    const matchesGroups = multiGroups.every(function (g) {
+                        return g.active.size === 0 || g.active.has(row.dataset[g.field]);
+                    });
+                    const rowDate = row.dataset.paymentDate;
+                    const matchesFrom = !from || rowDate >= from;
+                    const matchesTo = !to || rowDate <= to;
+                    const show = matchesSearch && matchesGroups && matchesFrom && matchesTo;
+                    row.style.display = show ? '' : 'none';
+                    if (show) { visible++; totalAmount += parseFloat(row.dataset.amount) || 0; }
+                });
+                if (noMatchRow) { noMatchRow.style.display = (rows.length && visible === 0) ? '' : 'none'; }
+                if (countEl) { countEl.textContent = rows.length ? (visible + ' of ' + rows.length + ' payments shown') : ''; }
+                if (totalEl) {
+                    totalEl.innerHTML = rows.length
+                        ? 'Filtered Total: <span class="amt">' + paymentsCurrency + ' ' + totalAmount.toFixed(2) + '</span>'
+                        : '';
+                }
+            }
+
+            multiGroups.forEach(function (g) {
+                g.buttons.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const value = btn.dataset.value;
+                        if (g.active.has(value)) {
+                            g.active.delete(value);
+                            btn.classList.remove('active');
+                        } else {
+                            g.active.add(value);
+                            btn.classList.add('active');
+                        }
+                        syncAllPill(g);
+                        applyFilters();
+                    });
+                });
+                if (g.allPill) {
+                    g.allPill.addEventListener('click', function () {
+                        g.active.clear();
+                        g.buttons.forEach(function (b) { b.classList.remove('active'); });
+                        syncAllPill(g);
+                        applyFilters();
+                    });
+                }
+            });
+
+            function isoDate(d) {
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            }
+
+            function setQuickRange(range) {
+                const today = new Date();
+                if (range === 'today') {
+                    dateFrom.value = isoDate(today);
+                    dateTo.value = isoDate(today);
+                } else if (range === 'week') {
+                    const start = new Date(today);
+                    start.setDate(today.getDate() - today.getDay());
+                    dateFrom.value = isoDate(start);
+                    dateTo.value = isoDate(today);
+                } else if (range === 'month') {
+                    dateFrom.value = isoDate(new Date(today.getFullYear(), today.getMonth(), 1));
+                    dateTo.value = isoDate(today);
+                } else if (range === 'last_month') {
+                    dateFrom.value = isoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+                    dateTo.value = isoDate(new Date(today.getFullYear(), today.getMonth(), 0));
+                } else {
+                    dateFrom.value = '';
+                    dateTo.value = '';
+                }
+                applyFilters();
+            }
+
+            pills.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    pills.forEach(function (b) { b.classList.remove('active'); });
+                    btn.classList.add('active');
+                    setQuickRange(btn.dataset.range);
+                });
+            });
+
+            searchInput.addEventListener('input', applyFilters);
+            dateFrom.addEventListener('change', applyFilters);
+            dateTo.addEventListener('change', applyFilters);
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function () {
+                    searchInput.value = '';
+                    dateFrom.value = '';
+                    dateTo.value = '';
+                    pills.forEach(function (b) { b.classList.remove('active'); });
+                    const allTimePill = pills.find(function (b) { return b.dataset.range === 'all'; });
+                    if (allTimePill) { allTimePill.classList.add('active'); }
+                    multiGroups.forEach(function (g) {
+                        g.active = new Set(g.defaultActive);
+                        g.buttons.forEach(function (b) { b.classList.toggle('active', g.active.has(b.dataset.value)); });
+                        syncAllPill(g);
+                    });
+                    applyFilters();
+                });
+            }
+
+            applyFilters();
+        })();
+
         // All Donations: client-side search + multi-select status/payment/settlement +
         // date filter over the already-rendered table (the event's own donation list is a
         // bounded, single-page dataset — no need for a server round-trip). Status and
@@ -2356,17 +2927,25 @@
             const multiGroups = [
                 { wrapId: 'donationsStatusPills', field: 'status' },
                 { wrapId: 'donationsPaymentPills', field: 'payment' },
+                { wrapId: 'donationsPledgeStatusPills', field: 'pledgeStatus' },
             ].map(function (g) {
                 const wrap = document.getElementById(g.wrapId);
                 const allButtons = wrap ? Array.from(wrap.querySelectorAll('.donations-multi-pill')) : [];
                 const allPill = allButtons.find(function (b) { return b.dataset.all; }) || null;
                 const buttons = allButtons.filter(function (b) { return !b.dataset.all; });
                 const active = new Set(buttons.filter(function (b) { return b.classList.contains('active'); }).map(function (b) { return b.dataset.value; }));
-                return { field: g.field, buttons: buttons, allPill: allPill, active: active };
+                // Snapshot of each group's OWN starting state — Status defaults to Paid +
+                // Pending active, Payment Method defaults to nothing (All alone) — so Clear
+                // can restore each group correctly without hardcoding which default belongs
+                // to which group.
+                return { field: g.field, buttons: buttons, allPill: allPill, active: active, defaultActive: new Set(active) };
             }).filter(function (g) { return g.buttons.length; });
 
             function syncAllPill(g) {
-                if (g.allPill) { g.allPill.classList.toggle('active', g.active.size === g.buttons.length); }
+                // Either "nothing excluded" (empty — the default, and what clicking All now
+                // resets to) or "everything individually picked" reads as All being active —
+                // both show every row, via applyFilters()'s own size === 0 shortcut below.
+                if (g.allPill) { g.allPill.classList.toggle('active', g.active.size === 0 || g.active.size === g.buttons.length); }
             }
             multiGroups.forEach(syncAllPill);
 
@@ -2416,7 +2995,12 @@
                 });
                 if (g.allPill) {
                     g.allPill.addEventListener('click', function () {
-                        g.buttons.forEach(function (b) { g.active.add(b.dataset.value); b.classList.add('active'); });
+                        // Clears to "nothing excluded" rather than individually re-selecting
+                        // every current pill — matches the default state, and (unlike a full
+                        // set) stays correct even if a pill the Blade side doesn't yet know
+                        // about ever shows up in the data.
+                        g.active.clear();
+                        g.buttons.forEach(function (b) { b.classList.remove('active'); });
                         syncAllPill(g);
                         applyFilters();
                     });
@@ -2468,9 +3052,15 @@
             if (clearBtn) {
                 clearBtn.addEventListener('click', function () {
                     searchInput.value = '';
+                    // Restores each group's OWN starting state (its defaultActive snapshot
+                    // from page load) rather than selecting every pill uniformly — that used
+                    // to put Payment Method back into "every method individually lit" even
+                    // though the group's actual default (and what clicking its own All pill
+                    // does) is "nothing selected, All alone active". Status keeps its
+                    // different default (Paid + Pending) the same way.
                     multiGroups.forEach(function (g) {
-                        g.active.clear();
-                        g.buttons.forEach(function (b) { g.active.add(b.dataset.value); b.classList.add('active'); });
+                        g.active = new Set(g.defaultActive);
+                        g.buttons.forEach(function (b) { b.classList.toggle('active', g.active.has(b.dataset.value)); });
                         syncAllPill(g);
                     });
                     if (settlementSelect) { settlementSelect.value = ''; }
@@ -2632,6 +3222,15 @@
             opt.textContent = m;
             paymentSelect.appendChild(opt);
         });
+        // Always offered here regardless of the event's own configured payment methods —
+        // this isn't a donor-facing payment choice, it's a portal-only way to record a card
+        // payment that was physically taken on the terminal but never driven through this
+        // app's own EFT Terminal charge flow (so there's no gateway ledger row for it), e.g.
+        // recovering a transaction the operator completed manually.
+        const eftManualOpt = document.createElement('option');
+        eftManualOpt.value = 'EFT Manual';
+        eftManualOpt.textContent = 'EFT Manual';
+        paymentSelect.appendChild(eftManualOpt);
 
         // Devotee search combobox — client-side filter over a pre-loaded array.
         const devoteeSearch = document.getElementById('qeDevoteeSearch');
@@ -2822,6 +3421,16 @@
         const donationDateInput = document.getElementById('qeDonationDate');
         const donationDateDevoteeInput = document.getElementById('qeDonationDateDevotee');
         const paymentStatusSelect = document.getElementById('qePaymentStatus');
+        const paymentMethodRow = document.getElementById('qePaymentMethodRow');
+        const pledgeHint = document.getElementById('qePledgeHint');
+
+        function syncPledgeVisibility() {
+            const isPledge = paymentStatusSelect.value === 'Pledge';
+            paymentMethodRow.style.display = isPledge ? 'none' : '';
+            pledgeHint.style.display = isPledge ? '' : 'none';
+        }
+        paymentStatusSelect.addEventListener('change', syncPledgeVisibility);
+        syncPledgeVisibility();
 
         function resetQuickEntry() {
             devoteeSearch.value = '';
@@ -2848,7 +3457,8 @@
             const today = new Date().toISOString().slice(0, 10);
             donationDateInput.value = today;
             donationDateDevoteeInput.value = today;
-            paymentStatusSelect.value = 'Paid';
+            paymentStatusSelect.value = 'Pending';
+            syncPledgeVisibility();
             selections = [];
             purposeValue = 'Event Donation';
         }
@@ -2868,6 +3478,7 @@
             body.set('transaction_id', document.getElementById('qeTransactionId').value);
             body.set('selections_json', JSON.stringify(selections));
             body.set('payment_status', paymentStatusSelect.value);
+            const isPledge = paymentStatusSelect.value === 'Pledge';
 
             let url;
             if (qeMode === 'devotee') {
@@ -2875,8 +3486,9 @@
                 url = STORE_DEVOTEE_URL;
                 body.set('devotee_id', devoteeIdInput.value);
                 body.set('donation_date', donationDateDevoteeInput.value || new Date().toISOString().slice(0, 10));
-                // Devotee donations only accept Cash/UPI/Bank Transfer/Cheque.
-                body.set('payment_mode', paymentSelect.value);
+                // Devotee donations only accept Cash/Bank Transfer/Cheque — not sent at
+                // all for a pledge, since no method has been chosen yet.
+                if (!isPledge) { body.set('payment_mode', paymentSelect.value); }
                 body.set('purpose', purposeValue);
                 body.set('remarks', document.getElementById('qeDetails').value);
             } else {
@@ -2891,9 +3503,12 @@
                 body.set('donation_date', donationDateInput.value || new Date().toISOString().slice(0, 10));
                 body.set('email', guestEmail);
                 body.set('mobile', guestMobile);
-                // Guest donations only accept Cash/UPI/Bank — translate the shared payment
-                // method list's "Bank Transfer" label to the value this route actually accepts.
-                body.set('payment_method', paymentSelect.value === 'Bank Transfer' ? 'Bank' : paymentSelect.value);
+                // Guest donations only accept Cash/Bank — translate the shared payment
+                // method list's "Bank Transfer" label to the value this route actually
+                // accepts. Not sent at all for a pledge, since no method has been chosen yet.
+                if (!isPledge) {
+                    body.set('payment_method', paymentSelect.value === 'Bank Transfer' ? 'Bank' : paymentSelect.value);
+                }
                 body.set('purpose', purposeValue);
                 body.set('purpose_details', document.getElementById('qeDetails').value);
             }

@@ -33,6 +33,19 @@
     .receipt-box .label { font-size: 10pt; letter-spacing: 1pt; text-transform: uppercase; color: #444444; margin-bottom: 8pt; }
     .receipt-box .number { font-size: 22pt; font-weight: bold; color: #111111; }
 
+    {{-- Pledge Summary — on every invoice, not just the fully-paid one, so Pledge Amount/
+         Amount Due are always visible (see $outstandingBalance's own doc-comment below for
+         how the three-way status strip reads these same figures). --}}
+    table.pledge-summary { width: 100%; border-collapse: collapse; border: 1pt solid #C89B3C; background-color: #FDF6EA; margin-bottom: 18pt; }
+    table.pledge-summary td { text-align: center; padding: 12pt 10pt; border-right: 1pt solid #e6dcc6; }
+    table.pledge-summary td:last-child { border-right: none; }
+    .pledge-summary .label { font-size: 9pt; letter-spacing: 1pt; text-transform: uppercase; color: #8a6d1f; }
+    .pledge-summary .value { font-size: 16pt; font-weight: bold; color: #111111; margin-top: 4pt; }
+    .pledge-status { text-align: center; font-weight: bold; font-size: 13pt; letter-spacing: 1pt; padding: 10pt; margin-bottom: 20pt; border-radius: 2pt; }
+    .pledge-status.completed { border: 1.5pt solid #2f7a3d; background-color: #eef7f0; color: #2f7a3d; }
+    .pledge-status.partial { border: 1.5pt solid #A67C2B; background-color: #FDF6EA; color: #8a6d1f; }
+    .pledge-status.unpaid { border: 1.5pt solid #8a8a8a; background-color: #f3f3f1; color: #555555; }
+
     table.items { width: 100%; border-collapse: collapse; margin-bottom: 28pt; }
     table.items th { background-color: #F3E6CE; border: 1pt solid #C89B3C; padding: 12pt 14pt; font-size: 12pt; text-transform: uppercase; letter-spacing: 0.5pt; text-align: left; color: #111111; }
     table.items th.amount-col { text-align: right; width: 170pt; }
@@ -61,9 +74,46 @@
 <body>
   <img class="bg" src="{{ $bgImagePath }}">
 
+  @php
+    // Shared by all three donation emails (pending/invoice, partial-payment, fully-paid
+    // receipt) — see DonationReceiptMail/DonationPendingMail/DonationPaymentReceiptMail's
+    // own attachments(). Every caller passes these three explicitly except the original
+    // fully-paid receipt path, which never had a pledge/partial concept at all — defaulting
+    // pledgeAmount/totalPaid to $amount and outstandingBalance to 0 there reproduces exactly
+    // what it already showed before this was added (a single amount, fully settled).
+    $pledgeAmount = $pledgeAmount ?? $amount;
+    $totalPaid = $totalPaid ?? $amount;
+    $outstandingBalance = $outstandingBalance ?? 0;
+    $titleText = $titleText ?? 'DONATION RECEIPT';
+    $subtitleLabel = $subtitleLabel ?? 'WITH GRATITUDE';
+  @endphp
   <div class="content">
-    <div class="title">DONATION RECEIPT</div>
-    <div class="subtitle-row"><span class="line"></span><span class="label">WITH GRATITUDE</span><span class="line"></span></div>
+    <div class="title">{{ $titleText }}</div>
+    <div class="subtitle-row"><span class="line"></span><span class="label">{{ $subtitleLabel }}</span><span class="line"></span></div>
+
+    <table class="pledge-summary">
+      <tr>
+        <td>
+          <div class="label">Pledge Amount</div>
+          <div class="value">{{ $currency }} {{ number_format($pledgeAmount, 2) }}</div>
+        </td>
+        <td>
+          <div class="label">Paid So Far</div>
+          <div class="value">{{ $currency }} {{ number_format($totalPaid, 2) }}</div>
+        </td>
+        <td>
+          <div class="label">Amount Due</div>
+          <div class="value">{{ $currency }} {{ number_format(max($outstandingBalance, 0), 2) }}</div>
+        </td>
+      </tr>
+    </table>
+    @if($outstandingBalance <= 0.004)
+      <div class="pledge-status completed">&#10003; PLEDGE COMPLETED &mdash; PAID IN FULL</div>
+    @elseif($totalPaid > 0)
+      <div class="pledge-status partial">PARTIALLY PAID &mdash; BALANCE DUE</div>
+    @else
+      <div class="pledge-status unpaid">NOTHING PAID YET &mdash; BALANCE DUE</div>
+    @endif
 
     <table class="meta-row">
       <tr>

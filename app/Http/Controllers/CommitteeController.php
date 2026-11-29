@@ -20,7 +20,7 @@ class CommitteeController extends Controller
      */
     public function dashboard()
     {
-        $donationsTotal = DB::table('donations')->where('payment_status', 'Paid')->sum('amount') + DB::table('donations_without_logins')->where('payment_status', 'Paid')->sum('amount');
+        $donationsTotal = \App\Services\DonationTotals::receivedSum(DB::table('donations'), 'donations') + \App\Services\DonationTotals::receivedSum(DB::table('donations_without_logins'), 'donations_without_logins');
         $bookingsCount = DB::table('pooja_bookings')->count();
         $upcomingEventsCount = DB::table('events')->where('event_date', '>=', now()->toDateString())->count();
 

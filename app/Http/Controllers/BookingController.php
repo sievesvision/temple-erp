@@ -370,7 +370,7 @@ class BookingController extends Controller
             'bookings.*.delivery_address' => 'required_if:bookings.*.booking_type,Online|nullable|string',
             'bookings.*.priest_option' => 'required|in:auto,preferred',
             'bookings.*.preferred_priest_id' => 'required_if:bookings.*.priest_option,preferred|nullable|exists:priests,priest_id',
-            'payment_method' => 'required|in:UPI,Razorpay,Cash,Counter'
+            'payment_method' => 'required|in:Stripe,Cash,Counter'
         ]);
 
         $user = Auth::user();
@@ -502,7 +502,7 @@ class BookingController extends Controller
                 }
             }
 
-            if (in_array($request->payment_method, ['UPI', 'Razorpay'])) {
+            if ($request->payment_method === 'Stripe') {
                 return redirect()->route('devotee.payment', [
                     'type' => 'pooja',
                     'booking_ids' => implode(',', $createdBookings)

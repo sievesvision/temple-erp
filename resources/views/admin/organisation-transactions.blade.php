@@ -164,7 +164,7 @@
         <div class="col-md-2">
             <select name="status" class="form-select rounded-3">
                 <option value="">Any Status</option>
-                @foreach(['Paid','Pending','Cancelled'] as $s)
+                @foreach(['Paid','Partially Paid','Pending','Pledge','Cancelled'] as $s)
                     <option value="{{ $s }}" {{ $filters['status'] === $s ? 'selected' : '' }}>{{ $s }}</option>
                 @endforeach
             </select>

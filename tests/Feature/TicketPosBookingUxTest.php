@@ -82,7 +82,7 @@ class TicketPosBookingUxTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.tickets.pos'));
 
         $response->assertOk();
-        $response->assertSee("Cash: 'Cash', UPI: 'UPI', 'Bank Transfer': 'Bank', 'EFT Terminal': 'Card'", false);
+        $response->assertSee("Cash: 'Cash', 'Bank Transfer': 'Bank', 'EFT Terminal': 'Card'", false);
         $response->assertSee("{ value: 'EFT Terminal', label: 'Card'", false);
         $response->assertSee("{ value: 'Bank', label: 'Bank'", false);
     }

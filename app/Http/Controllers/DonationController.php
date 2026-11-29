@@ -10,11 +10,13 @@ use App\Models\Setting;
 use App\Models\RolePermission;
 use App\Models\Event;
 use App\Services\AuditLogService;
+use App\Services\DonationPaymentService;
 use App\Services\DonationReceiptService;
 use App\Services\EventCoordinatorLevel;
 use App\Services\TicketControllerLevel;
 use App\Services\LinklyEftService;
 use App\Models\LinklyTransaction;
+use App\Models\DonationPayment;
 use App\Models\EftTerminal;
 use App\Services\StripeConfigService;
 use Stripe\StripeClient;
@@ -59,8 +61,12 @@ class DonationController extends Controller
         // until an admin approves them (see approveGuestDonation()/approveDevoteeDonation()),
         // and Stripe attempts that are still Pending or ended up Cancelled/Failed don't count
         // as money received either.
-        $devoteeTotal = $devoteeDonations->where('payment_status', 'Paid')->sum('amount');
-        $guestTotal = $guestDonations->where('payment_status', 'Paid')->sum('amount');
+        // Partial Pledge Payments: a Partially Paid pledge counts what's been received so far
+        // (see DonationTotals — identical to the old Paid-only sum when there are none).
+        \App\Services\DonationTotals::annotate($devoteeDonations, 'devotee');
+        \App\Services\DonationTotals::annotate($guestDonations, 'guest');
+        $devoteeTotal = $devoteeDonations->sum(fn ($r) => \App\Services\DonationTotals::received($r));
+        $guestTotal = $guestDonations->sum(fn ($r) => \App\Services\DonationTotals::received($r));
         $ehundiTotal = DB::table('ehundis')->sum('amount') ?: 0;
         $grandTotal = $devoteeTotal + $guestTotal + $ehundiTotal;
 
@@ -115,15 +121,15 @@ class DonationController extends Controller
             ->filter(fn ($row) => !empty($row->event_id))
             ->groupBy('event_id')
             ->map(function ($rows) {
-                $paid = $rows->where('payment_status', 'Paid');
-                $pending = $rows->where('payment_status', 'Pending');
+                $paid = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
+                $pending = $rows->filter(fn ($r) => \App\Services\DonationTotals::isOpen($r));
                 return (object) [
                     'event_id' => $rows->first()->event_id,
                     'event_name' => $rows->first()->event_name,
                     'donation_count' => $rows->count(),
-                    'paid_total' => $paid->sum('amount'),
+                    'paid_total' => $paid->sum(fn ($r) => \App\Services\DonationTotals::received($r)),
                     'paid_count' => $paid->count(),
-                    'pending_total' => $pending->sum('amount'),
+                    'pending_total' => $pending->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r)),
                     'pending_count' => $pending->count(),
                 ];
             })
@@ -154,7 +160,7 @@ class DonationController extends Controller
         $eventOptionsByEventId = $events->keyBy('event_id')->map(fn ($e) => $e->donationOptions);
 
         // Which payment methods show up in the "Log Devotee/Guest Donation" forms — set in
-        // System Settings > Donations & Payments. UPI is excluded by default.
+        // System Settings > Donations & Payments.
         $enabledPaymentMethods = json_decode(Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
 
         // Structured per-option breakdown for every donation, keyed "type:id" — lets the
@@ -539,11 +545,15 @@ class DonationController extends Controller
         $sheet->getStyle('A3')->getFont()->setItalic(true)->setSize(9)->getColor()->setRGB('999999');
         $sheet->getStyle('A3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
 
-        $paidRows = $rows->where('payment_status', 'Paid');
-        $pendingRows = $rows->where('payment_status', 'Pending');
+        // Partial Pledge Payments — same received/outstanding definition as the console
+        // (DonationTotals); unchanged from the old Paid/Pending split when there are no
+        // Pledge/Partially Paid rows.
+        $paidRows = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
+        $pendingRows = $rows->filter(fn ($r) => \App\Services\DonationTotals::isOpen($r));
         $excludedRows = $rows->whereIn('payment_status', ['Cancelled', 'Failed']);
-        $paidTotal = $paidRows->sum('amount');
-        $pendingTotal = $pendingRows->sum('amount');
+        $receivedShare = fn ($r) => (float) $r->amount > 0 ? \App\Services\DonationTotals::received($r) / (float) $r->amount : 0;
+        $paidTotal = $paidRows->sum(fn ($r) => \App\Services\DonationTotals::received($r));
+        $pendingTotal = $pendingRows->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r));
         $excludedTotal = $excludedRows->sum('amount');
 
         // --- Overview stat cards (row 5 = labels, row 6 = values) ---
@@ -576,8 +586,14 @@ class DonationController extends Controller
             }
             return $method !== '' ? $method : 'Unspecified';
         };
-        $preferredOrder = ['Cash', 'Bank Transfer', 'Stripe', 'UPI', 'Cheque'];
-        $methodTotals = $paidRows->groupBy(fn ($r) => $normalizeMethod($r->payment_method))->map->sum('amount');
+        $preferredOrder = ['Cash', 'Bank Transfer', 'Stripe', 'Cheque'];
+        $methodTotalsRaw = [];
+        foreach ($paidRows as $r) {
+            foreach (\App\Services\DonationTotals::receivedByMethod($r) as $m => $amt) {
+                $methodTotalsRaw[$normalizeMethod($m)] = ($methodTotalsRaw[$normalizeMethod($m)] ?? 0) + $amt;
+            }
+        }
+        $methodTotals = collect($methodTotalsRaw);
         $methodTotals = $methodTotals->sortBy(function ($total, $method) use ($preferredOrder) {
             $pos = array_search($method, $preferredOrder, true);
             return $pos === false ? 99 : $pos;
@@ -630,9 +646,9 @@ class DonationController extends Controller
         // --- Category breakdown (Paid only, one row per donation option + Other), right column ---
         $categoryTotals = [];
         foreach ($options as $opt) {
-            $categoryTotals[$opt->label] = $paidRows->sum(fn ($row) => $row->option_amounts[$opt->id] ?? 0);
+            $categoryTotals[$opt->label] = $paidRows->sum(fn ($row) => ($row->option_amounts[$opt->id] ?? 0) * $receivedShare($row));
         }
-        $otherTotal = $paidRows->sum('other_amount');
+        $otherTotal = $paidRows->sum(fn ($row) => ($row->other_amount ?? 0) * $receivedShare($row));
         if ($otherTotal > 0 || empty($categoryTotals)) {
             $categoryTotals['Other'] = $otherTotal;
         }
@@ -791,13 +807,16 @@ class DonationController extends Controller
             'devotee_id' => 'required|exists:devotees,devotee_id',
             'event_id' => 'nullable|exists:events,event_id',
             'amount' => 'required|numeric|min:1',
-            'payment_mode' => 'required|string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal',
+            // 'EFT Manual' — portal-only, see storeGuestDonation()'s own identical note.
+            // Not required when payment_status is Pledge — see storeGuestDonation()'s
+            // identical note on payment_method.
+            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank Transfer,Cheque,EFT Terminal,EFT Manual',
             'transaction_id' => 'nullable|string|max:100',
             'purpose' => 'nullable|string|max:255',
             'remarks' => 'nullable|string|max:2000',
             'donation_date' => 'required|date',
             'selections_json' => 'nullable|string',
-            'payment_status' => 'nullable|string|in:Paid,Pending',
+            'payment_status' => 'nullable|string|in:Paid,Pending,Pledge',
             // Set only when payment_mode is EFT Terminal — links this donation back to its
             // Linkly accreditation ledger row (see linkLedgerToDonation()).
             'linkly_session_id' => 'nullable|string|max:64',
@@ -808,7 +827,7 @@ class DonationController extends Controller
                 'devotee_id' => $validated['devotee_id'],
                 'event_id' => $validated['event_id'] ?? null,
                 'amount' => $validated['amount'],
-                'payment_method' => $validated['payment_mode'],
+                'payment_method' => $validated['payment_mode'] ?? null,
                 'payment_status' => $validated['payment_status'] ?? 'Paid',
                 'source_channel' => \App\Services\TransactionChannel::resolve(),
                 'transaction_id' => ($validated['transaction_id'] ?? '') !== '' ? $validated['transaction_id'] : 'OFFLINE-' . strtoupper(uniqid()),
@@ -823,6 +842,17 @@ class DonationController extends Controller
             $this->saveDonationSelections('devotee', $donationId, $validated['selections_json'] ?? null);
             $this->linkLedgerToDonation($validated['linkly_session_id'] ?? null, 'devotee', $donationId);
 
+            // Partial Pledge Payments — see insertGuestDonationRecord()'s identical note.
+            if (($validated['payment_status'] ?? 'Paid') !== 'Pledge') {
+                DonationPaymentService::recordPayment('devotee', $donationId, [
+                    'amount' => $validated['amount'],
+                    'payment_method' => $validated['payment_mode'] ?? null,
+                    'payment_status' => ($validated['payment_status'] ?? 'Paid') === 'Paid' ? 'Completed' : ($validated['payment_status'] ?? 'Paid'),
+                    'transaction_id' => $validated['transaction_id'] ?? null,
+                    'received_at' => now(),
+                ]);
+            }
+
             $devoteeUser = DB::table('devotees')
                 ->join('users', 'devotees.user_id', '=', 'users.id')
                 ->where('devotees.devotee_id', $validated['devotee_id'])
@@ -834,21 +864,24 @@ class DonationController extends Controller
                 'donor_email' => $devoteeUser->email ?? null,
                 'donor_mobile' => $devoteeUser->mobile ?? null,
                 'amount' => $validated['amount'],
-                'payment_method' => $validated['payment_mode'],
+                'payment_method' => $validated['payment_mode'] ?? null,
                 'purpose' => $validated['remarks'] ?? 'General Temple Fund',
                 'event_id' => $validated['event_id'] ?? null,
                 'donation_date' => $validated['donation_date'],
                 'transaction_id' => $validated['transaction_id'] ?? null,
                 'receipt_number' => DonationReceiptService::receiptNumber('D', $donationId),
             ];
-            if (($validated['payment_status'] ?? 'Paid') === 'Pending') {
+            // A Pledge has no payment yet — same "not finalised" notice as Pending rather
+            // than a completed-donation receipt.
+            if (in_array($validated['payment_status'] ?? 'Paid', ['Pending', 'Pledge'], true)) {
                 DonationReceiptService::sendPendingNotice($receiptPayload);
             } else {
                 DonationReceiptService::send($receiptPayload);
             }
 
+            $paymentModeLabel = $validated['payment_mode'] ?? 'Pledge, no payment method';
             AuditLogService::log(
-                "Recorded devotee donation of {$validated['amount']} ({$validated['payment_mode']})",
+                "Recorded devotee donation of {$validated['amount']} ({$paymentModeLabel})",
                 null,
                 $validated['event_id'] ?? null
             );
@@ -937,6 +970,8 @@ class DonationController extends Controller
             'mobile' => 'nullable|string|max:20',
             'purpose' => 'nullable|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
+            // Partial Pledge Payments at creation — see storeGuestDonation()'s identical field.
+            'pledge_amount' => 'nullable|numeric|min:1',
             'is_anonymous' => 'nullable|boolean',
             // Ticket-order fields only.
             'cart_json' => 'nullable|string',
@@ -1068,6 +1103,7 @@ class DonationController extends Controller
                     'purpose_details' => $validated['purpose_details'] ?? null,
                     'is_anonymous' => (bool) ($validated['is_anonymous'] ?? false),
                     'edit_donation_id' => $validated['edit_donation_id'] ?? null,
+                    'pledge_amount' => $validated['pledge_amount'] ?? null,
                 ];
             }
 
@@ -1269,9 +1305,20 @@ class DonationController extends Controller
             return;
         }
 
+        // Partial Pledge Payments: the reverse link (donation_payments -> linkly_transactions
+        // already exists via DonationPaymentService::recordPayment()'s own
+        // linkly_transaction_id field; this is the OTHER direction) — needed so a later
+        // refund on this terminal transaction can cancel exactly the payment it paid for,
+        // not the whole donation. A no-op for 'ticket_order'/'pooja_booking' (no ledger
+        // concept there) since the lookup simply finds nothing. Safe to resolve "the latest
+        // payment for this donation" here — this always runs moments after that payment was
+        // just created in this same request.
+        $payment = \App\Models\DonationPayment::where('donation_type', $donationType)->where('donation_id', $donationId)->latest('id')->first();
+
         LinklyTransaction::where('linkly_session_id', $sessionId)->update([
             'donation_type' => $donationType,
             'donation_id' => $donationId,
+            'donation_payment_id' => $payment?->id,
         ]);
     }
 
@@ -1286,15 +1333,28 @@ class DonationController extends Controller
      */
     public function insertGuestDonationRecord(array $fields): int
     {
+        $status = $fields['payment_status'] ?? 'Paid';
+        // Partial Pledge Payments at creation: an optional, separate pledge total — only
+        // meaningful when a real payment is actually happening now (a Pending/Pledge row's
+        // 'amount' already IS its own total, with nothing paid yet to distinguish it from).
+        // Never less than what's actually being paid now; defaults to it when omitted, so
+        // every existing caller that never passes pledge_amount keeps behaving exactly as
+        // before (pledge total === the one amount paid).
+        $isImmediatePayment = !in_array($status, ['Pending', 'Pledge'], true);
+        $pledgeTotal = (float) $fields['amount'];
+        if ($isImmediatePayment && !empty($fields['pledge_amount'])) {
+            $pledgeTotal = max((float) $fields['pledge_amount'], $pledgeTotal);
+        }
+
         $donationId = DB::table('donations_without_logins')->insertGetId([
             'donor_name' => $fields['donor_name'],
             'event_id' => $fields['event_id'] ?? null,
             'email' => $fields['email'] ?? null,
             'mobile' => $fields['mobile'] ?? null,
-            'amount' => $fields['amount'],
+            'amount' => $pledgeTotal,
             'purpose' => $fields['purpose'],
             'purpose_details' => $fields['purpose_details'] ?? null,
-            'payment_method' => $fields['payment_method'],
+            'payment_method' => $fields['payment_method'] ?? null,
             'payment_status' => $fields['payment_status'] ?? 'Paid',
             'source_channel' => $fields['source_channel'] ?? \App\Services\TransactionChannel::resolve(),
             'transaction_id' => $fields['transaction_id'] ?? null,
@@ -1308,26 +1368,49 @@ class DonationController extends Controller
             'updated_at' => now(),
         ]);
 
-        $receiptPayload = [
-            'donor_name' => $fields['donor_name'],
-            'donor_email' => $fields['email'] ?? null,
-            'donor_mobile' => $fields['mobile'] ?? null,
-            'amount' => $fields['amount'],
-            'payment_method' => $fields['payment_method'],
-            'purpose' => $fields['purpose_details'] ?? $fields['purpose'],
-            'event_id' => $fields['event_id'] ?? null,
-            'donation_date' => $fields['donation_date'],
-            'transaction_id' => $fields['transaction_id'] ?? null,
-            'receipt_number' => DonationReceiptService::receiptNumber('G', $donationId),
-        ];
-        if (($fields['payment_status'] ?? 'Paid') === 'Pending') {
-            DonationReceiptService::sendPendingNotice($receiptPayload);
-        } else {
-            DonationReceiptService::send($receiptPayload);
+        // Partial Pledge Payments: the ledger is the source of truth for every payment,
+        // old and new — a Pledge correctly gets zero ledger rows (nothing paid yet); any
+        // other status gets its one payment recorded immediately (the amount actually paid
+        // now, which may be less than $pledgeTotal above), which also recomputes
+        // donation_status/the mirrored payment_method/payment_status correctly.
+        $payment = null;
+        if ($status !== 'Pledge') {
+            $payment = DonationPaymentService::recordPayment('guest', $donationId, [
+                'amount' => $fields['amount'],
+                'payment_method' => $fields['payment_method'] ?? null,
+                'payment_status' => $status === 'Paid' ? 'Completed' : $status,
+                'transaction_id' => $fields['transaction_id'] ?? null,
+                'received_at' => now(),
+            ]);
         }
 
+        // A Pledge/Pending donation has no confirmed payment yet — the "not finalised"
+        // notice, same as before. Once a real payment has landed, sendForInstallment()
+        // itself decides between the full "fully paid" receipt and the running-total
+        // partial-payment receipt depending on whether $pledgeTotal is now fully covered —
+        // this is also what makes a same-amount (non-partial) creation behave exactly as it
+        // always has (outstanding resolves to 0, so the full receipt still goes out).
+        if (in_array($status, ['Pending', 'Pledge'], true)) {
+            DonationReceiptService::sendPendingNotice([
+                'donor_name' => $fields['donor_name'],
+                'donor_email' => $fields['email'] ?? null,
+                'donor_mobile' => $fields['mobile'] ?? null,
+                'amount' => $pledgeTotal,
+                'payment_method' => $fields['payment_method'] ?? null,
+                'purpose' => $fields['purpose_details'] ?? $fields['purpose'],
+                'event_id' => $fields['event_id'] ?? null,
+                'donation_date' => $fields['donation_date'],
+                'transaction_id' => $fields['transaction_id'] ?? null,
+                'receipt_number' => DonationReceiptService::receiptNumber('G', $donationId),
+            ]);
+        } elseif ($payment) {
+            DonationReceiptService::sendForInstallment('guest', $payment);
+        }
+
+        $paymentMethodLabel = $fields['payment_method'] ?? 'Pledge, no payment method';
+        $pledgeNote = $pledgeTotal > (float) $fields['amount'] ? ", pledging {$pledgeTotal} total" : '';
         AuditLogService::log(
-            "Recorded guest donation of {$fields['amount']} from {$fields['donor_name']} ({$fields['payment_method']})",
+            "Recorded guest donation of {$fields['amount']} from {$fields['donor_name']} ({$paymentMethodLabel}){$pledgeNote}",
             null,
             $fields['event_id'] ?? null
         );
@@ -1383,18 +1466,30 @@ class DonationController extends Controller
             return $bookingId;
         }
 
-        // Completing an existing Pending donation (reached via the Current Period
-        // Transactions pane's own pending-donation link) updates that same row instead of
-        // inserting a new one — mirrors the browser's own normal-path call, which branches
-        // the exact same way (see event-pos-donation.blade.php's submitGuestDonation()).
+        // Completing an existing Pending/Pledge/Partially Paid donation (reached via the
+        // Current Period Transactions pane's own pending-donation link, or the POS's own
+        // Pending Transactions popup) records this charge as one installment against it
+        // (Partial Pledge Payments) instead of overwriting the donation row outright —
+        // mirrors the browser's own normal-path call (see completeGuestPendingPayment()),
+        // which branches the exact same way. allowOverage: see
+        // CbaSciController::createRecordIfApprovedAndUnrecorded()'s identical note.
         if (!empty($meta['edit_donation_id'])) {
             $editDonationId = (int) $meta['edit_donation_id'];
-            $this->updateGuestDonationRecord($editDonationId, [
+            $payment = DonationPaymentService::recordPayment('guest', $editDonationId, [
+                'amount' => $txn->amount,
                 'payment_method' => 'EFT Terminal',
-                'payment_status' => 'Paid',
+                'payment_status' => 'Completed',
                 'transaction_id' => $transactionRef,
-            ]);
+                'linkly_transaction_id' => $txn->id,
+            ], true);
             $this->linkLedgerToDonation($sessionId, 'guest', $editDonationId);
+            // wasRecentlyCreated: recordPayment()'s own idempotency guard (matching
+            // transaction_id) can return an already-existing payment rather than a fresh
+            // one if this fallback and the browser's own completeGuestPendingPayment() call
+            // both ever reach here for the same approval — only send the receipt once.
+            if ($payment->wasRecentlyCreated) {
+                DonationReceiptService::sendForInstallment('guest', $payment);
+            }
 
             return $editDonationId;
         }
@@ -1433,6 +1528,7 @@ class DonationController extends Controller
             'transaction_id' => $transactionRef,
             'donation_date' => now()->toDateString(),
             'is_anonymous' => (bool) ($meta['is_anonymous'] ?? false),
+            'pledge_amount' => $meta['pledge_amount'] ?? null,
         ]);
         $this->linkLedgerToDonation($sessionId, 'guest', $donationId);
 
@@ -1530,6 +1626,9 @@ class DonationController extends Controller
                 'eft_terminal_id' => $terminal->id,
                 'donation_type' => $original->donation_type,
                 'donation_id' => $original->donation_id,
+                // Carried over so markDonationCancelledIfRefundJustApproved() can cancel
+                // exactly the payment this refund is for, not the whole donation.
+                'donation_payment_id' => $original->donation_payment_id,
                 'amount' => $validated['amount'],
                 'currency_code' => $original->currency_code,
                 'status' => 'initiated',
@@ -1566,11 +1665,25 @@ class DonationController extends Controller
             return;
         }
 
+        // Partial Pledge Payments: see CbaSciController::markDonationCancelledIfRefundJustApproved()'s
+        // identical note — cancel only the ONE payment this refund is for, not the whole
+        // donation, so a pledge paid in several installments keeps its OTHER ones intact.
+        if (in_array($txn->donation_type, ['devotee', 'guest'], true) && $txn->donation_payment_id) {
+            $payment = \App\Models\DonationPayment::find($txn->donation_payment_id);
+            if ($payment) {
+                \App\Services\DonationPaymentService::cancelPayment($payment, 'Refunded');
+                return;
+            }
+        }
+
         $table = match ($txn->donation_type) {
             'devotee' => 'donations',
             'ticket_order' => 'ticket_orders',
             default => 'donations_without_logins',
         };
+        if (in_array($txn->donation_type, ['devotee', 'guest'], true)) {
+            Log::warning("Linkly refund approved for {$txn->donation_type}:{$txn->donation_id} with no donation_payment_id anchor — falling back to cancelling the whole donation row.");
+        }
         DB::table($table)->where('id', $txn->donation_id)->update(['payment_status' => 'Cancelled', 'updated_at' => now()]);
     }
 
@@ -1761,9 +1874,20 @@ class DonationController extends Controller
             'email' => ($requireEmail ? 'required' : 'nullable') . '|email|max:255',
             'mobile' => ($requireMobile ? 'required' : 'nullable') . '|string|max:20',
             'amount' => 'required|numeric|min:1',
+            // Partial Pledge Payments at creation: the total being pledged, when it's more
+            // than what's actually being paid right now (e.g. pledging $1000, paying $200
+            // today) — only meaningful alongside a real payment (Cash/Bank/EFT), never for
+            // Pending/Pledge, which have no "amount paid now" to distinguish from their own
+            // total. Defaults to, and is floored at, 'amount' itself in insertGuestDonationRecord().
+            'pledge_amount' => 'nullable|numeric|min:1',
             'purpose' => 'required|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
-            'payment_method' => 'required|string|in:Cash,UPI,Bank,EFT Terminal',
+            // 'EFT Manual' — portal-only, for recording a terminal-card payment that was
+            // taken on the physical device but never driven through this app's own real-time
+            // EFT Terminal charge flow, so there's no gateway ledger row to link it to.
+            // Not required when payment_status is Pledge — a pledge is just a donor's
+            // commitment to pay later, with no method chosen yet.
+            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank,EFT Terminal,EFT Manual',
             'transaction_id' => 'nullable|string|max:100',
             // Bank/cheque details are a convenience field, not a requirement — an admin
             // recording a donation from a bank statement or receipt may not have every
@@ -1774,7 +1898,7 @@ class DonationController extends Controller
             'bank_branch' => 'nullable|string|max:100',
             'donation_date' => 'required|date',
             'selections_json' => 'nullable|string',
-            'payment_status' => 'nullable|string|in:Paid,Pending',
+            'payment_status' => 'nullable|string|in:Paid,Pending,Pledge',
             // Set only when payment_method is EFT Terminal — links this donation back to its
             // Linkly accreditation ledger row (see linkLedgerToDonation()).
             'linkly_session_id' => 'nullable|string|max:64',
@@ -1809,9 +1933,10 @@ class DonationController extends Controller
                 'email' => $validated['email'] ?? null,
                 'mobile' => $validated['mobile'] ?? null,
                 'amount' => $validated['amount'],
+                'pledge_amount' => $validated['pledge_amount'] ?? null,
                 'purpose' => $validated['purpose'],
                 'purpose_details' => $validated['purpose_details'] ?? null,
-                'payment_method' => $validated['payment_method'],
+                'payment_method' => $validated['payment_method'] ?? null,
                 'payment_status' => $validated['payment_status'] ?? 'Paid',
                 'transaction_id' => ($validated['transaction_id'] ?? '') !== '' ? $validated['transaction_id'] : 'GUEST-' . strtoupper(uniqid()),
                 'bank_name' => $validated['bank_name'] ?? null,
@@ -1868,27 +1993,85 @@ class DonationController extends Controller
         $validated = $request->validate([
             'event_id' => 'nullable|exists:events,event_id',
             'amount' => 'required|numeric|min:1',
-            'payment_mode' => 'required|string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal,Stripe',
-            'payment_status' => 'required|string|in:Paid,Pending,Cancelled,Failed',
+            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank Transfer,Cheque,EFT Terminal,EFT Manual,Stripe',
+            'payment_status' => 'required|string|in:Paid,Pending,Partially Paid,Pledge,Cancelled,Failed,Refunded',
             'transaction_id' => 'nullable|string|max:100',
             'purpose' => 'nullable|string|max:255',
             'remarks' => 'nullable|string|max:2000',
             'donation_date' => 'required|date',
         ]);
 
+        // Partial Pledge Payments: the amount field is read-only in the UI once this pledge
+        // has a confirmed payment — reject a tampered/bypassed request too, same reasoning
+        // as the Blade comment on the amount field above.
+        if ($donation->donation_status !== 'Pending' && round((float) $validated['amount'], 2) !== round((float) $donation->amount, 2)) {
+            return redirect()->back()->with('error', 'This pledge already has a confirmed payment — its total amount can no longer be changed. Record further payments instead.');
+        }
+
         DB::table('donations')->where('id', $id)->update([
             'event_id' => $validated['event_id'] ?? null,
             'amount' => $validated['amount'],
-            'payment_method' => $validated['payment_mode'],
+            'payment_method' => $validated['payment_mode'] ?? null,
             'payment_status' => $validated['payment_status'],
+            // Best-effort direct mapping — syncLedgerOnManualEdit() below overwrites this
+            // with the ledger-derived value whenever there's exactly one payment to resolve
+            // it onto (the common case); this is the fallback for zero or several.
+            'donation_status' => $this->mapPaymentStatusToDonationStatus($validated['payment_status']),
             'transaction_id' => $validated['transaction_id'] ?? $donation->transaction_id,
             'purpose' => $validated['purpose'] ?? null,
             'remarks' => $validated['remarks'] ?? null,
             'donation_date' => $validated['donation_date'],
             'updated_at' => now(),
         ]);
+        $this->syncLedgerOnManualEdit('devotee', (int) $id, $validated['payment_mode'] ?? null, $validated['payment_status'], $validated['transaction_id'] ?? null);
 
         return redirect()->back()->with('success', 'Devotee donation updated successfully.');
+    }
+
+    /**
+     * Partial Pledge Payments: the admin's own manual Edit Donation form can still change
+     * payment_mode/payment_status directly (unlike amount, which is locked once a payment
+     * exists) — when the donation has exactly one ledger payment (the overwhelmingly common
+     * case), that single row is updated to match and donation_status/the mirror columns are
+     * recomputed from it, so the Payment History table never silently disagrees with what
+     * the admin just set. Zero payments (a pure Pledge) or more than one (an already-split
+     * pledge) fall back to the direct parent-only update above — ambiguous to resolve onto
+     * one specific payment row, and rare enough not to block the edit over.
+     */
+    private function mapPaymentStatusToDonationStatus(string $paymentStatus): string
+    {
+        return match ($paymentStatus) {
+            'Paid' => 'Completed',
+            'Cancelled' => 'Cancelled',
+            'Partially Paid' => 'Partially Paid',
+            default => 'Pending', // Pending, Pledge, Failed
+        };
+    }
+
+    private function syncLedgerOnManualEdit(string $donationType, int $donationId, ?string $method, string $rawStatus, ?string $transactionId): void
+    {
+        $mappedStatus = match ($rawStatus) {
+            'Paid' => 'Completed',
+            'Cancelled', 'Failed', 'Pending' => $rawStatus,
+            default => null, // Pledge / Partially Paid — ambiguous for a single ledger row, skip
+        };
+        if ($mappedStatus === null) {
+            return;
+        }
+
+        $payments = DonationPayment::where('donation_type', $donationType)->where('donation_id', $donationId)->get();
+        if ($payments->count() !== 1) {
+            return;
+        }
+
+        $payment = $payments->first();
+        $payment->payment_method = $method;
+        $payment->payment_status = $mappedStatus;
+        if ($transactionId) {
+            $payment->transaction_id = $transactionId;
+        }
+        $payment->save();
+        DonationPaymentService::recomputeParent($donationType, $donationId);
     }
 
     /**
@@ -1897,13 +2080,22 @@ class DonationController extends Controller
     public function deleteDevoteeDonation($id)
     {
         $user = Auth::user();
-        if (!$user || !RolePermission::can(session('active_role', $user->role), 'donations', 'delete')) {
+        if (!$user) {
             return redirect()->back()->with('error', 'Unauthorized access.');
         }
 
         $donation = DB::table('donations')->where('id', $id)->first();
         if (!$donation) {
             return redirect()->back()->with('error', 'Donation not found.');
+        }
+
+        // Same bar EventConsoleController's own $canDeleteDonation uses — an event-admin or
+        // event-entry coordinator for THIS donation's event can delete it too, not just a
+        // system Admin or a role separately granted the global donations.delete permission.
+        $activeRole = session('active_role', $user->role);
+        $coordinatorLevel = $activeRole === 'Event Coordinator' ? EventCoordinatorLevel::of((int) $donation->event_id, $user->id) : null;
+        if (!($activeRole === 'Admin' || RolePermission::can($activeRole, 'donations', 'delete') || EventCoordinatorLevel::atLeast($coordinatorLevel, 'entry'))) {
+            return redirect()->back()->with('error', 'Unauthorized access.');
         }
 
         if ($donation->payment_method === 'EFT Terminal') {
@@ -1950,8 +2142,8 @@ class DonationController extends Controller
             'amount' => 'required|numeric|min:1',
             'purpose' => 'required|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
-            'payment_method' => 'required|string|in:Cash,UPI,Bank,EFT Terminal,Stripe',
-            'payment_status' => 'required|string|in:Paid,Pending,Cancelled,Failed',
+            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank,EFT Terminal,EFT Manual,Stripe',
+            'payment_status' => 'required|string|in:Paid,Pending,Partially Paid,Pledge,Cancelled,Failed,Refunded',
             'transaction_id' => 'nullable|string|max:100',
             'donation_date' => 'required|date',
             // Set only when this update is completing a Pending donation via the EFT
@@ -1960,6 +2152,17 @@ class DonationController extends Controller
             // EFT donation would via storeGuestDonation()'s own linkLedgerToDonation() call.
             'linkly_session_id' => 'nullable|string|max:64',
         ]);
+
+        // Partial Pledge Payments: the amount field is read-only in the UI once this pledge
+        // has a confirmed payment — reject a tampered/bypassed request too. Harmless for the
+        // POS's own EFT-completion call to this same route, since that always resubmits the
+        // donation's existing (still-Pending) amount unchanged.
+        if ($donation->donation_status !== 'Pending' && round((float) $validated['amount'], 2) !== round((float) $donation->amount, 2)) {
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => 'This pledge already has a confirmed payment — its total amount can no longer be changed.'], 422);
+            }
+            return redirect()->back()->with('error', 'This pledge already has a confirmed payment — its total amount can no longer be changed. Record further payments instead.');
+        }
 
         // Idempotency against createDonationIfApprovedPurchaseUnrecorded(): that fallback
         // can already have updated this row server-side (the poll loop discovered the
@@ -1984,11 +2187,12 @@ class DonationController extends Controller
             'amount' => $validated['amount'],
             'purpose' => $validated['purpose'],
             'purpose_details' => $validated['purpose_details'] ?? null,
-            'payment_method' => $validated['payment_method'],
+            'payment_method' => $validated['payment_method'] ?? null,
             'payment_status' => $validated['payment_status'],
             'transaction_id' => $validated['transaction_id'] ?? $donation->transaction_id,
             'donation_date' => $validated['donation_date'],
         ]);
+        $this->syncLedgerOnManualEdit('guest', (int) $id, $validated['payment_method'] ?? null, $validated['payment_status'], $validated['transaction_id'] ?? null);
         $this->linkLedgerToDonation($linklySessionId, 'guest', (int) $id);
 
         if ($request->wantsJson()) {
@@ -1998,14 +2202,20 @@ class DonationController extends Controller
     }
 
     /**
-     * Raw field update for one guest donation row — shared by updateGuestDonation() (the
-     * web action, fully validated), createDonationIfApprovedPurchaseUnrecorded()'s own
-     * "completing an existing Pending donation" branch, and CbaSciController's equivalent
-     * (already-trusted server-side data in both cases), so all three ever only update a row
-     * the exact same way. Public to match insertGuestDonationRecord()'s own visibility.
+     * Raw field update for one guest donation row — now only called from
+     * updateGuestDonation() (the admin's manual edit form); the POS/EFT completion paths
+     * moved to DonationPaymentService::recordPayment() under Partial Pledge Payments, since
+     * completing a pledge records a new payment event rather than overwriting the row.
+     * Public to match insertGuestDonationRecord()'s own visibility.
      */
     public function updateGuestDonationRecord(int $id, array $fields): void
     {
+        if (isset($fields['payment_status']) && !array_key_exists('donation_status', $fields)) {
+            // See syncLedgerOnManualEdit()'s own docblock — this is the direct best-effort
+            // mapping, overwritten with the more accurate ledger-derived value right after
+            // whenever there's exactly one payment to resolve it onto.
+            $fields['donation_status'] = $this->mapPaymentStatusToDonationStatus($fields['payment_status']);
+        }
         DB::table('donations_without_logins')->where('id', $id)->update(array_merge($fields, ['updated_at' => now()]));
     }
 
@@ -2015,13 +2225,22 @@ class DonationController extends Controller
     public function deleteGuestDonation($id)
     {
         $user = Auth::user();
-        if (!$user || !RolePermission::can(session('active_role', $user->role), 'donations', 'delete')) {
+        if (!$user) {
             return redirect()->back()->with('error', 'Unauthorized access.');
         }
 
         $donation = DB::table('donations_without_logins')->where('id', $id)->first();
         if (!$donation) {
             return redirect()->back()->with('error', 'Donation not found.');
+        }
+
+        // Same bar EventConsoleController's own $canDeleteDonation uses — an event-admin or
+        // event-entry coordinator for THIS donation's event can delete it too, not just a
+        // system Admin or a role separately granted the global donations.delete permission.
+        $activeRole = session('active_role', $user->role);
+        $coordinatorLevel = $activeRole === 'Event Coordinator' ? EventCoordinatorLevel::of((int) $donation->event_id, $user->id) : null;
+        if (!($activeRole === 'Admin' || RolePermission::can($activeRole, 'donations', 'delete') || EventCoordinatorLevel::atLeast($coordinatorLevel, 'entry'))) {
+            return redirect()->back()->with('error', 'Unauthorized access.');
         }
 
         if ($donation->payment_method === 'EFT Terminal') {
@@ -2147,26 +2366,36 @@ class DonationController extends Controller
             return redirect()->back()->with('error', 'Only pending donations can be approved.');
         }
 
-        DB::table('donations_without_logins')->where('id', $id)->update([
-            'payment_status' => 'Paid',
-            'updated_at' => now(),
-        ]);
+        // Partial Pledge Payments: this button only ever shows when the mirrored
+        // payment_status is 'Pending' — which, per DonationPaymentService::recomputeParent(),
+        // means either one single Pending payment (the common case) or, rarely, more than
+        // one Pending payment with nothing yet confirmed. This action confirms ONE payment,
+        // so it needs exactly one to act on unambiguously — use the Payment History table's
+        // own per-payment Confirm action for the rarer multi-pending case.
+        $pendingPayments = DonationPayment::where('donation_type', 'guest')->where('donation_id', $id)->where('payment_status', 'Pending')->get();
+        if ($pendingPayments->count() !== 1) {
+            return redirect()->back()->with('error', 'More than one payment is pending on this donation — confirm the specific payment from its Payment History instead.');
+        }
+        $payment = $pendingPayments->first();
+        $payment->payment_status = 'Completed';
+        $payment->save();
+        DonationPaymentService::recomputeParent('guest', (int) $id);
 
         DonationReceiptService::send([
             'donor_name' => $donation->donor_name,
             'donor_email' => $donation->email,
             'donor_mobile' => $donation->mobile,
-            'amount' => $donation->amount,
-            'payment_method' => $donation->payment_method,
+            'amount' => $payment->amount,
+            'payment_method' => $payment->payment_method,
             'purpose' => $donation->purpose_details ?? $donation->purpose,
             'event_id' => $donation->event_id,
             'donation_date' => $donation->donation_date,
-            'transaction_id' => $donation->transaction_id,
+            'transaction_id' => $payment->transaction_id,
             'receipt_number' => DonationReceiptService::receiptNumber('G', $donation->id),
         ]);
 
         AuditLogService::log(
-            "Approved guest donation of {$donation->amount} from {$donation->donor_name}",
+            "Approved guest donation payment of {$payment->amount} from {$donation->donor_name}",
             null,
             $donation->event_id
         );
@@ -2203,31 +2432,262 @@ class DonationController extends Controller
             return redirect()->back()->with('error', 'Only pending donations can be approved.');
         }
 
-        DB::table('donations')->where('id', $id)->update([
-            'payment_status' => 'Paid',
-            'updated_at' => now(),
-        ]);
+        // Partial Pledge Payments — see approveGuestDonation()'s identical note.
+        $pendingPayments = DonationPayment::where('donation_type', 'devotee')->where('donation_id', $id)->where('payment_status', 'Pending')->get();
+        if ($pendingPayments->count() !== 1) {
+            return redirect()->back()->with('error', 'More than one payment is pending on this donation — confirm the specific payment from its Payment History instead.');
+        }
+        $payment = $pendingPayments->first();
+        $payment->payment_status = 'Completed';
+        $payment->save();
+        DonationPaymentService::recomputeParent('devotee', (int) $id);
 
         DonationReceiptService::send([
             'donor_name' => $donation->donor_name,
             'donor_email' => $donation->email,
             'donor_mobile' => $donation->mobile,
-            'amount' => $donation->amount,
-            'payment_method' => $donation->payment_method,
+            'amount' => $payment->amount,
+            'payment_method' => $payment->payment_method,
             'purpose' => $donation->remarks ?: $donation->purpose,
             'event_id' => $donation->event_id,
             'donation_date' => $donation->donation_date,
-            'transaction_id' => $donation->transaction_id,
+            'transaction_id' => $payment->transaction_id,
             'receipt_number' => DonationReceiptService::receiptNumber('D', $donation->id),
         ]);
 
         AuditLogService::log(
-            "Approved devotee donation of {$donation->amount} from {$donation->donor_name}",
+            "Approved devotee donation payment of {$payment->amount} from {$donation->donor_name}",
             null,
             $donation->event_id
         );
 
         return redirect()->back()->with('success', 'Donation approved and marked as received.');
+    }
+
+    /**
+     * Record one installment against a guest pledge/donation — Partial Pledge Payments,
+     * Phase B. 'EFT Terminal' is deliberately not offered here: a real terminal charge only
+     * ever comes from the POS's own live pairing/polling flow, never a manually-typed
+     * method on this form (same reasoning as EFT Manual's own docblock elsewhere in this
+     * file) — an operator who physically took a card payment outside that flow should pick
+     * EFT Manual instead.
+     */
+    public function addGuestPayment(Request $request, $id)
+    {
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+
+        $donation = DB::table('donations_without_logins')->where('id', $id)->first();
+        if (!$donation) {
+            return redirect()->back()->with('error', 'Donation not found.');
+        }
+
+        if (!$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
+            return redirect()->back()->with('error', 'Unauthorized access.');
+        }
+
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'payment_method' => 'required|string|in:Cash,Bank,EFT Manual,Stripe',
+            'payment_status' => 'required|string|in:Pending,Completed',
+            'transaction_id' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        try {
+            $payment = DonationPaymentService::recordPayment('guest', (int) $id, [
+                'amount' => $validated['amount'],
+                'payment_method' => $validated['payment_method'],
+                'payment_status' => $validated['payment_status'],
+                'transaction_id' => $validated['transaction_id'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => $user->id,
+            ]);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        DonationReceiptService::sendForInstallment('guest', $payment);
+
+        AuditLogService::log(
+            "Recorded a payment of {$validated['amount']} ({$validated['payment_method']}) against guest donation #{$id} ({$donation->donor_name})",
+            null,
+            $donation->event_id
+        );
+
+        return redirect()->back()->with('success', 'Payment recorded.');
+    }
+
+    /**
+     * Record one installment against a devotee pledge/donation — see addGuestPayment()'s
+     * own docblock for why EFT Terminal is excluded here.
+     */
+    public function addDevoteePayment(Request $request, $id)
+    {
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+
+        $donation = DB::table('donations')->where('id', $id)->first();
+        if (!$donation) {
+            return redirect()->back()->with('error', 'Donation not found.');
+        }
+
+        if (!$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
+            return redirect()->back()->with('error', 'Unauthorized access.');
+        }
+
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'payment_method' => 'required|string|in:Cash,Bank Transfer,Cheque,EFT Manual,Stripe',
+            'payment_status' => 'required|string|in:Pending,Completed',
+            'transaction_id' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:2000',
+        ]);
+
+        try {
+            $payment = DonationPaymentService::recordPayment('devotee', (int) $id, [
+                'amount' => $validated['amount'],
+                'payment_method' => $validated['payment_method'],
+                'payment_status' => $validated['payment_status'],
+                'transaction_id' => $validated['transaction_id'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => $user->id,
+            ]);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        DonationReceiptService::sendForInstallment('devotee', $payment);
+
+        AuditLogService::log(
+            "Recorded a payment of {$validated['amount']} ({$validated['payment_method']}) against devotee donation #{$id}",
+            null,
+            $donation->event_id
+        );
+
+        return redirect()->back()->with('success', 'Payment recorded.');
+    }
+
+    /**
+     * Completes an existing Pending/Pledge/Partially Paid guest donation from the POS —
+     * Partial Pledge Payments' own browser-driven completion path, reached via
+     * event-pos-donation.blade.php's submitGuestDonation() whenever currentEditDonationId
+     * is set (Cash/Bank Transfer directly, EFT Terminal via Linkly's own poll-success
+     * callback). Deliberately distinct from updateGuestDonation() — that one is the admin's
+     * manual field-correction form (donor name, dates, etc); this always records a NEW
+     * payment event via DonationPaymentService::recordPayment() rather than overwriting the
+     * donation row outright, so a partial payment never silently loses the rest of the
+     * pledge. allowOverage only for EFT Terminal — see CbaSciController::
+     * createRecordIfApprovedAndUnrecorded()'s identical note on why.
+     */
+    public function completeGuestPendingPayment(Request $request, $id)
+    {
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+
+        $donation = DB::table('donations_without_logins')->where('id', $id)->first();
+        if (!$donation) {
+            return response()->json(['success' => false, 'message' => 'Donation not found.'], 404);
+        }
+
+        if (!$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
+        }
+
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'payment_method' => 'required|string|in:Cash,Bank,EFT Terminal,EFT Manual,Stripe',
+            'payment_status' => 'required|string|in:Pending,Completed',
+            'transaction_id' => 'nullable|string|max:100',
+            // Set only for an EFT Terminal payment via Linkly — links this payment back to
+            // its Linkly accreditation ledger row (see linkLedgerToDonation()).
+            'linkly_session_id' => 'nullable|string|max:64',
+        ]);
+
+        // Idempotency against createDonationIfApprovedPurchaseUnrecorded(): that fallback
+        // can already have recorded this exact payment server-side (the poll loop
+        // discovered the approval first) — detect that via the ledger row this session is
+        // linked to and just confirm success rather than recording it a second time.
+        $linklySessionId = $validated['linkly_session_id'] ?? null;
+        if ($linklySessionId) {
+            $existingTxn = LinklyTransaction::where('linkly_session_id', $linklySessionId)->first();
+            if ($existingTxn && $existingTxn->donation_id) {
+                return response()->json(['success' => true, 'message' => 'Payment recorded.']);
+            }
+        }
+
+        try {
+            $payment = DonationPaymentService::recordPayment('guest', (int) $id, [
+                'amount' => $validated['amount'],
+                'payment_method' => $validated['payment_method'],
+                'payment_status' => $validated['payment_status'],
+                'transaction_id' => $validated['transaction_id'] ?? null,
+                'created_by' => $user->id,
+            ], $validated['payment_method'] === 'EFT Terminal');
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        $this->linkLedgerToDonation($linklySessionId, 'guest', (int) $id);
+        // wasRecentlyCreated — see createDonationIfApprovedPurchaseUnrecorded()'s identical
+        // note; Cash/Bank completions reach here too, but those never retry with the
+        // same transaction_id, so this only ever matters for the EFT/Linkly case.
+        if ($payment->wasRecentlyCreated) {
+            DonationReceiptService::sendForInstallment('guest', $payment);
+        }
+
+        AuditLogService::log(
+            "Recorded a payment of {$validated['amount']} ({$validated['payment_method']}) against guest donation #{$id} from the POS ({$donation->donor_name})",
+            null,
+            $donation->event_id
+        );
+
+        return response()->json(['success' => true, 'message' => 'Payment recorded.']);
+    }
+
+    /**
+     * Confirms one specific pending payment (e.g. a Bank Transfer awaiting verification) —
+     * the Payment History table's own per-row action, for the case approveGuestDonation()/
+     * approveDevoteeDonation() can't handle unambiguously (more than one payment pending on
+     * the same donation). Works for either donation_type, since the payment row itself
+     * carries which table/id it belongs to.
+     */
+    public function confirmPayment($paymentId)
+    {
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+
+        $payment = DonationPayment::find($paymentId);
+        if (!$payment) {
+            return redirect()->back()->with('error', 'Payment not found.');
+        }
+
+        $table = $payment->donation_type === 'devotee' ? 'donations' : 'donations_without_logins';
+        $donation = DB::table($table)->where('id', $payment->donation_id)->first();
+        if (!$donation) {
+            return redirect()->back()->with('error', 'Donation not found.');
+        }
+
+        if (!$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
+            return redirect()->back()->with('error', 'Unauthorized access.');
+        }
+
+        if ($payment->payment_status !== 'Pending') {
+            return redirect()->back()->with('error', 'Only a pending payment can be confirmed.');
+        }
+
+        $payment->payment_status = 'Completed';
+        $payment->save();
+        DonationPaymentService::recomputeParent($payment->donation_type, $payment->donation_id);
+        DonationReceiptService::sendForInstallment($payment->donation_type, $payment);
+
+        AuditLogService::log(
+            "Confirmed a payment of {$payment->amount} ({$payment->payment_method}) against {$payment->donation_type} donation #{$payment->donation_id}",
+            null,
+            $donation->event_id
+        );
+
+        return redirect()->back()->with('success', 'Payment confirmed.');
     }
 
     /**
@@ -2295,6 +2755,13 @@ class DonationController extends Controller
             'updated_at' => now(),
         ]);
         $this->saveDonationSelections('devotee', $donationId, $validated['selections_json'] ?? null);
+        // Partial Pledge Payments — see insertGuestDonationRecord()'s identical note; this
+        // donor-self-reported Bank/Cash claim isn't confirmed yet, so the ledger row starts
+        // Pending too, same as the donation itself.
+        DonationPaymentService::recordPayment('devotee', $donationId, [
+            'amount' => $validated['amount'], 'payment_method' => $validated['payment_method'],
+            'payment_status' => 'Pending', 'transaction_id' => $transactionId, 'received_at' => now(),
+        ]);
 
         DonationReceiptService::sendPendingNotice([
             'donor_name' => $user->name,
@@ -2305,6 +2772,7 @@ class DonationController extends Controller
             'event_id' => $validated['event_id'] ?? null,
             'donation_date' => now()->toDateString(),
             'transaction_id' => $transactionId,
+            'receipt_number' => DonationReceiptService::receiptNumber('D', $donationId),
         ]);
 
         $currency = Setting::get('currency_code', 'AUD');
@@ -2313,7 +2781,7 @@ class DonationController extends Controller
         if ($validated['payment_method'] === 'Bank') {
             $message = 'Thank you! Please complete your bank transfer using the details shown. Your donation will be confirmed once we verify the transfer, and a receipt will be emailed to you then.';
         } elseif ($validated['payment_method'] === 'Cash') {
-            $message = 'Thank you! Your pledge has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
+            $message = 'Thank you! Your donation has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
         }
 
         return redirect()->route('devotee.dashboard')->with('success', $message);
@@ -2353,13 +2821,41 @@ class DonationController extends Controller
             'amount' => 'required|numeric|min:1',
             'purpose' => 'required|string|max:255',
             'purpose_details' => 'nullable|string|max:2000',
-            'payment_method' => 'required|in:Bank,Cash,Stripe',
+            // Pledge is what the public pages now submit (see donate-form's $pledgeMode).
+            // Bank/Cash stay accepted so a page left open from before this release still
+            // submits cleanly.
+            'payment_method' => 'required|in:Pledge,Bank,Cash,Stripe',
             'transaction_id' => 'nullable|string|max:100',
             'selections_json' => 'nullable|string',
         ]);
 
         if ($validated['payment_method'] === 'Stripe') {
             return $this->startStripeCheckout($validated);
+        }
+
+        // Public Pledge: the whole amount is promised, nothing paid — payment_status=Pledge,
+        // no payment method, no ledger row (insertGuestDonationRecord() handles all of
+        // that, same path the POS/portal Pledge uses). It's later paid off by bank transfer
+        // (portal → Add Payment / approve) or at the counter (POS → Pending Transactions).
+        if ($validated['payment_method'] === 'Pledge') {
+            $donationId = $this->insertGuestDonationRecord([
+                'donor_name' => $validated['donor_name'],
+                'event_id' => $validated['event_id'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'mobile' => $validated['mobile'] ?? null,
+                'amount' => $validated['amount'],
+                'purpose' => $validated['purpose'],
+                'purpose_details' => $validated['purpose_details'] ?? null,
+                'payment_method' => null,
+                'payment_status' => 'Pledge',
+                'transaction_id' => 'PLEDGE-' . strtoupper(uniqid()),
+                'donation_date' => now()->toDateString(),
+            ]);
+            $this->saveDonationSelections('guest', $donationId, $validated['selections_json'] ?? null);
+
+            $currency = Setting::get('currency_code', 'AUD');
+            return redirect()->back()->with('success_donation', 'Thank you! Your pledge of ' . $currency . ' '
+                . number_format($validated['amount'], 2) . ' has been recorded. You can pay it by bank transfer using the details shown, or at the temple counter — an official receipt will be emailed to you once payment is received.');
         }
 
         // Bank Transfer and Cash at Temple are self-reported by the donor — nobody has
@@ -2389,6 +2885,11 @@ class DonationController extends Controller
             'updated_at' => now(),
         ]);
         $this->saveDonationSelections('guest', $donationId, $validated['selections_json'] ?? null);
+        // Partial Pledge Payments — see insertGuestDonationRecord()'s identical note.
+        DonationPaymentService::recordPayment('guest', $donationId, [
+            'amount' => $validated['amount'], 'payment_method' => $validated['payment_method'],
+            'payment_status' => 'Pending', 'transaction_id' => $transactionId, 'received_at' => now(),
+        ]);
 
         DonationReceiptService::sendPendingNotice([
             'donor_name' => $validated['donor_name'],
@@ -2399,6 +2900,7 @@ class DonationController extends Controller
             'event_id' => $validated['event_id'] ?? null,
             'donation_date' => now()->toDateString(),
             'transaction_id' => $transactionId,
+            'receipt_number' => DonationReceiptService::receiptNumber('G', $donationId),
         ]);
 
         $currency = Setting::get('currency_code', 'AUD');
@@ -2407,7 +2909,7 @@ class DonationController extends Controller
         if ($validated['payment_method'] === 'Bank') {
             $message = 'Thank you! Please complete your bank transfer using the details shown. Your donation of ' . $currency . ' ' . number_format($validated['amount'], 2) . ' will be confirmed once we verify the transfer, and a receipt will be emailed to you then.';
         } elseif ($validated['payment_method'] === 'Cash') {
-            $message = 'Thank you! Your pledge of ' . $currency . ' ' . number_format($validated['amount'], 2) . ' has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
+            $message = 'Thank you! Your donation of ' . $currency . ' ' . number_format($validated['amount'], 2) . ' has been recorded. Please hand your offering to the temple counter — a receipt will be emailed to you once it is confirmed.';
         }
 
         // The official receipt is not sent here — Bank/Cash donations are still unverified
@@ -2450,6 +2952,9 @@ class DonationController extends Controller
                 'updated_at' => now(),
             ]);
             $this->saveDonationSelections('devotee', $donationId, $validated['selections_json'] ?? null);
+            $pendingPayment = DonationPaymentService::recordPayment('devotee', $donationId, [
+                'amount' => $validated['amount'], 'payment_method' => 'Stripe', 'payment_status' => 'Pending', 'received_at' => now(),
+            ]);
         } else {
             $donationId = DB::table('donations_without_logins')->insertGetId([
                 'donor_name' => $validated['donor_name'],
@@ -2472,6 +2977,9 @@ class DonationController extends Controller
                 'updated_at' => now(),
             ]);
             $this->saveDonationSelections('guest', $donationId, $validated['selections_json'] ?? null);
+            $pendingPayment = DonationPaymentService::recordPayment('guest', $donationId, [
+                'amount' => $validated['amount'], 'payment_method' => 'Stripe', 'payment_status' => 'Pending', 'received_at' => now(),
+            ]);
         }
 
         $currency = strtolower(Setting::get('currency_code', 'AUD'));
@@ -2517,7 +3025,9 @@ class DonationController extends Controller
                 'metadata' => ['donation_id' => (string) $donationId, 'table' => $table],
             ]);
         } catch (\Exception $e) {
-            DB::table($table)->where('id', $donationId)->update(['payment_status' => 'Failed', 'updated_at' => now()]);
+            $pendingPayment->payment_status = 'Failed';
+            $pendingPayment->save();
+            DonationPaymentService::recomputeParent($pendingPayment->donation_type, $donationId);
             Log::error('Stripe checkout session creation failed: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Unable to start the online payment right now. Please try Bank Transfer or Cash at Temple instead.')->withInput();
         }
@@ -2526,6 +3036,8 @@ class DonationController extends Controller
             'transaction_id' => $session->id,
             'updated_at' => now(),
         ]);
+        $pendingPayment->transaction_id = $session->id;
+        $pendingPayment->save();
 
         return redirect($session->url);
     }
@@ -2547,6 +3059,26 @@ class DonationController extends Controller
         }
 
         return [null, null];
+    }
+
+    /**
+     * Partial Pledge Payments: Stripe's own success/webhook/cancel handlers flip the
+     * donation row's payment_status directly (kept as-is below, for the receipt-dedup
+     * guard they already rely on) — this keeps the matching ledger payment row and the
+     * donation_status/mirror columns in sync with it, the same way approveGuestDonation()/
+     * confirmPayment() do for Bank/Cash. A fresh Stripe Checkout always creates exactly one
+     * Pending ledger row (see startStripeCheckout()), so there's exactly one to resolve.
+     */
+    private function resolveSinglePendingPayment(string $table, int $donationId, string $status): void
+    {
+        $donationType = $table === 'donations' ? 'devotee' : 'guest';
+        $payment = DonationPayment::where('donation_type', $donationType)->where('donation_id', $donationId)->where('payment_status', 'Pending')->first();
+        if (!$payment) {
+            return;
+        }
+        $payment->payment_status = $status;
+        $payment->save();
+        DonationPaymentService::recomputeParent($donationType, $donationId);
     }
 
     /**
@@ -2589,6 +3121,7 @@ class DonationController extends Controller
                     ->update(['payment_status' => 'Paid', 'updated_at' => now()]);
 
                 if ($justConfirmed) {
+                    $this->resolveSinglePendingPayment($table, $donation->id, 'Completed');
                     DonationReceiptService::send(DonationReceiptService::payloadForRow($table, $donation));
                 }
             } else {
@@ -2609,10 +3142,13 @@ class DonationController extends Controller
         $table = $request->query('table') === 'donations' ? 'donations' : 'donations_without_logins';
 
         if ($donationId) {
-            DB::table($table)
+            $updated = DB::table($table)
                 ->where('id', $donationId)
                 ->where('payment_status', 'Pending')
                 ->update(['payment_status' => 'Cancelled', 'updated_at' => now()]);
+            if ($updated) {
+                $this->resolveSinglePendingPayment($table, (int) $donationId, 'Cancelled');
+            }
         }
 
         $redirectRoute = $table === 'donations' ? 'devotee.dashboard' : 'home';
@@ -2645,6 +3181,12 @@ class DonationController extends Controller
 
         $sessionId = $event->data->object->id ?? null;
         if (($event->type ?? null) === 'checkout.session.completed' && $sessionId) {
+            $metadata = (array) ($event->data->object->metadata ?? []);
+            if (($metadata['flow'] ?? null) === 'devotee_payment') {
+                app(DevoteeController::class)->confirmDevoteeStripePayment($metadata, $sessionId);
+                return response('OK', 200);
+            }
+
             [$table, $donation] = $this->findStripeDonationByTransactionId($sessionId);
 
             if ($table && $donation) {
@@ -2657,6 +3199,7 @@ class DonationController extends Controller
                     ->update(['payment_status' => 'Paid', 'updated_at' => now()]);
 
                 if ($justConfirmed) {
+                    $this->resolveSinglePendingPayment($table, $donation->id, 'Completed');
                     DonationReceiptService::send(DonationReceiptService::payloadForRow($table, $donation));
                 }
             }

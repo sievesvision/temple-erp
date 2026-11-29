@@ -176,8 +176,9 @@ Route::middleware(['auth'])->group(function () {
             ->count();
 
         // Donations sum
-        $totalDonationsSum = \Illuminate\Support\Facades\DB::table('donations')->where('payment_status', 'Paid')->sum('amount')
-            + \Illuminate\Support\Facades\DB::table('donations_without_logins')->where('payment_status', 'Paid')->sum('amount');
+        // Received money incl. the paid part of a Partially Paid pledge (see DonationTotals).
+        $totalDonationsSum = \App\Services\DonationTotals::receivedSum(\Illuminate\Support\Facades\DB::table('donations'), 'donations')
+            + \App\Services\DonationTotals::receivedSum(\Illuminate\Support\Facades\DB::table('donations_without_logins'), 'donations_without_logins');
 
         if ($totalDonationsSum >= 100000) {
             $donationsDisplay = Setting::get('currency_code', 'AUD') . ' ' . round($totalDonationsSum / 100000, 2) . 'L';
@@ -298,8 +299,6 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
         $hoursWeekendPooja = \App\Models\Setting::get('hours_weekend_pooja', '9:00 am - 9:30 am');
         $stripeEnabled = (bool) \App\Models\Setting::get('stripe_enabled', true);
         $stripeMode = \App\Models\Setting::get('stripe_mode', 'test');
-        // UPI is excluded by default — only Cash/Bank Transfer/Cheque show up in the manual
-        // "Log Donation" forms out of the box; an admin opts UPI back in here if they use it.
         $enabledPaymentMethods = json_decode(\App\Models\Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
         $systemNotificationEmail = \App\Models\Setting::get('system_notification_email', 'admin@hasq.org');
         $templeOpeningTime = \App\Models\Setting::get('temple_opening_time', '06:00');
@@ -439,7 +438,7 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
             'stripe_enabled' => 'nullable|boolean',
             'stripe_mode' => 'nullable|string|in:test,live',
             'enabled_payment_methods' => 'nullable|array',
-            'enabled_payment_methods.*' => 'string|in:Cash,UPI,Bank Transfer,Cheque,EFT Terminal',
+            'enabled_payment_methods.*' => 'string|in:Cash,Bank Transfer,Cheque,EFT Terminal',
             'system_notification_email' => 'nullable|email|max:255',
             'temple_opening_time' => 'required|string|max:10',
             'temple_closing_time' => 'required|string|max:10',
@@ -721,9 +720,10 @@ Route::middleware(['auth'])->group(function () {
 // ============================================
 // Event Coordinator is included here too — the route stays broader than the actual
 // capability, same pattern as the comment above describes for Admin/Committee/Accountant.
-// DonationController's per-event, per-level checks (see canManageDonationForEvent()) do the
-// real narrowing: a coordinator only reaches past those checks for their own event, and only
-// at entry/admin level — 'view' level and delete stay blocked there regardless of this gate.
+// DonationController's per-event, per-level checks (see canManageDonationForEvent(), and the
+// equivalent inline check in deleteGuestDonation()/deleteDevoteeDonation()) do the real
+// narrowing: a coordinator only reaches past those checks for their own event, and only at
+// entry/admin level — 'view' level stays blocked there regardless of this gate.
 Route::middleware(['auth', 'role:Admin,Committee,Accountant,Event Coordinator'])->group(function () {
     Route::get('/admin/manage-donations', [\App\Http\Controllers\DonationController::class, 'manageDonations'])->name('admin.donations.index');
     Route::post('/admin/donation/store-devotee', [\App\Http\Controllers\DonationController::class, 'storeDevoteeDonation'])->name('admin.donations.storeDevotee');
@@ -736,6 +736,10 @@ Route::middleware(['auth', 'role:Admin,Committee,Accountant,Event Coordinator'])
     Route::post('/admin/donation/approve-guest/{id}', [\App\Http\Controllers\DonationController::class, 'approveGuestDonation'])->name('admin.donations.approveGuest');
     Route::post('/admin/donation/approve-devotee/{id}', [\App\Http\Controllers\DonationController::class, 'approveDevoteeDonation'])->name('admin.donations.approveDevotee');
     Route::post('/admin/donation/check-stripe-status/{type}/{id}', [\App\Http\Controllers\DonationController::class, 'checkStripeStatus'])->name('admin.donations.checkStripeStatus');
+    Route::post('/admin/donation/add-payment-guest/{id}', [\App\Http\Controllers\DonationController::class, 'addGuestPayment'])->name('admin.donations.addPaymentGuest');
+    Route::post('/admin/donation/add-payment-devotee/{id}', [\App\Http\Controllers\DonationController::class, 'addDevoteePayment'])->name('admin.donations.addPaymentDevotee');
+    Route::post('/admin/donation/complete-guest-payment/{id}', [\App\Http\Controllers\DonationController::class, 'completeGuestPendingPayment'])->name('admin.donations.completeGuestPayment');
+    Route::post('/admin/donation/confirm-payment/{paymentId}', [\App\Http\Controllers\DonationController::class, 'confirmPayment'])->name('admin.donations.confirmPayment');
 });
 
 // EFT Terminal start/poll/cancel/sendkey are shared by BOTH the donation POS/console flow and
@@ -878,9 +882,11 @@ Route::middleware(['auth', 'role.devotee'])->group(function () {
     Route::post('/devotee/book_pooja', [BookingController::class, 'storeBooking']);
     Route::post('/devotee/bookings/{id}/cancel', [BookingController::class, 'cancelBooking'])->name('devotee.bookings.cancel');
 
-    // Devotee Payment Routes
+    // Devotee Payment Routes — Stripe Checkout for a pending pooja booking or a
+    // membership purchase (see DevoteeController::showPaymentPage()).
     Route::get('/devotee/payment', [DevoteeController::class, 'showPaymentPage'])->name('devotee.payment');
-    Route::post('/devotee/payment/process', [DevoteeController::class, 'processPayment'])->name('devotee.payment.process');
+    Route::get('/devotee/payment/stripe/success', [DevoteeController::class, 'stripeSuccess'])->name('devotee.payment.stripe.success');
+    Route::get('/devotee/payment/stripe/cancel', [DevoteeController::class, 'stripeCancel'])->name('devotee.payment.stripe.cancel');
 
     // Devotee Donation Routes (same Bank/Cash/Online flow as the public donation pages)
     Route::get('/devotee/donate', [\App\Http\Controllers\DonationController::class, 'showDevoteeDonatePage'])->name('devotee.donate');

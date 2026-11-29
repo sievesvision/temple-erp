@@ -462,7 +462,7 @@
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold">Payment Mode</label>
                                         <select name="payment_mode" class="form-select rounded-3" required>
-                                            @foreach(['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $mode)
+                                            @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $mode)
                                                 <option value="{{ $mode }}" {{ $d->payment_method === $mode ? 'selected' : '' }}>{{ $mode }}</option>
                                             @endforeach
                                         </select>
@@ -574,7 +574,7 @@
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold">Payment Method</label>
                                         <select name="payment_method" class="form-select rounded-3" required>
-                                            @foreach(['Cash', 'UPI', 'Bank', 'EFT Terminal', 'Stripe'] as $method)
+                                            @foreach(['Cash', 'Bank', 'EFT Terminal', 'Stripe'] as $method)
                                                 <option value="{{ $method }}" {{ $g->payment_method === $method ? 'selected' : '' }}>{{ $method }}</option>
                                             @endforeach
                                         </select>
@@ -949,7 +949,6 @@
                         // Cheque, so it's offered if either is enabled in System Settings.
                         $guestPaymentOptions = [];
                         if (in_array('Cash', $enabledPaymentMethods)) { $guestPaymentOptions['Cash'] = 'Cash'; }
-                        if (in_array('UPI', $enabledPaymentMethods)) { $guestPaymentOptions['UPI'] = 'UPI'; }
                         if (in_array('Bank Transfer', $enabledPaymentMethods) || in_array('Cheque', $enabledPaymentMethods)) {
                             $guestPaymentOptions['Bank'] = 'Bank Transfer / Cheque';
                         }
@@ -969,7 +968,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Transaction ID / Reference (Optional)</label>
-                        <input type="text" name="transaction_id" class="form-control rounded-3" placeholder="e.g. UPI87234832">
+                        <input type="text" name="transaction_id" class="form-control rounded-3" placeholder="e.g. CASH-2026-0045">
                     </div>
 
                     <!-- Bank Details Sub-form (Shown only for Bank Payment Method) -->

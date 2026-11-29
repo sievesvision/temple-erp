@@ -85,7 +85,7 @@
                     }
 
                     var methods = data.payment_methods || [];
-                    var icons = { 'Cash': '&#128181; Cash', 'UPI': '&#128241; UPI', 'Bank Transfer': '&#127974; Bank Transfer', 'Cheque': '&#128196; Cheque', 'EFT Terminal': '&#128179; Card' };
+                    var icons = { 'Cash': '&#128181; Cash', 'Bank Transfer': '&#127974; Bank Transfer', 'Cheque': '&#128196; Cheque', 'EFT Terminal': '&#128179; Card' };
                     document.getElementById('payIcons').innerHTML = methods.map(function (m) { return '<span>' + (icons[m] || m) + '</span>'; }).join('');
 
                     if (data.module === 'donations' && data.event) {

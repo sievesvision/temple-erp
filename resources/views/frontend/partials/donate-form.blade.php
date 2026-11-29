@@ -11,6 +11,12 @@
     $useTiers = $lockedEvent && $donationOptions->count() > 1;
     $showPlainAmountField = !$lockedEvent || ($lockedEvent && $donationOptions->isEmpty());
     $stripeEnabled = $stripeEnabled ?? true;
+    // Public pages (home + per-event link): the donor records a Pledge — no payment taken
+    // here; it's later paid by bank transfer (confirmed in the portal) or at the temple
+    // counter (POS → Pending Transactions). Online card payment (Stripe) is offered
+    // alongside only when it's enabled. The devotee portal's own form keeps its methods.
+    $pledgeMode = $pledgeMode ?? false;
+    $defaultMethod = $pledgeMode ? 'Pledge' : 'Bank';
     $prefillName = $prefillName ?? null;
     $prefillEmail = $prefillEmail ?? null;
     $lockContactFields = $lockContactFields ?? false;
@@ -120,6 +126,33 @@
 @endif
 
 <div class="donate-tabs-card">
+    @if($pledgeMode)
+    <div class="donate-method-info mb-4" data-method-info="Pledge">
+        <div class="donation-bank-card">
+            <p class="mb-2"><i class="bi bi-journal-bookmark-fill me-2"></i><strong>Make a pledge now, pay later.</strong> Submitting this form records your pledge — no payment is taken here. You can pay it either way:</p>
+            <ul class="small mb-3 ps-3">
+                <li><strong>Bank transfer</strong> to the account below — use your name as the reference.</li>
+                <li><strong>At the temple counter</strong> by card or cash — just give your name or mobile.</li>
+            </ul>
+            <div class="row g-3">
+                <div class="col-md-7"><span class="bank-label">Account name</span><strong class="bank-value">{{ $bankAccountName }}</strong></div>
+                <div class="col-md-5"><span class="bank-label">Bank</span><strong class="bank-value">{{ $bankName }}</strong></div>
+                <div class="col-md-5"><span class="bank-label">BSB number</span><strong class="bank-value">{{ $bankBsb }}</strong></div>
+                <div class="col-md-7"><span class="bank-label">Account number</span><strong class="bank-value">{{ $bankAccountNumber }}</strong></div>
+            </div>
+            @if(count($receiptContactEmails))
+            <hr>
+            <p class="mb-0 small">
+                After transferring, send a copy of your transfer receipt to
+                @foreach($receiptContactEmails as $i => $contactEmail)
+                    <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>{{ $i < count($receiptContactEmails) - 1 ? ' or ' : '' }}
+                @endforeach
+                so we can match it. An official receipt is emailed once payment is received.
+            </p>
+            @endif
+        </div>
+    </div>
+    @else
     <div class="donate-method-info mb-4" data-method-info="Bank">
         <div class="donation-bank-card">
             <div class="row g-3">
@@ -143,9 +176,10 @@
     </div>
     <div class="donate-method-info mb-4" data-method-info="Cash" style="display:none;">
         <div class="donation-bank-card">
-            <p class="mb-0"><i class="bi bi-info-circle me-2"></i>You can hand your offering directly to the temple counter during opening hours. Submitting this form records your pledge so we can prepare your receipt when you visit.</p>
+            <p class="mb-0"><i class="bi bi-info-circle me-2"></i>You can hand your offering directly to the temple counter during opening hours. Submitting this form records your donation so we can prepare your receipt when you visit.</p>
         </div>
     </div>
+    @endif
     <div class="donate-method-info mb-4" data-method-info="Stripe" style="display:none;">
         <div class="donation-bank-card">
             <p class="mb-0"><i class="bi bi-shield-check me-2"></i>Pay securely online in {{ $temple['currency'] }}. Online payments are securely processed through Stripe. Your card details are handled directly by Stripe and are not stored on our website or systems.</p>
@@ -154,7 +188,7 @@
 
     <form class="donation-form" id="{{ $formId }}" method="POST" action="{{ $formAction }}">
         @csrf
-        <input type="hidden" name="payment_method" id="{{ $formId }}-method" value="Bank">
+        <input type="hidden" name="payment_method" id="{{ $formId }}-method" value="{{ $defaultMethod }}">
 
         <div class="donate-group-card">
             <div class="donate-group-head"><span class="donate-group-icon"><i class="bi bi-person-fill"></i></span><h3>Your details</h3></div>
@@ -308,6 +342,33 @@
             </div>
             @endif
 
+            @if($pledgeMode)
+            {{-- Pledge is always available; a choice is only shown when online payment is
+                 too. With Stripe off there's nothing to pick, so the tabs are omitted (the
+                 hidden payment_method stays "Pledge"). --}}
+            @if($stripeEnabled)
+            <div class="col-12">
+                <label class="d-block mb-2">How would you like to donate?</label>
+                <ul class="nav nav-pills donate-method-tabs" id="{{ $formId }}-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" data-method="Pledge" type="button" role="tab">
+                            <i class="bi bi-journal-bookmark-fill me-1"></i> Pledge — pay later
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" data-method="Stripe" type="button" role="tab">
+                            <i class="bi bi-credit-card me-1"></i> Pay Online Now
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            @endif
+
+            <div class="col-12">
+                <button class="btn w-100 py-3 donate-submit-btn" type="submit" data-label-Pledge="Record my pledge" data-label-Stripe="Continue with Stripe"><i class="bi bi-heart-fill"></i> <span class="donate-submit-label">Record my pledge</span> <i class="bi bi-arrow-right"></i></button>
+                <small class="text-muted d-block mt-2 text-center"><i class="bi bi-shield-check me-1"></i>Secure {{ $temple['currency'] }} donation processing</small>
+            </div>
+            @else
             <div class="col-12">
                 <label class="d-block mb-2">How would you like to donate?</label>
                 <ul class="nav nav-pills donate-method-tabs" id="{{ $formId }}-tabs" role="tablist">
@@ -336,20 +397,25 @@
             </div>
 
             <div class="col-12">
-                <button class="btn w-100 py-3 donate-submit-btn" type="submit" data-label-Bank="Record my bank transfer" data-label-Cash="Record my cash pledge" data-label-Stripe="Continue with Stripe"><i class="bi bi-heart-fill"></i> <span class="donate-submit-label">Record my bank transfer</span> <i class="bi bi-arrow-right"></i></button>
+                <button class="btn w-100 py-3 donate-submit-btn" type="submit" data-label-Bank="Record my bank transfer" data-label-Cash="Record my cash donation" data-label-Stripe="Continue with Stripe"><i class="bi bi-heart-fill"></i> <span class="donate-submit-label">Record my bank transfer</span> <i class="bi bi-arrow-right"></i></button>
                 <small class="text-muted d-block mt-2 text-center"><i class="bi bi-shield-check me-1"></i>Secure {{ $temple['currency'] }} donation processing</small>
             </div>
+            @endif
         </div>
     </form>
 </div>
 <script>
 (function () {
+    // Bound once per form (the tabs may be absent entirely — a pledge-only public form —
+    // so the guard keys off the form itself, not the tabs, or the quick-amount chips
+    // below would never get wired up).
+    var form = document.getElementById('{{ $formId }}');
+    if (!form || form.dataset.bound) { return; }
+    form.dataset.bound = '1';
     var root = document.getElementById('{{ $formId }}-tabs');
-    if (!root || root.dataset.bound) { return; }
-    root.dataset.bound = '1';
     var methodInput = document.getElementById('{{ $formId }}-method');
     var submitBtn = document.querySelector('#{{ $formId }} button[type="submit"]');
-    root.querySelectorAll('.nav-link').forEach(function (tab) {
+    if (root) root.querySelectorAll('.nav-link').forEach(function (tab) {
         tab.addEventListener('click', function () {
             root.querySelectorAll('.nav-link').forEach(function (t) { t.classList.remove('active'); });
             tab.classList.add('active');

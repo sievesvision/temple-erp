@@ -901,19 +901,16 @@
           if (msg.metadata) {
             const meta = msg.metadata;
             
-            // QR Code
-            if (meta.payment_qr) {
-              let qrHtml = `
+            // Pay Now link — a real Stripe Checkout session, not a self-reported QR scan.
+            if (meta.payment_link) {
+              let payHtml = `
                 <div class="chatbot-qr-card animate__animated animate__fadeIn">
-                  <div class="fw-bold text-dark mb-1">Scan & Pay via UPI</div>
-                  <div class="small text-danger mb-2 fw-semibold">Amount: ${CURRENCY} ${parseFloat(meta.qr_amount).toFixed(2)}</div>
-                  <div class="chatbot-qr-image-container">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&color=2d1f0e&data=upi://pay?pa=rohandevadigapithrodi-1@oksbi%26pn=${encodeURIComponent(meta.qr_payee)}%26am=${meta.qr_amount}%26cu=${CURRENCY}" alt="UPI QR Code" style="width: 100%; height: 100%; object-fit: contain;" />
-                  </div>
-                  <div class="small text-muted mb-1">Payee: ${meta.qr_payee}</div>
+                  <div class="fw-bold text-dark mb-1">Secure Card Payment</div>
+                  <div class="small text-danger mb-2 fw-semibold">Amount: ${CURRENCY} ${parseFloat(meta.payment_amount).toFixed(2)}</div>
+                  <a href="${meta.payment_url}" class="btn btn-warning rounded-pill fw-bold px-4"><i class="bi bi-credit-card me-1"></i> Pay Now</a>
                 </div>
               `;
-              messagesContainer.append(qrHtml);
+              messagesContainer.append(payHtml);
             }
 
             // Quick Actions Options Buttons
