@@ -120,6 +120,17 @@ class DonationPaymentService
                 'created_by' => $fields['created_by'] ?? null,
             ]);
 
+            // An allowed overage (a real terminal charge above the balance) means the donor
+            // gave more than pledged — raise the pledged total to what was actually received
+            // so every report agrees: pledge-amount based ones (console, dashboards) and
+            // payment based ones (Settlement Summary, method breakdowns) alike.
+            if ($amount > $outstanding + 0.004 && ($payment->payment_status === 'Completed')) {
+                DB::table($table)->where('id', $donationId)->update([
+                    'amount' => round(self::totalPaid($donationType, $donationId), 2),
+                    'updated_at' => now(),
+                ]);
+            }
+
             self::recomputeParent($donationType, $donationId);
 
             return $payment;

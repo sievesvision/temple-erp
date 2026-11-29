@@ -113,6 +113,24 @@ class PublicPledgeAndTotalsTest extends TestCase
         $this->assertStringNotContainsString('data-method="Bank"', $html);
     }
 
+    public function test_an_eft_overpayment_raises_the_pledge_so_every_report_agrees(): void
+    {
+        $eventId = $this->makeEvent();
+        $id = $this->guestRow($eventId, 'Pledge', 100, null);
+        DonationPaymentService::recordPayment('guest', $id, ['amount' => 130, 'payment_method' => 'EFT Terminal', 'payment_status' => 'Completed'], true);
+
+        $row = DB::table('donations_without_logins')->find($id);
+        $this->assertEqualsWithDelta(130, $row->amount, 0.001);
+        $this->assertSame('Paid', $row->payment_status);
+
+        $summary = $this->actingAs($this->admin())->get(route('admin.events.portal', $eventId))->assertOk()->viewData('summary');
+        $settle = CashSettlementService::paymentMethodBreakdown('event', $eventId);
+        $this->assertEqualsWithDelta(130, $summary['paid_total'], 0.001);
+        $this->assertEqualsWithDelta(130, $summary['method_totals']['EFT Terminal'], 0.001);
+        $this->assertEqualsWithDelta(130, $settle['total'], 0.001);
+        $this->assertEqualsWithDelta(0, $summary['pending_total'], 0.001);
+    }
+
     public function test_console_totals_count_received_and_outstanding_for_pledges(): void
     {
         $eventId = $this->makeEvent();

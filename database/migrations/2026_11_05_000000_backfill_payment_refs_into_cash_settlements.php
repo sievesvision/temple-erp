@@ -34,9 +34,15 @@ return new class extends Migration
                     if (!in_array($ref['type'] ?? null, ['devotee', 'guest'], true)) {
                         continue;
                     }
+                    // Completed only — same as run() claims going forward. A payment that
+                    // was still Pending (e.g. a bank transfer not yet confirmed) when that
+                    // settlement ran was never received or banked in it; claiming it here
+                    // would hide it from the Settlement Summary for good once it's
+                    // confirmed later.
                     $payments = DB::table('donation_payments')
                         ->where('donation_type', $ref['type'])
                         ->where('donation_id', $ref['id'])
+                        ->where('payment_status', 'Completed')
                         ->get(['id']);
                     foreach ($payments as $payment) {
                         $refs[] = ['type' => 'payment', 'id' => $payment->id];
