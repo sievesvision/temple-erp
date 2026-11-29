@@ -176,8 +176,9 @@ Route::middleware(['auth'])->group(function () {
             ->count();
 
         // Donations sum
-        $totalDonationsSum = \Illuminate\Support\Facades\DB::table('donations')->where('payment_status', 'Paid')->sum('amount')
-            + \Illuminate\Support\Facades\DB::table('donations_without_logins')->where('payment_status', 'Paid')->sum('amount');
+        // Received money incl. the paid part of a Partially Paid pledge (see DonationTotals).
+        $totalDonationsSum = \App\Services\DonationTotals::receivedSum(\Illuminate\Support\Facades\DB::table('donations'), 'donations')
+            + \App\Services\DonationTotals::receivedSum(\Illuminate\Support\Facades\DB::table('donations_without_logins'), 'donations_without_logins');
 
         if ($totalDonationsSum >= 100000) {
             $donationsDisplay = Setting::get('currency_code', 'AUD') . ' ' . round($totalDonationsSum / 100000, 2) . 'L';

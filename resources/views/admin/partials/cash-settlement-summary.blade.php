@@ -30,9 +30,11 @@
             ->sortDesc();
         $csTotalReceived = $csSummaryByMethod->sum();
     }
-    $csPendingRows = $currentTransactions->filter(fn ($r) => $r->payment_status === 'Pending');
-    $csPendingCount = $csPendingRows->count();
-    $csPendingTotal = $csPendingRows->sum($csAmountOf);
+    // Pending + Pledge + a Partially Paid pledge's outstanding balance (event scope) — see
+    // CashSettlementService::pendingSummary().
+    $csPending = \App\Services\CashSettlementService::pendingSummary($scope, $eventId, $currentTransactions);
+    $csPendingCount = $csPending['count'];
+    $csPendingTotal = $csPending['total'];
 @endphp
 
 <div class="cs-card mb-3">

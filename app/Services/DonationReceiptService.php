@@ -99,18 +99,31 @@ class DonationReceiptService
      */
     public static function sendPendingNotice(array $donation): void
     {
-        self::dispatch($donation, function (bool $isDonorCopy, ?string $eventName) use ($donation) {
+        // An explicit null payment_method IS the Pledge signal (DonationPendingMail/its view
+        // key the Pledge wording off === null) — `?? 'N/A'` used to swallow it, so a pledge
+        // got the generic "Cash at Temple" email. Only a missing key falls back to 'N/A'.
+        $paymentMethod = array_key_exists('payment_method', $donation) ? $donation['payment_method'] : 'N/A';
+        $event = !empty($donation['event_id']) ? Event::find($donation['event_id']) : null;
+        $bankDetails = $event ? [
+            'account_name' => $event->effectiveDonationAccountName(),
+            'bank_name' => $event->effectiveDonationBankName(),
+            'bsb' => $event->effectiveDonationBsb(),
+            'account_number' => $event->effectiveDonationAccountNumber(),
+        ] : null;
+
+        self::dispatch($donation, function (bool $isDonorCopy, ?string $eventName) use ($donation, $paymentMethod, $bankDetails) {
             return new DonationPendingMail(
                 donorName: $donation['donor_name'] ?? 'Devotee',
                 amount: (float) ($donation['amount'] ?? 0),
                 currency: $donation['currency'] ?? Setting::get('currency_code', 'AUD'),
-                paymentMethod: $donation['payment_method'] ?? 'N/A',
+                paymentMethod: $paymentMethod,
                 purpose: $donation['purpose'] ?? null,
                 eventName: $eventName,
                 donationDate: $donation['donation_date'] ?? now()->toDateString(),
                 transactionId: $donation['transaction_id'] ?? null,
                 isDonorCopy: $isDonorCopy,
                 receiptNumber: $donation['receipt_number'] ?? null,
+                bankDetails: $bankDetails,
             );
         }, true);
     }

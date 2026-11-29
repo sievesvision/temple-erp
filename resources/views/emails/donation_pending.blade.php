@@ -38,32 +38,17 @@
             Thank you for your donation to {{ $temple['name'] }}. Please complete your transfer using the bank details below. Once we confirm the funds have arrived, we'll email you an official receipt.
           </p>
 
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2ddd3; border-collapse: collapse; margin: 0 0 22px 0;">
-            <tr>
-              <td style="padding: 12px 16px; border-bottom: 1px solid #e2ddd3; color: #7b6b5a; font-size: 13px; width: 40%;">Account Name</td>
-              <td style="padding: 12px 16px; border-bottom: 1px solid #e2ddd3; color: #17110a; font-size: 14px; font-weight: 700;">{{ $temple['donation_account_name'] }}</td>
-            </tr>
-            <tr>
-              <td style="padding: 12px 16px; border-bottom: 1px solid #e2ddd3; color: #7b6b5a; font-size: 13px;">Bank Name</td>
-              <td style="padding: 12px 16px; border-bottom: 1px solid #e2ddd3; color: #2d2520; font-size: 14px;">{{ $temple['donation_bank_name'] }}</td>
-            </tr>
-            <tr>
-              <td style="padding: 12px 16px; border-bottom: 1px solid #e2ddd3; color: #7b6b5a; font-size: 13px;">BSB</td>
-              <td style="padding: 12px 16px; border-bottom: 1px solid #e2ddd3; color: #2d2520; font-size: 14px;">{{ $temple['donation_bsb'] }}</td>
-            </tr>
-            <tr>
-              <td style="padding: 12px 16px; color: #7b6b5a; font-size: 13px;">Account Number</td>
-              <td style="padding: 12px 16px; color: #2d2520; font-size: 14px;">{{ $temple['donation_account_number'] }}</td>
-            </tr>
-          </table>
+          @include('emails.partials.pending-bank-table')
 
           <p style="color: #52473c; font-size: 14px; line-height: 1.6; margin-bottom: 22px;">
             Please use your name as the transfer reference so we can match your payment, and send a copy of your transfer receipt to <a href="mailto:{{ $temple['donation_receipt_email'] }}" style="color: {{ $temple['primary_color'] }};">{{ $temple['donation_receipt_email'] }}</a>.
           </p>
         @elseif($isPledge)
           <p style="color: #52473c; font-size: 15px; line-height: 1.6; margin-bottom: 22px;">
-            Thank you for pledging a donation to {{ $temple['name'] }}. We've recorded your pledge of {{ $currency }} {{ number_format($amount, 2) }} — no payment method has been chosen yet, so our team will be in touch to arrange it, or you're welcome to contact us to complete it at your convenience. We'll email you an official receipt once it's paid.
+            Thank you for pledging a donation to {{ $temple['name'] }}. We've recorded your pledge of {{ $currency }} {{ number_format($amount, 2) }} — no payment has been taken yet. You can pay it by bank transfer to the account below (please use your name as the reference), or by card or cash at the temple counter. We'll email you an official receipt once payment is received.
           </p>
+
+          @include('emails.partials.pending-bank-table')
         @else
           <p style="color: #52473c; font-size: 15px; line-height: 1.6; margin-bottom: 22px;">
             Thank you for your donation to {{ $temple['name'] }}. We've recorded it — please bring your offering to the temple counter during opening hours. Once we confirm it's received, we'll email you an official receipt.

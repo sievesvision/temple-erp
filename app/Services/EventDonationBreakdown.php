@@ -99,7 +99,10 @@ class EventDonationBreakdown
 
                 $row->payments = ($paymentsByDonation[$row->donation_type . ':' . $row->id] ?? collect())->values();
                 $row->total_paid = round((float) $row->payments->where('payment_status', 'Completed')->sum('amount'), 2);
-                $row->outstanding_balance = max(0, round($row->amount - $row->total_paid, 2));
+                // A Cancelled/Failed donation owes nothing — don't show its amount as a balance.
+                $row->outstanding_balance = in_array($row->payment_status, ['Cancelled', 'Failed'], true)
+                    ? 0.0
+                    : max(0, round($row->amount - $row->total_paid, 2));
                 return $row;
             });
 

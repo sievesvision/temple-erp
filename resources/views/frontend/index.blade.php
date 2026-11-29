@@ -44,13 +44,13 @@
                     <div class="col-lg-7">
                         <div class="section-kicker">Offer with a clear heart</div>
                         <h2 class="section-title">Support the temple.</h2>
-                        <p class="body-copy">Choose the way that suits you best — bank transfer, cash at the temple, or a secure online payment. Donations are displayed in {{ $temple['currency'] }}.</p>
+                        <p class="body-copy">Record your pledge here{{ $stripeEnabled ? ' or pay securely online' : '' }}, then pay it the way that suits you best — bank transfer or at the temple counter. Donations are displayed in {{ $temple['currency'] }}.</p>
                         <div class="donate-support-note mb-3">
                             <a href="{{ route('login') }}"><i class="bi bi-person-lock me-1"></i>Devotee? Log in to donate from your account</a>
                             <a href="#give-form"><i class="bi bi-person-heart me-1"></i>Or donate below as a guest</a>
                         </div>
                         <div id="give-form">
-                            @include('frontend.partials.donate-form', ['temple' => $temple, 'events' => $events, 'formAction' => route('donate.without.login'), 'formId' => 'home-donate-form', 'stripeEnabled' => $stripeEnabled, 'requireCaptcha' => true])
+                            @include('frontend.partials.donate-form', ['temple' => $temple, 'events' => $events, 'formAction' => route('donate.without.login'), 'formId' => 'home-donate-form', 'stripeEnabled' => $stripeEnabled, 'requireCaptcha' => true, 'pledgeMode' => true])
                         </div>
                     </div>
                     <div class="col-lg-5" id="event-donations">

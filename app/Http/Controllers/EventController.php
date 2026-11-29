@@ -32,8 +32,9 @@ class EventController extends Controller
             ? in_array('Stripe', $paymentMethodsOverride, true)
             : (bool) Setting::get('stripe_enabled', true);
 
-        $raised = DB::table('donations_without_logins')->where('event_id', $event->event_id)->where('payment_status', 'Paid')->sum('amount')
-            + DB::table('donations')->where('event_id', $event->event_id)->where('payment_status', 'Paid')->sum('amount');
+        // Received so far, incl. the paid part of a Partially Paid pledge (DonationTotals).
+        $raised = \App\Services\DonationTotals::receivedSum(DB::table('donations_without_logins')->where('event_id', $event->event_id), 'donations_without_logins')
+            + \App\Services\DonationTotals::receivedSum(DB::table('donations')->where('event_id', $event->event_id), 'donations');
 
         $donationOptions = $event->donationOptions;
         $requireDonorEmail = (bool) $event->require_donor_email;

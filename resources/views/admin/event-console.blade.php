@@ -922,7 +922,7 @@
                         $distinctPaymentMethods = $rows->pluck('payment_method')->filter()->unique()->sort()->values();
                         // Completed + Pending + Pledge are on by default — Cancelled/Failed
                         // are available to opt into but don't clutter the view by default.
-                        $defaultActiveStatuses = ['paid', 'pending', 'pledge'];
+                        $defaultActiveStatuses = ['paid', 'partially paid', 'pending', 'pledge'];
                         // For the table's own Settlement column/badge — same settlement list
                         // the filter dropdown's own options are built from.
                         $settlementById = $cashSettlements->keyBy('id');
@@ -960,7 +960,7 @@
                                     @foreach($distinctStatuses as $status)
                                     @php
                                         $sv = strtolower($status);
-                                        $dotClass = match($sv) { 'paid' => 'dot-success', 'pending', 'pledge' => 'dot-warning', default => 'dot-danger' };
+                                        $dotClass = match($sv) { 'paid' => 'dot-success', 'pending', 'pledge', 'partially paid' => 'dot-warning', default => 'dot-danger' };
                                     @endphp
                                     <button type="button" class="donations-multi-pill{{ in_array($sv, $defaultActiveStatuses, true) ? ' active' : '' }}" data-value="{{ $sv }}"><span class="pill-dot {{ $dotClass }}"></span>{{ $status === 'Paid' ? 'Completed' : $status }}</button>
                                     @endforeach

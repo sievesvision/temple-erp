@@ -33,9 +33,17 @@ class DonationPendingMail extends Mailable
     public $transactionId;
     public $isDonorCopy;
     public $receiptNumber;
+    /** Account the donor should transfer to — the event's own override when it has one. */
+    public $bankDetails;
 
-    public function __construct($donorName, $amount, $currency, $paymentMethod, $purpose, $eventName, $donationDate, $transactionId, $isDonorCopy = true, $receiptNumber = null)
+    public function __construct($donorName, $amount, $currency, $paymentMethod, $purpose, $eventName, $donationDate, $transactionId, $isDonorCopy = true, $receiptNumber = null, ?array $bankDetails = null)
     {
+        $this->bankDetails = $bankDetails ?? [
+            'account_name' => Setting::get('donation_account_name', ''),
+            'bank_name' => Setting::get('donation_bank_name', ''),
+            'bsb' => Setting::get('donation_bsb', ''),
+            'account_number' => Setting::get('donation_account_number', ''),
+        ];
         $this->donorName = $donorName;
         $this->amount = $amount;
         $this->currency = $currency;
@@ -70,6 +78,7 @@ class DonationPendingMail extends Mailable
             view: 'emails.donation_pending',
             with: [
                 'temple' => Setting::templeBranding(),
+                'bank' => $this->bankDetails,
             ],
         );
     }

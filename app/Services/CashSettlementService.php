@@ -299,6 +299,30 @@ class CashSettlementService
      * settlement runs (see run()'s own note), so it correctly keeps reappearing every
      * period for as long as it still has an outstanding balance.
      */
+    /**
+     * Settlement Summary's "Pending" line — everything still owed that no settlement has
+     * claimed: Pending (full amount), Pledge (full amount; never in
+     * currentPeriodTransactions(), so never claimed) and a Partially Paid pledge's
+     * outstanding balance. For Pending rows this is exactly the set the summary always
+     * counted. Tickets scope: plain Pending rows of $currentTransactions, as before.
+     *
+     * @return array{count:int,total:float}
+     */
+    public static function pendingSummary(string $scope, ?int $eventId, \Illuminate\Support\Collection $currentTransactions): array
+    {
+        if ($scope !== 'event' || !$eventId) {
+            $rows = $currentTransactions->filter(fn ($r) => $r->payment_status === 'Pending');
+            return ['count' => $rows->count(), 'total' => (float) $rows->sum(fn ($r) => (float) ($r->amount ?? $r->total_amount ?? 0))];
+        }
+
+        $claimedKeys = self::claimedTransactionKeys($scope, $eventId);
+        $open = EventDonationBreakdown::forEvent($eventId)['rows']
+            ->filter(fn ($r) => DonationTotals::isOpen($r))
+            ->filter(fn ($r) => !isset($claimedKeys[$r->donation_type . ':' . $r->id]));
+
+        return ['count' => $open->count(), 'total' => round((float) $open->sum(fn ($r) => DonationTotals::outstanding($r)), 2)];
+    }
+
     public static function currentPeriodTransactions(string $scope, ?int $eventId): \Illuminate\Support\Collection
     {
         $claimedKeys = self::claimedTransactionKeys($scope, $eventId);

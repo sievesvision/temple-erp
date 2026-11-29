@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LinklyTransaction;
 use App\Models\SciTransaction;
 use App\Models\Setting;
+use App\Services\DonationTotals;
 use App\Services\TransactionChannel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +36,7 @@ class OrganisationReportController extends Controller
         'ticket_orders' => ['date' => 'order_date', 'event' => false, 'operator' => 'sold_by', 'label' => 'Ticket Order'],
     ];
 
-    private const STATUSES = ['Paid', 'Pending', 'Cancelled'];
+    private const STATUSES = ['Paid', 'Partially Paid', 'Pending', 'Pledge', 'Cancelled'];
 
     private function isAdmin(): bool
     {
@@ -377,13 +378,15 @@ class OrganisationReportController extends Controller
             $base = $this->filteredQuery($table, $meta, $filters);
             $totalCount += (clone $base)->count();
 
-            $paid = (clone $base)->where('payment_status', 'Paid');
-            $totalPaid += (float) $paid->sum($table === 'ticket_orders' ? 'total_amount' : 'amount');
-            $paidCount += (clone $paid)->count();
+            // Partial Pledge Payments: received = Paid + the received part of Partially Paid;
+            // pending = Pending + Pledge + Partially Paid's outstanding (DonationTotals —
+            // tickets have no ledger, so they stay plain Paid/Pending).
+            $amountCol = $table === 'ticket_orders' ? 'total_amount' : 'amount';
+            $totalPaid += DonationTotals::receivedSum($base, $table, $amountCol);
+            $paidCount += DonationTotals::receivedCount($base, $table);
 
-            $pending = (clone $base)->where('payment_status', 'Pending');
-            $pendingAmount += (float) $pending->sum($table === 'ticket_orders' ? 'total_amount' : 'amount');
-            $pendingCount += (clone $pending)->count();
+            $pendingAmount += DonationTotals::outstandingSum($base, $table, $amountCol);
+            $pendingCount += DonationTotals::openCount($base, $table);
 
             $cancelledCount += (clone $base)->where('payment_status', 'Cancelled')->count();
         }
@@ -403,9 +406,7 @@ class OrganisationReportController extends Controller
         $prevFilters['date_to'] = $prevTo->toDateString();
         $prevPaid = 0.0;
         foreach (self::REVENUE_TABLES as $table => $meta) {
-            $prevPaid += (float) $this->filteredQuery($table, $meta, $prevFilters)
-                ->where('payment_status', 'Paid')
-                ->sum($table === 'ticket_orders' ? 'total_amount' : 'amount');
+            $prevPaid += DonationTotals::receivedSum($this->filteredQuery($table, $meta, $prevFilters), $table, $table === 'ticket_orders' ? 'total_amount' : 'amount');
         }
 
         $changePct = $prevPaid > 0 ? round((($totalPaid - $prevPaid) / $prevPaid) * 100, 1) : null;
@@ -445,6 +446,11 @@ class OrganisationReportController extends Controller
                     $dailyTotals[$row->d] += (float) $row->total;
                 }
             }
+            foreach (DonationTotals::partialReceivedGroupedBy($this->filteredQuery($table, $meta, $filters), $table, "DATE({$meta['date']})") as $d => $total) {
+                if (isset($dailyTotals[$d])) {
+                    $dailyTotals[$d] += $total;
+                }
+            }
         }
 
         // Breakdown by channel / payment method / status — merged across all 3 tables.
@@ -460,6 +466,9 @@ class OrganisationReportController extends Controller
                 ->selectRaw("COALESCE(source_channel, 'unknown') as k, SUM({$amountCol}) as total")
                 ->groupBy('k')->get() as $row) {
                 $byChannel[$row->k] = ($byChannel[$row->k] ?? 0) + (float) $row->total;
+            }
+            foreach (DonationTotals::partialReceivedGroupedBy($this->filteredQuery($table, $meta, $filters), $table, "COALESCE(source_channel, 'unknown')") as $k => $total) {
+                $byChannel[$k] = ($byChannel[$k] ?? 0) + $total;
             }
 
             // Partial Pledge Payments: for donations/guest donations, this ONE breakdown
@@ -481,15 +490,10 @@ class OrganisationReportController extends Controller
                     $byMethod[$label] = ($byMethod[$label] ?? 0) + (float) $row->total;
                 }
             } else {
-                $donationType = $table === 'donations' ? 'devotee' : 'guest';
-                $paidIds = $this->filteredQuery($table, $meta, $filters)->where('payment_status', 'Paid')->pluck('id');
-                foreach (DB::table('donation_payments')
-                    ->where('donation_type', $donationType)->whereIn('donation_id', $paidIds)
-                    ->where('payment_status', 'Completed')
-                    ->selectRaw('payment_method as k, SUM(amount) as total')
-                    ->groupBy('k')->get() as $row) {
-                    $label = in_array($row->k, ['Bank', 'Bank Transfer'], true) ? 'Bank Transfer' : $row->k;
-                    $byMethod[$label] = ($byMethod[$label] ?? 0) + (float) $row->total;
+                // Paid AND Partially Paid — a part-paid pledge's received money counts too.
+                foreach (DonationTotals::ledgerByMethod($this->filteredQuery($table, $meta, $filters), $table, ['Paid', 'Partially Paid']) as $k => $total) {
+                    $label = in_array($k, ['Bank', 'Bank Transfer'], true) ? 'Bank Transfer' : $k;
+                    $byMethod[$label] = ($byMethod[$label] ?? 0) + (float) $total;
                 }
             }
 
@@ -505,6 +509,9 @@ class OrganisationReportController extends Controller
                     ->selectRaw("event_id as k, SUM({$amountCol}) as total")
                     ->groupBy('k')->get() as $row) {
                     $byEvent[$row->k] = ($byEvent[$row->k] ?? 0) + (float) $row->total;
+                }
+                foreach (DonationTotals::partialReceivedGroupedBy($this->filteredQuery($table, $meta, $filters)->whereNotNull('event_id'), $table, 'event_id') as $k => $total) {
+                    $byEvent[$k] = ($byEvent[$k] ?? 0) + $total;
                 }
             } else {
                 $ticketsTotal = (float) $this->filteredQuery($table, $meta, $filters)->where('payment_status', 'Paid')->sum($amountCol);

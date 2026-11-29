@@ -61,8 +61,12 @@ class DonationController extends Controller
         // until an admin approves them (see approveGuestDonation()/approveDevoteeDonation()),
         // and Stripe attempts that are still Pending or ended up Cancelled/Failed don't count
         // as money received either.
-        $devoteeTotal = $devoteeDonations->where('payment_status', 'Paid')->sum('amount');
-        $guestTotal = $guestDonations->where('payment_status', 'Paid')->sum('amount');
+        // Partial Pledge Payments: a Partially Paid pledge counts what's been received so far
+        // (see DonationTotals — identical to the old Paid-only sum when there are none).
+        \App\Services\DonationTotals::annotate($devoteeDonations, 'devotee');
+        \App\Services\DonationTotals::annotate($guestDonations, 'guest');
+        $devoteeTotal = $devoteeDonations->sum(fn ($r) => \App\Services\DonationTotals::received($r));
+        $guestTotal = $guestDonations->sum(fn ($r) => \App\Services\DonationTotals::received($r));
         $ehundiTotal = DB::table('ehundis')->sum('amount') ?: 0;
         $grandTotal = $devoteeTotal + $guestTotal + $ehundiTotal;
 
@@ -117,15 +121,15 @@ class DonationController extends Controller
             ->filter(fn ($row) => !empty($row->event_id))
             ->groupBy('event_id')
             ->map(function ($rows) {
-                $paid = $rows->where('payment_status', 'Paid');
-                $pending = $rows->where('payment_status', 'Pending');
+                $paid = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
+                $pending = $rows->filter(fn ($r) => \App\Services\DonationTotals::isOpen($r));
                 return (object) [
                     'event_id' => $rows->first()->event_id,
                     'event_name' => $rows->first()->event_name,
                     'donation_count' => $rows->count(),
-                    'paid_total' => $paid->sum('amount'),
+                    'paid_total' => $paid->sum(fn ($r) => \App\Services\DonationTotals::received($r)),
                     'paid_count' => $paid->count(),
-                    'pending_total' => $pending->sum('amount'),
+                    'pending_total' => $pending->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r)),
                     'pending_count' => $pending->count(),
                 ];
             })
@@ -541,11 +545,15 @@ class DonationController extends Controller
         $sheet->getStyle('A3')->getFont()->setItalic(true)->setSize(9)->getColor()->setRGB('999999');
         $sheet->getStyle('A3')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
 
-        $paidRows = $rows->where('payment_status', 'Paid');
-        $pendingRows = $rows->where('payment_status', 'Pending');
+        // Partial Pledge Payments — same received/outstanding definition as the console
+        // (DonationTotals); unchanged from the old Paid/Pending split when there are no
+        // Pledge/Partially Paid rows.
+        $paidRows = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
+        $pendingRows = $rows->filter(fn ($r) => \App\Services\DonationTotals::isOpen($r));
         $excludedRows = $rows->whereIn('payment_status', ['Cancelled', 'Failed']);
-        $paidTotal = $paidRows->sum('amount');
-        $pendingTotal = $pendingRows->sum('amount');
+        $receivedShare = fn ($r) => (float) $r->amount > 0 ? \App\Services\DonationTotals::received($r) / (float) $r->amount : 0;
+        $paidTotal = $paidRows->sum(fn ($r) => \App\Services\DonationTotals::received($r));
+        $pendingTotal = $pendingRows->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r));
         $excludedTotal = $excludedRows->sum('amount');
 
         // --- Overview stat cards (row 5 = labels, row 6 = values) ---
@@ -579,7 +587,13 @@ class DonationController extends Controller
             return $method !== '' ? $method : 'Unspecified';
         };
         $preferredOrder = ['Cash', 'Bank Transfer', 'Stripe', 'Cheque'];
-        $methodTotals = $paidRows->groupBy(fn ($r) => $normalizeMethod($r->payment_method))->map->sum('amount');
+        $methodTotalsRaw = [];
+        foreach ($paidRows as $r) {
+            foreach (\App\Services\DonationTotals::receivedByMethod($r) as $m => $amt) {
+                $methodTotalsRaw[$normalizeMethod($m)] = ($methodTotalsRaw[$normalizeMethod($m)] ?? 0) + $amt;
+            }
+        }
+        $methodTotals = collect($methodTotalsRaw);
         $methodTotals = $methodTotals->sortBy(function ($total, $method) use ($preferredOrder) {
             $pos = array_search($method, $preferredOrder, true);
             return $pos === false ? 99 : $pos;
@@ -632,9 +646,9 @@ class DonationController extends Controller
         // --- Category breakdown (Paid only, one row per donation option + Other), right column ---
         $categoryTotals = [];
         foreach ($options as $opt) {
-            $categoryTotals[$opt->label] = $paidRows->sum(fn ($row) => $row->option_amounts[$opt->id] ?? 0);
+            $categoryTotals[$opt->label] = $paidRows->sum(fn ($row) => ($row->option_amounts[$opt->id] ?? 0) * $receivedShare($row));
         }
-        $otherTotal = $paidRows->sum('other_amount');
+        $otherTotal = $paidRows->sum(fn ($row) => ($row->other_amount ?? 0) * $receivedShare($row));
         if ($otherTotal > 0 || empty($categoryTotals)) {
             $categoryTotals['Other'] = $otherTotal;
         }
@@ -2807,13 +2821,41 @@ class DonationController extends Controller
             'amount' => 'required|numeric|min:1',
             'purpose' => 'required|string|max:255',
             'purpose_details' => 'nullable|string|max:2000',
-            'payment_method' => 'required|in:Bank,Cash,Stripe',
+            // Pledge is what the public pages now submit (see donate-form's $pledgeMode).
+            // Bank/Cash stay accepted so a page left open from before this release still
+            // submits cleanly.
+            'payment_method' => 'required|in:Pledge,Bank,Cash,Stripe',
             'transaction_id' => 'nullable|string|max:100',
             'selections_json' => 'nullable|string',
         ]);
 
         if ($validated['payment_method'] === 'Stripe') {
             return $this->startStripeCheckout($validated);
+        }
+
+        // Public Pledge: the whole amount is promised, nothing paid — payment_status=Pledge,
+        // no payment method, no ledger row (insertGuestDonationRecord() handles all of
+        // that, same path the POS/portal Pledge uses). It's later paid off by bank transfer
+        // (portal → Add Payment / approve) or at the counter (POS → Pending Transactions).
+        if ($validated['payment_method'] === 'Pledge') {
+            $donationId = $this->insertGuestDonationRecord([
+                'donor_name' => $validated['donor_name'],
+                'event_id' => $validated['event_id'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'mobile' => $validated['mobile'] ?? null,
+                'amount' => $validated['amount'],
+                'purpose' => $validated['purpose'],
+                'purpose_details' => $validated['purpose_details'] ?? null,
+                'payment_method' => null,
+                'payment_status' => 'Pledge',
+                'transaction_id' => 'PLEDGE-' . strtoupper(uniqid()),
+                'donation_date' => now()->toDateString(),
+            ]);
+            $this->saveDonationSelections('guest', $donationId, $validated['selections_json'] ?? null);
+
+            $currency = Setting::get('currency_code', 'AUD');
+            return redirect()->back()->with('success_donation', 'Thank you! Your pledge of ' . $currency . ' '
+                . number_format($validated['amount'], 2) . ' has been recorded. You can pay it by bank transfer using the details shown, or at the temple counter — an official receipt will be emailed to you once payment is received.');
         }
 
         // Bank Transfer and Cash at Temple are self-reported by the donor — nobody has
