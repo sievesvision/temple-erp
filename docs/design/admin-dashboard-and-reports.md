@@ -56,40 +56,74 @@ The people opening the dashboard need four answers:
 
 ## 3. Information architecture
 
-```
-Dashboard (/admin/dashboard)
-├─ Hero: greeting · period picker (presets + custom dates) · "updated" time
-├─ Live strip: shown only when an event is Ongoing or has donations today
-├─ KPIs: Received (Δ vs previous period) · Still owed · Donors (Δ) · Card approval rate
-├─ Money received (stacked by method) │ Needs attention (actionable list)
-├─ Where it came from │ How people paid │ Channels │ Insights
-├─ Upcoming & live events (Console / POS buttons) │ Quick actions
-└─ Latest transactions │ Recent activity (audit log)
+The sidebar is the only menu. A page is never repeated in the top bar; the tabs on a page
+are views of that one page. Every page that shows money for a period has the same period
+picker in the top bar (presets, All time where it makes sense, or custom dates).
 
-Transactions & reports (/admin/transactions)
-├─ Filters: Period chips · Type chips · Source / Channel / Method / Status / Operator / Card provider / dates
-├─ KPIs: Received · Payments · Still owed · Cancelled
-└─ Tabs (all on one page; ?tab= picks the one that opens first)
-   ├─ Overview: insights + 4 charts
-   ├─ Period report: Daily / Weekly / Monthly × payment method, totals row, Excel export
-   ├─ Ledger: every donation and ticket order
-   └─ Card terminals: Linkly + CBA SCI attempts (terminal health, never added to revenue)
+```
+Dashboard
+Operations       Pooja bookings · Events · Inventory
+Transactions     Overview · Donations · Tickets
+Reports          (one page)
+Organisation     Temple members · Committee · Sub-committees · Trustees
+People           Devotees · Priests · Staff · Accountants · Leaves · Salaries
+Communication    Support chats · Previous chats · Email groups
+Settings         System settings · Payment methods · Card terminals · Printers · Registers ·
+                 Kiosks · Portals · Users · Roles · QR links · Audit log
 ```
 
-**Type shortcuts.** Each one is a preset combination of the Source and Channel filters:
+```
+Transactions › Overview (/admin/transactions)          period in the top bar · Export ▾
+├─ Insights   KPIs (Received Δ, Payments, Still owed, Card approvals → terminal log)
+│             Money received (stacked by method) │ By type (events / general / tickets)
+│             How people paid │ Channels │ Top sources │ Insights
+│             Daily / Weekly / Monthly breakdown table (click a row → its transactions)
+└─ All transactions   Type · Method · Status · Channel (apply on change) · search · 1,000 newest
 
-| Shortcut | Filter applied |
-|---|---|
-| Everything | No filter |
-| Event donations | `event_id=events` |
-| General donations | `event_id=general` |
-| Tickets | `event_id=tickets` |
-| POS counter | `channel=pos` |
-| Kiosk | `channel=kiosk` |
-| Online (public) | `channel=public` |
-| Portal entry | `channel=portal` |
+Transactions › Tickets (/admin/transactions/tickets)   same page, ticket orders only
+├─ Insights   Received · Orders paid · Pending orders · Tickets sold │ Best sellers │ Order status
+└─ All orders · "Ticket POS" button · link to the ticket catalogue
 
-Combined with a period and a grain, any of these gives a weekly, monthly or custom report for that type, and the report exports to Excel.
+Transactions › Donations (/admin/manage-donations)     Export · Record donation ▾
+├─ All donations · Event donations (summary + per-event option columns) · General donations · e-Hundi
+└─ Filters on the list apply instantly: Donor · Event · Status · Method · From / To
+
+Reports (/admin/reports)                                period in the top bar
+├─ Transactions   Type (everything / all donations / events / general / tickets / one event)
+│                 × Daily / Weekly / Monthly, Excel and PDF — the same figures as Overview
+└─ Events · Pooja bookings · Inventory · Staff & payroll — each tab only when its module has data
+
+Settings › Card terminals › Terminal log (/admin/card-terminals/log)
+└─ Every Linkly / CBA attempt: approval rate, declined, cancelled; Provider · Where · Operator
+```
+
+## 3a. Organisation modules
+
+**Committee (yearly).** One roster per term (e.g. 2026–27): position, photo, contact, about,
+joined / left. A new term starts empty (after the election) or carries forward another term.
+Only the **current** term signs in: each member with an email gets the Committee role, plus
+their position's role (Treasurer → Accountant). Making a new term current takes back exactly
+what the old roster granted (never a role the person already had, never the account itself).
+Past terms stay as the record of who served. Positions carry an optional role email
+(president@…) that passes to the next holder.
+
+**Temple members.** The register (member number, household, type, status) and yearly
+subscriptions. The membership year starts 1 July. "Raise subscriptions" creates the year's
+Unpaid rows at each type's fee (life members excepted); payments make them Part paid / Paid,
+or a fee can be waived. Members do not sign in; a member can be linked to a devotee account.
+
+**Sub-committees.** A lead and members picked from the committee, temple members or
+devotees (or anyone by name and email), and a task board (To do · In progress · Done) with
+owner, due date and priority. Each sub-committee gets its own email group.
+
+**Email groups.** Built-in: Committee (current term), Temple members (opted in), All devotees,
+one per sub-committee — always up to date. Custom groups hold their own list. A group with a
+Google Workspace address is emailed once at that address; otherwise each person gets a
+separate copy, so no one sees anyone else's address. In Testing Mode with emails off,
+messages are saved but held.
+
+Sample data for the test site: `php artisan db:seed --class=OrganisationSampleSeeder --force`
+(refuses to run in production; every address is @example.com).
 
 ## 4. Needs-attention rules
 
@@ -98,7 +132,7 @@ Combined with a period and a grain, any of these gives a weekly, monthly or cust
 | Bank transfers to confirm | Pending + Bank / Bank Transfer | Ledger, status Pending, method Bank Transfer |
 | Other pending payments | Pending, any other method | Ledger, status Pending |
 | Pledges unpaid after 30 days | Pledge or Partially Paid with a donation date older than 30 days | Ledger, status "Still owed" |
-| Card declines this period | Linkly status declined/failed, or SCI `result_financial_status` DECLINED | Card terminals tab |
+| Card declines this period | Linkly status declined/failed, or SCI `result_financial_status` DECLINED | Card terminal log |
 | Ticket orders awaiting payment | `ticket_orders` Pending | Ticket orders |
 | Support chats waiting | Active session whose last message is from the devotee | Support Chats |
 
@@ -114,15 +148,21 @@ CBA SCI marks every completed attempt `FINALISED` and keeps the real outcome in 
 - **The separate hub-link bar and quick-range dropdown on Transactions.** These were folded into the hero section and the period chips.
 - **The "Dashboard" heading on every admin page.** The topbar now shows the real page title.
 
-**Recommended next. These need your decision because they change navigation for other roles:**
+**Removed in v3.8 (second pass):**
+- Section pages repeated as tabs under the top bar. The sidebar is now the only menu.
+- The Transactions filter wall (Period chips + Type chips + 8 dropdowns + Apply). Insights has no filters; the list has four that apply on change.
+- The Card terminals tab inside Transactions. Terminal attempts are not transactions; they moved to Settings › Card terminals › Terminal log.
+- Reports › Revenue tab (Paid-only, ignored part payments, repeated Transactions). Replaced by the Transactions report.
+- Empty Reports tabs. Each module's tab appears only when it holds data.
+- The old flat Committee list and its Add page. Replaced by the yearly committee.
 
-| Duplicate | Recommendation |
+**Still to decide (these change things for other roles):**
+
+| Item | Recommendation |
 |---|---|
-| Sidebar "Ticket Sales" is the Transactions page filtered to tickets | Remove the link. The Type → Tickets chip covers it. |
-| System Reports → Revenue tab repeats the Transactions charts | Point Accountant and Committee to a read-only Transactions page, then remove the tab. Today, only Admin can open Transactions. |
-| System Reports tabs (Attendance, Payroll, Wallet, Pooja completion, Inventory) all empty | Hide each tab until its module has data, or switch the modules off in Settings. |
-| Sidebar People: Priests / Trustees / Staff / Accountants / Committee / Leaves | Merge into one "People" page with role tabs. Hide sections that are empty. |
-| Donations page vs event console vs Transactions ledger: three lists of the same donations | Keep the console for actions (approve, record payment). Make Transactions the read-only list. Retire "Manage Donations" once the console covers General donations. |
+| People: Priests, Staff, Leaves, Salaries hold no data on prod | Switch the modules off in Settings, which hides them from the menu, until they are used. |
+| Donations page vs event console: two places to record and edit event donations | Keep the console for live events; keep Donations as the place for general donations and corrections. |
+| Accountant and Committee cannot open Transactions or Reports › Transactions | Give them read-only access through Roles & permissions. |
 
 ## 6. Phase 3: Xero connection (proposed, not built)
 

@@ -72,7 +72,7 @@ class AdminDashboard
      * the period length: days up to ~a month, weeks up to ~6 months, months beyond. Empty
      * buckets are filled in so the axis reads continuously.
      */
-    private static function trend(array $filters, string $from, string $to): array
+    public static function trend(array $filters, string $from, string $to): array
     {
         $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
         $grain = $days <= 31 ? 'day' : ($days <= 190 ? 'week' : 'month');
@@ -214,7 +214,7 @@ class AdminDashboard
                 'tone' => 'amber', 'icon' => 'bi-bank',
                 'title' => $bank . ' bank ' . ($bank === 1 ? 'transfer' : 'transfers') . ' to confirm',
                 'sub' => self::money($bankSum) . ' — check the bank statement, then mark each one Paid in the event console',
-                'url' => $tx(['tab' => 'ledger', 'status' => 'Pending', 'payment_method' => 'Bank Transfer']),
+                'url' => $tx(['tab' => 'list', 'status' => 'Pending', 'payment_method' => 'Bank Transfer']),
             ];
         }
         if ($otherPending > 0) {
@@ -222,7 +222,7 @@ class AdminDashboard
                 'tone' => 'slate', 'icon' => 'bi-hourglass-split',
                 'title' => $otherPending . ' other pending ' . ($otherPending === 1 ? 'payment' : 'payments'),
                 'sub' => 'Cash or card payments recorded but not yet confirmed',
-                'url' => $tx(['tab' => 'ledger', 'status' => 'Pending']),
+                'url' => $tx(['tab' => 'list', 'status' => 'Pending']),
             ];
         }
 
@@ -239,7 +239,7 @@ class AdminDashboard
                 'tone' => 'violet', 'icon' => 'bi-journal-bookmark',
                 'title' => $stalePledges . ' ' . ($stalePledges === 1 ? 'pledge' : 'pledges') . ' unpaid after 30 days',
                 'sub' => self::money($stalePledgeSum) . ' still owed — a reminder may help',
-                'url' => $tx(['tab' => 'ledger', 'status' => 'open', 'date_to' => now()->subDays(31)->toDateString()]),
+                'url' => $tx(['tab' => 'list', 'status' => 'open', 'date_to' => now()->subDays(31)->toDateString()]),
             ];
         }
 
@@ -248,7 +248,7 @@ class AdminDashboard
                 'tone' => 'red', 'icon' => 'bi-credit-card-2-back',
                 'title' => $health['declined'] . ' card ' . ($health['declined'] === 1 ? 'payment' : 'payments') . ' declined this period',
                 'sub' => 'Approval rate ' . $health['rate'] . '% — check the terminal activity if this keeps rising',
-                'url' => $tx(['tab' => 'terminals', 'status' => 'Cancelled', 'date_from' => $from, 'date_to' => $to]),
+                'url' => route('admin.transactions.terminals', ['date_from' => $from, 'date_to' => $to]),
             ];
         }
 
@@ -344,7 +344,7 @@ class AdminDashboard
     {
         $can = fn (string $resource) => $role === 'Admin' || RolePermission::can($role, $resource, 'view');
         $actions = [
-            ['label' => 'Monthly report', 'icon' => 'bi-calendar3', 'tone' => 'gold', 'url' => route('admin.transactions.index', ['tab' => 'report', 'preset' => 'this_month', 'grain' => 'day']), 'show' => $role === 'Admin'],
+            ['label' => 'Monthly report', 'icon' => 'bi-calendar3', 'tone' => 'gold', 'url' => route('admin.reports.index', ['period' => 'this_month', 'grain' => 'day']), 'show' => $role === 'Admin'],
             ['label' => 'Transactions', 'icon' => 'bi-receipt', 'tone' => 'blue', 'url' => route('admin.transactions.index'), 'show' => $role === 'Admin'],
             ['label' => 'Events', 'icon' => 'bi-stars', 'tone' => 'rose', 'url' => route('admin.events.index'), 'show' => $can('events')],
             ['label' => 'Donations', 'icon' => 'bi-wallet2', 'tone' => 'green', 'url' => route('admin.donations.index'), 'show' => $can('donations')],

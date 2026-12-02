@@ -238,9 +238,10 @@ class SettlementPaymentExplosionTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.transactions.index'));
 
         $response->assertOk();
-        // by_method is embedded as the chart's own @json data — exploded into its real
-        // per-method amounts (not bucketed under 'Split').
-        $response->assertSee('{"label":"Cash","total":200}', false);
-        $response->assertSee('{"label":"Bank Transfer","total":300}', false);
+        // by_method is exploded into its real per-method amounts (not bucketed under 'Split').
+        $response->assertViewHas('charts', function ($charts) {
+            $byMethod = collect($charts['by_method'])->pluck('total', 'label');
+            return (float) $byMethod['Cash'] === 200.0 && (float) $byMethod['Bank Transfer'] === 300.0 && !isset($byMethod['Split']);
+        });
     }
 }

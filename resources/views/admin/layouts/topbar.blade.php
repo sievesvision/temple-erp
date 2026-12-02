@@ -1,12 +1,10 @@
-{{-- TOP BAR — menu / rail toggle · breadcrumb + page title · notifications, then the
-     current section's pages as sub-tabs (all from App\Services\AdminNav). A page can
-     replace the title with @section('page-heading') or hide the sub-tabs with
-     @section('subnav', ''). --}}
+{{-- TOP BAR — menu / rail toggle · breadcrumb + page title · page tools · notifications.
+     The sidebar is the only menu: other pages are never repeated here. A page can replace
+     the title with @section('page-heading') and put its own controls (the period picker,
+     a primary action) on the right with @section('appbar-tools'). --}}
 @php
     [$navGroup, $navItem] = \App\Services\AdminNav::current();
     $pageTitle = trim(str_replace('Admin ', '', $__env->yieldContent('title', 'Dashboard')));
-    $subItems = $navGroup ? array_values(array_filter($navGroup['items'], fn ($i) => !$i['deep'])) : [];
-    $showSubnav = count($subItems) > 1 && !$__env->hasSection('subnav');
     $user = Auth::user();
     $notifications = DB::table('notifications')->where('user_id', $user->id)->where('is_read', false)->orderBy('created_at', 'desc')->get();
     $totalNotifCount = $notifications->count();
@@ -18,7 +16,7 @@
             <i class="bi bi-layout-sidebar"></i>
         </button>
         <div class="adm-appbar__title">
-            @if($navGroup)
+            @if($navGroup && !$navGroup['single'])
             <nav class="adm-crumb" aria-label="Breadcrumb">
                 <a href="{{ $navGroup['items'][0]['url'] }}">{{ $navGroup['label'] }}</a>
                 <i class="bi bi-chevron-right"></i>
@@ -28,6 +26,7 @@
             <h1>@hasSection('page-heading')@yield('page-heading')@else{!! $pageTitle !!}@endif</h1>
         </div>
         <div class="adm-appbar__tools">
+            @yield('appbar-tools')
             <div class="dropdown">
                 <button class="adm-icon-btn position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
                     <i class="bi bi-bell"></i>
@@ -56,13 +55,6 @@
             </div>
         </div>
     </div>
-    @if($showSubnav)
-    <nav class="adm-subtabs" aria-label="{{ $navGroup['label'] }}">
-        @foreach($subItems as $i)
-        <a href="{{ $i['url'] }}" class="{{ $i['active'] ? 'is-active' : '' }}" @if($i['active']) aria-current="page" @endif><i class="bi {{ $i['icon'] }}"></i>{{ $i['label'] }}</a>
-        @endforeach
-    </nav>
-    @endif
 </header>
 <script>
 document.addEventListener('DOMContentLoaded', function () {

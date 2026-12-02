@@ -534,12 +534,59 @@ Route::middleware(['auth', 'role:Admin,Committee'])->group(function () {
     Route::post('/admin/accountant/update/{id}', [AccountantController::class, 'updateAccountant'])->name('admin.accountants.update');
     Route::delete('/admin/accountant/delete/{id}', [AccountantController::class, 'deleteAccountant'])->name('admin.accountants.delete');
 
-    // Committee CRUD Routes (Admin management) — see PriestController comment above.
-    Route::get('/admin/manage-committee', [CommitteeController::class, 'manageCommittee'])->name('admin.committee.index');
-    Route::get('/admin/add-committee', [CommitteeController::class, 'addCommitteePage'])->name('admin.committee.create');
-    Route::post('/admin/committee/store', [CommitteeController::class, 'storeCommittee'])->name('admin.committee.store');
-    Route::post('/admin/committee/update/{id}', [CommitteeController::class, 'updateCommittee'])->name('admin.committee.update');
-    Route::delete('/admin/committee/delete/{id}', [CommitteeController::class, 'deleteCommittee'])->name('admin.committee.delete');
+});
+
+// ============================================
+// ORGANISATION (Admin + Committee): the yearly committee, temple members and their
+// subscriptions, sub-committees with tasks, and email groups. See the
+// 2026_12_02_000000_create_organisation_modules migration for the model.
+// ============================================
+Route::middleware(['auth', 'role:Admin,Committee'])->group(function () {
+    $c = \App\Http\Controllers\CommitteeTermController::class;
+    Route::get('/admin/committee', [$c, 'index'])->name('admin.committee.index');
+    Route::redirect('/admin/manage-committee', '/admin/committee');
+    Route::post('/admin/committee/terms', [$c, 'storeTerm'])->name('admin.committee.terms.store');
+    Route::post('/admin/committee/terms/{term}', [$c, 'updateTerm'])->name('admin.committee.terms.update');
+    Route::post('/admin/committee/terms/{term}/current', [$c, 'makeCurrent'])->name('admin.committee.terms.current');
+    Route::delete('/admin/committee/terms/{term}', [$c, 'destroyTerm'])->name('admin.committee.terms.destroy');
+    Route::post('/admin/committee/terms/{term}/members', [$c, 'storeMember'])->name('admin.committee.members.store');
+    Route::post('/admin/committee/members/{member}', [$c, 'updateMember'])->name('admin.committee.members.update');
+    Route::delete('/admin/committee/members/{member}', [$c, 'destroyMember'])->name('admin.committee.members.destroy');
+    Route::post('/admin/committee/positions', [$c, 'savePosition'])->name('admin.committee.positions.store');
+    Route::post('/admin/committee/positions/{position}', [$c, 'savePosition'])->name('admin.committee.positions.update');
+    Route::delete('/admin/committee/positions/{position}', [$c, 'destroyPosition'])->name('admin.committee.positions.destroy');
+
+    $m = \App\Http\Controllers\TempleMemberController::class;
+    Route::get('/admin/members', [$m, 'index'])->name('admin.members.index');
+    Route::get('/admin/members/export', [$m, 'export'])->name('admin.members.export');
+    Route::post('/admin/members', [$m, 'store'])->name('admin.members.store');
+    Route::post('/admin/members/{member}', [$m, 'update'])->name('admin.members.update');
+    Route::delete('/admin/members/{member}', [$m, 'destroy'])->name('admin.members.destroy');
+    Route::post('/admin/members/{member}/payment', [$m, 'recordPayment'])->name('admin.members.payment');
+    Route::post('/admin/members-year/raise', [$m, 'raiseYear'])->name('admin.members.raise');
+    Route::post('/admin/member-types', [$m, 'saveType'])->name('admin.members.types.store');
+    Route::post('/admin/member-types/{type}', [$m, 'saveType'])->name('admin.members.types.update');
+
+    $s = \App\Http\Controllers\SubcommitteeController::class;
+    Route::get('/admin/subcommittees', [$s, 'index'])->name('admin.subcommittees.index');
+    Route::post('/admin/subcommittees', [$s, 'store'])->name('admin.subcommittees.store');
+    Route::get('/admin/subcommittees/{sub}', [$s, 'show'])->name('admin.subcommittees.show');
+    Route::post('/admin/subcommittees/{sub}', [$s, 'update'])->name('admin.subcommittees.update');
+    Route::delete('/admin/subcommittees/{sub}', [$s, 'destroy'])->name('admin.subcommittees.destroy');
+    Route::post('/admin/subcommittees/{sub}/people', [$s, 'addPerson'])->name('admin.subcommittees.people.store');
+    Route::post('/admin/subcommittees/{sub}/people/{person}', [$s, 'updatePerson'])->name('admin.subcommittees.people.update');
+    Route::delete('/admin/subcommittees/{sub}/people/{person}', [$s, 'removePerson'])->name('admin.subcommittees.people.destroy');
+    Route::post('/admin/subcommittees/{sub}/tasks', [$s, 'saveTask'])->name('admin.subcommittees.tasks.store');
+    Route::post('/admin/subcommittees/{sub}/tasks/{task}', [$s, 'saveTask'])->name('admin.subcommittees.tasks.update');
+    Route::post('/admin/subcommittees/{sub}/tasks/{task}/status', [$s, 'taskStatus'])->name('admin.subcommittees.tasks.status');
+    Route::delete('/admin/subcommittees/{sub}/tasks/{task}', [$s, 'destroyTask'])->name('admin.subcommittees.tasks.destroy');
+
+    $e = \App\Http\Controllers\EmailGroupController::class;
+    Route::get('/admin/email-groups', [$e, 'index'])->name('admin.email-groups.index');
+    Route::post('/admin/email-groups', [$e, 'store'])->name('admin.email-groups.store');
+    Route::post('/admin/email-groups/{group}', [$e, 'update'])->name('admin.email-groups.update');
+    Route::delete('/admin/email-groups/{group}', [$e, 'destroy'])->name('admin.email-groups.destroy');
+    Route::post('/admin/email-groups/{group}/send', [$e, 'send'])->name('admin.email-groups.send');
 });
 
 // Event Console — a role:Admin,Committee route by default (matching every other
@@ -1009,6 +1056,8 @@ Route::middleware(['auth'])->group(function () {
 // ============================================
 Route::middleware(['auth'])->group(function () {
     Route::get('/admin/transactions', [\App\Http\Controllers\OrganisationReportController::class, 'transactions'])->name('admin.transactions.index');
+    Route::get('/admin/transactions/tickets', [\App\Http\Controllers\OrganisationReportController::class, 'tickets'])->name('admin.transactions.tickets');
+    Route::get('/admin/card-terminals/log', [\App\Http\Controllers\OrganisationReportController::class, 'terminalLog'])->name('admin.transactions.terminals');
     Route::get('/admin/transactions/export/excel', [\App\Http\Controllers\OrganisationReportController::class, 'exportExcel'])->name('admin.transactions.export.excel');
     Route::get('/admin/transactions/export/pdf', [\App\Http\Controllers\OrganisationReportController::class, 'exportPdf'])->name('admin.transactions.export.pdf');
 });

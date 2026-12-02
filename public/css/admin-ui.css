@@ -198,6 +198,7 @@ a.dash-kpi:hover { transform: translateY(-2px); border-color: #bfdbfe; box-shado
 .dash-badge--violet { background: #ede9fe; color: #6d28d9; }
 .dash-badge--red   { background: #fee2e2; color: #b91c1c; }
 .dash-badge--slate { background: #e2e8f0; color: #334155; }
+.dash-badge--blue  { background: #dbeafe; color: #1d4ed8; }
 
 /* events */
 .dash-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * summed into revenue. "Received" / "outstanding" follow App\Services\DonationTotals.
  *
  * Filters (all optional): event_id (numeric id | 'events' = any event | 'general' = no
- * event, donations only | 'tickets' = ticket orders only), channel (a TransactionChannel
+ * event, donations only | 'donations' = every donation, no tickets | 'tickets' = ticket
+ * orders only), channel (a TransactionChannel
  * value | 'unknown'), payment_method, status, operator_id, date_from, date_to (Y-m-d).
  */
 class TransactionReport
@@ -31,6 +32,9 @@ class TransactionReport
     ];
 
     public const STATUSES = ['Paid', 'Partially Paid', 'Pending', 'Pledge', 'Cancelled'];
+
+    /** Transaction types (the "Type" filter and the by-type breakdown). */
+    public const TYPES = ['events' => 'Event donations', 'general' => 'General donations', 'tickets' => 'Tickets'];
 
     /** Period presets offered on the Dashboard and the Transactions page. */
     public const PRESETS = [
@@ -151,6 +155,8 @@ class TransactionReport
             if ($source === 'tickets') {
                 // "tickets" as a source only ever means the ticket_orders table.
                 $query->whereRaw('1 = 0');
+            } elseif ($source === 'donations') {
+                // every donation, event or general
             } elseif ($source === 'events') {
                 $query->whereNotNull('event_id');
             } elseif ($source === 'general') {
@@ -348,7 +354,15 @@ class TransactionReport
             'total' => $total,
         ])->sortByDesc('total')->take(6)->values();
 
+        // Money by type: event donations / general donations / tickets (always all three,
+        // so a chart or a list keeps its shape when one is zero).
+        $byType = ['events' => 0.0, 'general' => 0.0, 'tickets' => 0.0];
+        foreach ($byEvent as $key => $total) {
+            $byType[is_numeric($key) ? 'events' : (string) $key] += $total;
+        }
+
         return [
+            'by_type' => collect(self::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'total' => $byType[$key] ?? 0.0])->values(),
             'trend_labels' => $dailyTotals->keys()->map(fn ($d) => Carbon::parse($d)->format('d M'))->values(),
             'trend_values' => $dailyTotals->values(),
             'by_channel' => collect($byChannel)->filter(fn ($v) => $v > 0.004)->map(fn ($v, $k) => ['key' => (string) $k, 'label' => TransactionChannel::label($k === 'unknown' ? null : $k), 'total' => $v])->sortByDesc('total')->values(),
@@ -591,6 +605,7 @@ class TransactionReport
                     'status' => $r->payment_status,
                     'channel' => $r->source_channel ?? null,
                     'operator_id' => $meta['operator'] ? ($r->{$meta['operator']} ?? null) : null,
+                    'devotee_id' => $table === 'donations' ? ($r->devotee_id ?? null) : null,
                 ]);
             }
         }
@@ -598,12 +613,24 @@ class TransactionReport
         $eventNames = DB::table('events')->pluck('event_name', 'event_id');
         $operatorNames = DB::table('users')->pluck('name', 'id');
 
+        // Devotee donations carry a devotee id, not a name.
+        $devoteeIds = $rows->where('table', 'donations')->pluck('devotee_id')->filter()->unique();
+        $devoteeNames = $devoteeIds->isEmpty() ? collect() : DB::table('devotees')
+            ->join('users', 'users.id', '=', 'devotees.user_id')
+            ->whereIn('devotees.devotee_id', $devoteeIds)->pluck('users.name', 'devotees.devotee_id');
+        $rows->each(function ($row) use ($devoteeNames) {
+            if ($row->table === 'donations' && !$row->donor) {
+                $row->donor = $devoteeNames[$row->devotee_id] ?? null;
+            }
+        });
+
         $sorted = $rows->sortByDesc('created_at');
         if ($limit !== null) {
             $sorted = $sorted->take($limit);
         }
 
         return $sorted->values()->map(function ($row) use ($eventNames, $operatorNames) {
+            $row->type_key = $row->is_tickets ? 'tickets' : ($row->event_id ? 'events' : 'general');
             $row->source_label = $row->is_tickets ? 'Pooja Portal (Tickets)' : ($row->event_id ? ($eventNames[$row->event_id] ?? 'Event #' . $row->event_id) : 'General Fund');
             $row->channel_label = TransactionChannel::label($row->channel);
             $row->operator_name = $row->operator_id ? ($operatorNames[$row->operator_id] ?? null) : null;
@@ -715,5 +742,38 @@ class TransactionReport
             // stopping, not the card being refused.
             'rate' => $attempts > 0 ? round(100 * $approved / $attempts, 1) : null,
         ];
+    }
+
+    /**
+     * Ticket best-sellers for a period: quantity and money per ticket, Paid orders only
+     * (a ticket order is either Paid or not — there are no part payments).
+     *
+     * @return Collection<int, object{name:string, quantity:int, total:float}>
+     */
+    public static function ticketSales(array $filters): Collection
+    {
+        $orders = self::filteredQuery('ticket_orders', self::REVENUE_TABLES['ticket_orders'], $filters)
+            ->where('payment_status', 'Paid')->select('id');
+
+        return DB::table('ticket_order_items')
+            ->whereIn('ticket_order_id', $orders)
+            ->selectRaw('ticket_name as name, SUM(quantity) as quantity, SUM(line_total) as total')
+            ->groupBy('ticket_name')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($r) => (object) ['name' => $r->name, 'quantity' => (int) $r->quantity, 'total' => (float) $r->total]);
+    }
+
+    /** The earliest record date (Y-m-d) in the ledger, for "All time" charts. */
+    public static function firstDate(array $filters = []): ?string
+    {
+        $dates = [];
+        foreach (self::REVENUE_TABLES as $table => $meta) {
+            $d = self::filteredQuery($table, $meta, array_merge($filters, ['date_from' => null, 'date_to' => null]))->min($meta['date']);
+            if ($d) {
+                $dates[] = substr((string) $d, 0, 10);
+            }
+        }
+        return $dates ? min($dates) : null;
     }
 }

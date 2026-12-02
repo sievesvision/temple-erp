@@ -1,664 +1,333 @@
 @extends('admin.layouts.app')
 
-@section('title', 'System Reports')
+{{-- Reports — the one place to produce a report. Tabs are views of this page:
+       Transactions    money received per day / week / month for a type and period,
+                       with Excel / PDF (same figures as Transactions › Overview)
+       Events · Pooja bookings · Inventory · Staff & payroll
+     A tab only appears when its module holds data, so nothing empty is on show.
+     Data: SalaryController::reports(). --}}
 
-@section('page-css')
-<style>
-    .report-card {
-        background: white;
-        border-radius: 12px;
-        padding: 24px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
-        border: 1px solid rgba(37, 99, 235, 0.06);
-        margin-bottom: 24px;
-    }
-    .nav-tabs .nav-link {
-        border-radius: 12px 12px 0 0;
-        color: #475569;
-        font-weight: 500;
-        border: none;
-        padding: 12px 20px;
-    }
-    .nav-tabs .nav-link.active {
-        color: #2563eb;
-        border-bottom: 3px solid #2563eb;
-        font-weight: 600;
-        background: transparent;
-    }
-    .table-responsive {
-        border-radius: 12px;
-        overflow: hidden;
-        border: 1px solid #e2e8f0;
-    }
-    .table th {
-        background-color: #eff6ff;
-        color: #475569;
-        font-size: 0.85rem;
-        text-transform: uppercase;
-        font-weight: 600;
-        padding: 14px 20px;
-    }
-    .table td {
-        padding: 14px 20px;
-        vertical-align: middle;
-    }
-    .badge-status-upcoming { background: #e0f2fe; color: #0369a1; }
-    .badge-status-ongoing { background: #fef3c7; color: #b45309; }
-    .badge-status-completed { background: #d1fae5; color: #047857; }
-    .badge-status-cancelled { background: #fee2e2; color: #b91c1c; }
+@section('title', 'Reports')
 
-    {{-- Revenue tab — same KPI/insight/chart visual language as the Transactions
-         dashboard (organisation-transactions.blade.php), so the two "revenue" surfaces
-         in the app read as one consistent design rather than two different styles. --}}
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
-    .kpi-card {
-        background: #f8fafc; border-radius: 12px; padding: 18px 20px; border: 1px solid rgba(37, 99, 235, 0.1);
-    }
-    .kpi-label { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #1d4ed8; }
-    .kpi-value { font-size: 1.55rem; font-weight: 800; color: #0f172a; margin-top: 4px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 0.8rem; color: #475569; margin-top: 4px; }
-    .kpi-sub.up { color: #1f9d6a; font-weight: 700; }
-    .kpi-sub.down { color: #c94b4b; font-weight: 700; }
+@php
+    $money = fn ($v, $dp = 2) => \App\Services\AdminDashboard::money((float) $v, $dp);
+    $n = fn ($v) => number_format((float) $v);
+    $grainNames = ['day' => 'Daily', 'week' => 'Weekly', 'month' => 'Monthly'];
+    $periodUnit = ['day' => 'Day', 'week' => 'Week', 'month' => 'Month'][$txGrain];
+    $periodQ = $txPreset ? ['period' => $txPreset] : ['period' => 'custom', 'from' => $txFrom, 'to' => $txTo];
+    $typeLabel = $txType === '' ? 'Everything'
+        : (\App\Services\TransactionReport::TYPES[$txType] ?? optional($txEvents->firstWhere('event_id', (int) $txType))->event_name ?? 'Event');
+    $exportQ = array_filter(['date_from' => $txFrom, 'date_to' => $txTo, 'grain' => $txGrain, 'event_id' => $txType ?: null]);
 
-    .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 24px; }
-    .insight-card {
-        border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start;
-        border: 1px solid rgba(0,0,0,0.04);
-    }
-    .insight-card.tone-positive { background: #f0fbf6; border-color: rgba(31,157,106,0.18); }
-    .insight-card.tone-warning { background: #eff6ff; border-color: rgba(201,75,75,0.15); }
-    .insight-card.tone-info { background: #f4f7fd; border-color: rgba(42,111,219,0.14); }
-    .insight-icon {
-        width: 36px; height: 36px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
-        font-size: 1.05rem; flex-shrink: 0;
-    }
-    .tone-positive .insight-icon { background: #1f9d6a; color: white; }
-    .tone-warning .insight-icon { background: #c94b4b; color: white; }
-    .tone-info .insight-icon { background: #2a6fdb; color: white; }
-    .insight-title { font-weight: 700; font-size: 0.9rem; color: #0f172a; }
-    .insight-body { font-size: 0.81rem; color: #475569; margin-top: 2px; line-height: 1.35; }
+    $tabs = ['transactions' => ['bi-receipt', 'Transactions', true]];
+    $tabs['events'] = ['bi-stars', 'Events', $recentEventsList->isNotEmpty()];
+    $tabs['bookings'] = ['bi-calendar-check', 'Pooja bookings', $poojaCompletionSummary->isNotEmpty() || $bookingsEarnings->isNotEmpty()];
+    $tabs['inventory'] = ['bi-box-seam', 'Inventory', collect($inventoryLowStockList)->isNotEmpty() || collect($inventoryTransactionsList)->isNotEmpty()];
+    $tabs['staff'] = ['bi-person-lines-fill', 'Staff & payroll', $priestAttendance->isNotEmpty() || $staffAttendance->isNotEmpty() || $salaryPayoutsSummary->isNotEmpty() || $priestWalletTx->isNotEmpty() || $staffWalletTx->isNotEmpty()];
+    $tabs = array_filter($tabs, fn ($t) => $t[2]);
+    $tab = array_key_exists($tab, $tabs) ? $tab : 'transactions';
+    $statusBadge = fn ($s) => match (strtolower((string) $s)) { 'completed' => 'green', 'ongoing' => 'blue', 'cancelled' => 'red', default => 'slate' };
+@endphp
 
-    .revenue-chart-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-bottom: 20px; }
-    @media (max-width: 992px) { .revenue-chart-grid { grid-template-columns: 1fr; } }
-    .revenue-chart-card {
-        background: #fff; border-radius: 12px; border: 1px solid rgba(37, 99, 235, 0.1); padding: 18px 20px;
-    }
-    .revenue-chart-card h6 { font-weight: 700; color: #0f172a; margin-bottom: 14px; font-size: 0.9rem; }
-    .revenue-chart-card canvas { max-height: 260px; }
-
-    @media print {
-        .sidebar, .topbar, .nav-tabs, .btn-print-report {
-            display: none !important;
-        }
-        .main-content {
-            margin-left: 0 !important;
-            padding: 0 !important;
-        }
-        .container-fluid {
-            padding: 0 !important;
-        }
-        .tab-content > .tab-pane {
-            display: block !important;
-            opacity: 1 !important;
-            page-break-after: always;
-            margin-bottom: 40px;
-        }
-        .report-card {
-            border: none !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-        }
-    }
-</style>
-
+@section('appbar-tools')
+    @include('admin.partials.period-picker', ['preset' => $txPreset, 'from' => $txFrom, 'to' => $txTo, 'action' => route('admin.reports.index'), 'keep' => array_filter(['tab' => 'transactions', 'type' => $txType, 'grain' => $txGrain])])
 @endsection
 
 @section('content')
-<div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="fw-bold text-dark mb-0"><i class="bi bi-file-earmark-bar-graph text-warning me-2"></i>System Reports</h3>
-        <button onclick="window.print()" class="btn btn-outline-warning rounded-pill px-4 fw-semibold btn-print-report" style="border-color: #2563eb; color: #2563eb;">
-            <i class="bi bi-printer me-2"></i>Print / Export PDF
-        </button>
+<div class="dash">
+    <nav class="adm-tabs" role="tablist" aria-label="Reports">
+        @foreach($tabs as $key => [$icon, $label])
+            <a href="{{ route('admin.reports.index', array_merge($periodQ, ['tab' => $key])) }}" data-tab="{{ $key }}" role="tab" class="{{ $tab === $key ? 'is-active' : '' }}" aria-selected="{{ $tab === $key ? 'true' : 'false' }}"><i class="bi {{ $icon }}"></i>{{ $label }}</a>
+        @endforeach
+    </nav>
+
+    {{-- ═════════════ Transactions report ═════════════ --}}
+    <div class="adm-pane {{ $tab === 'transactions' ? 'is-active' : '' }}" data-pane="transactions">
+        <form class="adm-toolbar" method="get" action="{{ route('admin.reports.index') }}" data-autosubmit>
+            @foreach($periodQ as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+            <input type="hidden" name="tab" value="transactions">
+            <label class="adm-filter {{ $txType !== '' ? 'is-set' : '' }}"><span>Type</span>
+                <select name="type" aria-label="Type">
+                    <option value="">Everything</option>
+                    <option value="donations" @selected($txType === 'donations')>All donations</option>
+                    @foreach(\App\Services\TransactionReport::TYPES as $k => $v)
+                        <option value="{{ $k }}" @selected($txType === $k)>{{ $v }}</option>
+                    @endforeach
+                    @if($txEvents->isNotEmpty())
+                    <optgroup label="One event">
+                        @foreach($txEvents as $e)
+                            <option value="{{ $e->event_id }}" @selected($txType === (string) $e->event_id)>{{ $e->event_name }}</option>
+                        @endforeach
+                    </optgroup>
+                    @endif
+                </select>
+            </label>
+            <nav class="dash-seg" aria-label="Group by">
+                @foreach($grainNames as $key => $label)
+                    <a href="{{ route('admin.reports.index', array_filter(array_merge($periodQ, ['tab' => 'transactions', 'type' => $txType, 'grain' => $key]))) }}" class="{{ $txGrain === $key ? 'is-active' : '' }}">{{ $label }}</a>
+                @endforeach
+            </nav>
+            <span class="adm-toolbar__spacer"></span>
+            <a href="{{ route('admin.transactions.export.excel', $exportQ) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+            <a href="{{ route('admin.transactions.export.pdf', $exportQ) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+        </form>
+
+        <section class="dash-grid">
+            @foreach($txByType as $i => $t)
+            <a class="dash-kpi" href="{{ route('admin.reports.index', array_filter(array_merge($periodQ, ['tab' => 'transactions', 'type' => $t['key'], 'grain' => $txGrain]))) }}">
+                <span class="dash-kpi__icon tone-{{ ['blue', 'green', 'violet'][$i] ?? 'slate' }}"><i class="bi {{ ['events' => 'bi-stars', 'general' => 'bi-bank', 'tickets' => 'bi-ticket-perforated'][$t['key']] }}"></i></span>
+                <span class="dash-kpi__label">{{ $t['label'] }}</span>
+                <span class="dash-kpi__value">{{ $money($t['total'], 0) }}</span>
+                <span class="dash-kpi__sub">Received in this period</span>
+            </a>
+            @endforeach
+            <div class="dash-kpi">
+                <span class="dash-kpi__icon tone-slate"><i class="bi bi-hourglass-split"></i></span>
+                <span class="dash-kpi__label">Still owed</span>
+                <span class="dash-kpi__value">{{ $money($txReport['totals']['owed'], 0) }}</span>
+                <span class="dash-kpi__sub">On {{ strtolower($typeLabel) }} made in this period</span>
+            </div>
+        </section>
+
+        <article class="dash-card" id="periodReport">
+            <header class="dash-card__head">
+                <h2><i class="bi bi-table"></i> {{ $grainNames[$txGrain] }} report · {{ $typeLabel }}</h2>
+                <span class="dash-card__hint">{{ \Carbon\Carbon::parse($txFrom)->format('j M Y') }} – {{ \Carbon\Carbon::parse($txTo)->format('j M Y') }}</span>
+            </header>
+            @if(count($txReport['rows']))
+            <div class="dash-table-wrap">
+                <table class="dash-table" id="periodTable">
+                    <thead>
+                        <tr>
+                            <th>{{ $periodUnit }}</th>
+                            <th class="num">Payments</th>
+                            <th class="num">Received</th>
+                            @foreach($txReport['columns'] as $m)
+                                <th class="num">{{ \App\Services\TransactionReport::methodLabel($m) }}</th>
+                            @endforeach
+                            <th class="num">Still owed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($txReport['rows'] as $b)
+                        <tr>
+                            <td><a href="{{ route('admin.transactions.index', array_filter(['period' => 'custom', 'from' => $b['from'], 'to' => $b['to'], 'tab' => 'list', 'type' => in_array($txType, ['donations'], true) ? null : ($txType ?: null)])) }}" title="See these transactions">{{ $b['label'] }}</a></td>
+                            <td class="num">{{ $n($b['count']) }}</td>
+                            <td class="num"><strong>{{ $money($b['received']) }}</strong></td>
+                            @foreach($txReport['columns'] as $m)
+                                <td class="num {{ ($b['methods'][$m] ?? 0) > 0 ? '' : 'muted' }}">{{ ($b['methods'][$m] ?? 0) > 0 ? $money($b['methods'][$m]) : '—' }}</td>
+                            @endforeach
+                            <td class="num {{ $b['owed'] > 0 ? '' : 'muted' }}">{{ $b['owed'] > 0 ? $money($b['owed']) : '—' }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total</td>
+                            <td class="num">{{ $n($txReport['totals']['count']) }}</td>
+                            <td class="num">{{ $money($txReport['totals']['received']) }}</td>
+                            @foreach($txReport['columns'] as $m)
+                                <td class="num">{{ $money($txReport['totals']['methods'][$m]) }}</td>
+                            @endforeach
+                            <td class="num">{{ $money($txReport['totals']['owed']) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            @else
+                <p class="dash-empty"><i class="bi bi-inbox"></i> Nothing received or owed for {{ strtolower($typeLabel) }} in this period.</p>
+            @endif
+        </article>
     </div>
 
-
-    <!-- Tabs Content -->
-    <div class="report-card p-0">
-        <div class="px-4 pt-3 border-bottom">
-            <ul class="nav nav-tabs border-0" id="reportTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active" id="attendance-tab" data-bs-toggle="tab" data-bs-target="#attendance-pane" type="button" role="tab"><i class="bi bi-person-check text-warning me-1"></i>Attendance</button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="salary-tab" data-bs-toggle="tab" data-bs-target="#salary-pane" type="button" role="tab"><i class="bi bi-cash-stack text-warning me-1"></i>Payroll & Salaries</button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="wallet-tab" data-bs-toggle="tab" data-bs-target="#wallet-pane" type="button" role="tab"><i class="bi bi-wallet2 text-warning me-1"></i>Wallet Transactions</button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="poojas-tab" data-bs-toggle="tab" data-bs-target="#poojas-pane" type="button" role="tab"><i class="bi bi-calendar-event text-warning me-1"></i>Pooja Completion</button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="earnings-tab" data-bs-toggle="tab" data-bs-target="#earnings-pane" type="button" role="tab"><i class="bi bi-graph-up-arrow text-warning me-1"></i>Revenue</button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="events-tab" data-bs-toggle="tab" data-bs-target="#events-pane" type="button" role="tab"><i class="bi bi-stars text-warning me-1"></i>Events Report</button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="inventory-tab" data-bs-toggle="tab" data-bs-target="#inventory-pane" type="button" role="tab"><i class="bi bi-box-seam text-warning me-1"></i>Inventory & Stock</button>
-                </li>
-            </ul>
-        </div>
-
-        <div class="tab-content p-4" id="reportTabsContent">
-            <!-- Attendance Pane -->
-            <div class="tab-pane fade show active" id="attendance-pane" role="tabpanel">
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <h5 class="fw-bold mb-3 text-dark">Priests Daily Attendance Log (Last 30 days)</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Present Count</th>
-                                        <th>Total Hours Logged</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($priestAttendance as $att)
-                                    <tr>
-                                        <td>{{ date('d M Y', strtotime($att->attendance_date)) }}</td>
-                                        <td><strong>{{ $att->present_count }}</strong> Present</td>
-                                        <td>{{ number_format($att->total_hours, 2) }} hrs</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="3" class="text-center py-3 text-muted">No attendance logs.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <h5 class="fw-bold mb-3 text-dark">Staff Daily Attendance Log (Last 30 days)</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Present Count</th>
-                                        <th>Total Hours Logged</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($staffAttendance as $att)
-                                    <tr>
-                                        <td>{{ date('d M Y', strtotime($att->attendance_date)) }}</td>
-                                        <td><strong>{{ $att->present_count }}</strong> Present</td>
-                                        <td>{{ number_format($att->total_hours, 2) }} hrs</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="3" class="text-center py-3 text-muted">No attendance logs.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Salary Pane -->
-            <div class="tab-pane fade" id="salary-pane" role="tabpanel">
-                <h5 class="fw-bold mb-3 text-dark">Monthly Salaries Sanctioned Summary</h5>
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead>
-                            <tr>
-                                <th>Salary Month</th>
-                                <th>Total Base Salaries</th>
-                                <th>Total Wallet Adjustments</th>
-                                <th>Total Net Paid</th>
-                            </tr>
-                        </thead>
+    {{-- ═════════════ Events ═════════════ --}}
+    @isset($tabs['events'])
+    <div class="adm-pane {{ $tab === 'events' ? 'is-active' : '' }}" data-pane="events">
+        <section class="dash-grid">
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-pie-chart"></i> Events by status</h2></header>
+                <ul class="dash-legend">
+                    @foreach($eventsCountSummary as $sum)
+                    <li><span class="dash-badge dash-badge--{{ $statusBadge($sum->status) }}">{{ $sum->status }}</span><span class="dash-legend__name"></span><span class="dash-legend__val">{{ $n($sum->count) }}</span></li>
+                    @endforeach
+                </ul>
+            </article>
+            <article class="dash-card dash-card--flush dash-span-3">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-calendar-event"></i> Latest 20 events</h2><a class="dash-card__link" href="{{ route('admin.events.index') }}">All events <i class="bi bi-arrow-right"></i></a></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>Event</th><th>Date</th><th>Location</th><th>Status</th></tr></thead>
                         <tbody>
-                            @forelse($salaryPayoutsSummary as $s)
+                            @foreach($recentEventsList as $e)
                             <tr>
-                                <td><strong>{{ date('F Y', strtotime($s->salary_month . '-01')) }}</strong></td>
-                                <td>{{ $temple['currency'] }} {{ number_format($s->total_base, 2) }}</td>
-                                <td class="text-{{ $s->total_wallet >= 0 ? 'success' : 'danger' }}">
-                                    {{ $s->total_wallet >= 0 ? '+' : '' }}{{ $temple['currency'] }} {{ number_format($s->total_wallet, 2) }}
-                                </td>
-                                <td class="fw-bold">{{ $temple['currency'] }} {{ number_format($s->total_paid, 2) }}</td>
+                                <td><strong>{{ $e->event_name }}</strong></td>
+                                <td class="text-nowrap">{{ $e->event_date ? date('j M Y', strtotime($e->event_date)) : '—' }}@if($e->start_time)<small class="d-block text-muted">{{ date('g:i a', strtotime($e->start_time)) }}@if($e->end_time) – {{ date('g:i a', strtotime($e->end_time)) }}@endif</small>@endif</td>
+                                <td class="muted">{{ $e->location ?: '—' }}</td>
+                                <td><span class="dash-badge dash-badge--{{ $statusBadge($e->status) }}">{{ $e->status }}</span></td>
                             </tr>
-                            @empty
-                            <tr>
-                                <td colspan="4" class="text-center py-3 text-muted">No salary payouts reported yet.</td>
-                            </tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </article>
+        </section>
+    </div>
+    @endisset
 
-            <!-- Wallet Pane -->
-            <div class="tab-pane fade" id="wallet-pane" role="tabpanel">
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <h5 class="fw-bold mb-3 text-dark">Priests Wallets Credits & Debits Timeline</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Total Credits (Commissions)</th>
-                                        <th>Total Debits (Penalties)</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($priestWalletTx as $tx)
-                                    <tr>
-                                        <td>{{ date('d M Y', strtotime($tx->date)) }}</td>
-                                        <td class="text-success fw-semibold">+{{ $temple['currency'] }} {{ number_format($tx->credits, 2) }}</td>
-                                        <td class="text-danger fw-semibold">-{{ $temple['currency'] }} {{ number_format($tx->debits, 2) }}</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="3" class="text-center py-3 text-muted">No wallet transactions logged.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <h5 class="fw-bold mb-3 text-dark">Staff Wallets Credits & Debits Timeline</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Total Credits</th>
-                                        <th>Total Debits (Penalties)</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($staffWalletTx as $tx)
-                                    <tr>
-                                        <td>{{ date('d M Y', strtotime($tx->date)) }}</td>
-                                        <td class="text-success fw-semibold">+{{ $temple['currency'] }} {{ number_format($tx->credits, 2) }}</td>
-                                        <td class="text-danger fw-semibold">-{{ $temple['currency'] }} {{ number_format($tx->debits, 2) }}</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="3" class="text-center py-3 text-muted">No wallet transactions logged.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Pooja Completion Pane -->
-            <div class="tab-pane fade" id="poojas-pane" role="tabpanel">
-                <h5 class="fw-bold mb-3 text-dark">Pooja Bookings Completion Summary</h5>
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead>
-                            <tr>
-                                <th>Pooja Name</th>
-                                <th>Completed Bookings Count</th>
-                                <th>Total Invoiced Revenue</th>
-                            </tr>
-                        </thead>
+    {{-- ═════════════ Pooja bookings ═════════════ --}}
+    @isset($tabs['bookings'])
+    <div class="adm-pane {{ $tab === 'bookings' ? 'is-active' : '' }}" data-pane="bookings">
+        <section class="dash-grid">
+            <article class="dash-card dash-card--flush dash-span-2">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-check2-all"></i> Completed poojas</h2></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>Pooja</th><th class="num">Completed</th><th class="num">Value</th></tr></thead>
                         <tbody>
                             @forelse($poojaCompletionSummary as $p)
-                            <tr>
-                                <td><strong>{{ $p->pooja_name }}</strong></td>
-                                <td>{{ $p->completed_count }} Completed</td>
-                                <td class="fw-bold text-success">{{ $temple['currency'] }} {{ number_format($p->total_amount, 2) }}</td>
-                            </tr>
+                            <tr><td><strong>{{ $p->pooja_name }}</strong></td><td class="num">{{ $n($p->completed_count) }}</td><td class="num">{{ $money($p->total_amount) }}</td></tr>
                             @empty
-                            <tr>
-                                <td colspan="3" class="text-center py-3 text-muted">No completed poojas logged.</td>
-                            </tr>
+                            <tr><td colspan="3" class="dash-empty">No completed poojas yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-            </div>
-
-            <!-- Revenue Pane -->
-            <div class="tab-pane fade" id="earnings-pane" role="tabpanel">
-                <div class="kpi-grid">
-                    <div class="kpi-card">
-                        <div class="kpi-label">Total Revenue (Paid)</div>
-                        <div class="kpi-value">{{ $temple['currency'] ?? 'AUD' }} {{ number_format($revenueStats['total_paid'], 2) }}</div>
-                        @if($revenueStats['change_pct'] !== null)
-                        <div class="kpi-sub {{ $revenueStats['change_pct'] >= 0 ? 'up' : 'down' }}">
-                            <i class="bi bi-arrow-{{ $revenueStats['change_pct'] >= 0 ? 'up' : 'down' }}-short"></i>{{ abs($revenueStats['change_pct']) }}% vs last month
-                        </div>
-                        @endif
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-label">Paid Transactions</div>
-                        <div class="kpi-value">{{ number_format($revenueStats['paid_count']) }}</div>
-                        <div class="kpi-sub">Avg {{ $temple['currency'] ?? 'AUD' }} {{ number_format($revenueStats['average_txn'], 2) }} / transaction</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-label">This Month</div>
-                        <div class="kpi-value">{{ $temple['currency'] ?? 'AUD' }} {{ number_format($revenueStats['this_month'], 2) }}</div>
-                        <div class="kpi-sub">{{ now()->format('F Y') }} so far</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-label">Last Month</div>
-                        <div class="kpi-value">{{ $temple['currency'] ?? 'AUD' }} {{ number_format($revenueStats['last_month'], 2) }}</div>
-                        <div class="kpi-sub">{{ now()->subMonthNoOverflow()->format('F Y') }}</div>
-                    </div>
-                </div>
-
-                <div class="insights-grid">
-                    @foreach($revenueInsights as $insight)
-                    <div class="insight-card tone-{{ $insight['tone'] }}">
-                        <div class="insight-icon"><i class="bi {{ $insight['icon'] }}"></i></div>
-                        <div>
-                            <div class="insight-title">{{ $insight['title'] }}</div>
-                            <div class="insight-body">{{ $insight['body'] }}</div>
-                        </div>
-                    </div>
-                    @endforeach
-                </div>
-
-                <div class="revenue-chart-grid">
-                    <div class="revenue-chart-card">
-                        <h6><i class="bi bi-graph-up me-1"></i>Revenue Trend (12 months)</h6>
-                        <canvas id="revenueTrendChart"></canvas>
-                    </div>
-                    <div class="revenue-chart-card">
-                        <h6><i class="bi bi-signpost-split-fill me-1"></i>Revenue by Avenue</h6>
-                        <canvas id="revenueAvenueChart"></canvas>
-                    </div>
-                </div>
-
-                <div class="table-responsive mb-4">
-                    <table class="table table-hover mb-0">
-                        <thead>
-                            <tr>
-                                <th>Avenue</th>
-                                <th>Total (Paid)</th>
-                                <th>Share of Revenue</th>
-                            </tr>
-                        </thead>
+            </article>
+            <article class="dash-card dash-card--flush dash-span-2">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-calendar3"></i> Paid bookings per month</h2></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>Month</th><th class="num">Received</th></tr></thead>
                         <tbody>
-                            @forelse($revenueByAvenue as $avenue)
-                            <tr>
-                                <td><strong>{{ $avenue['label'] }}</strong></td>
-                                <td class="fw-bold text-success">{{ $temple['currency'] ?? 'AUD' }} {{ number_format($avenue['total'], 2) }}</td>
-                                <td>{{ $revenueStats['total_paid'] > 0 ? round(($avenue['total'] / $revenueStats['total_paid']) * 100) : 0 }}%</td>
-                            </tr>
+                            @forelse($bookingsEarnings as $b)
+                            <tr><td>{{ date('F Y', strtotime($b->month . '-01')) }}</td><td class="num"><strong>{{ $money($b->total_earnings) }}</strong></td></tr>
                             @empty
-                            <tr>
-                                <td colspan="3" class="text-center py-3 text-muted">No revenue recorded yet.</td>
-                            </tr>
+                            <tr><td colspan="2" class="dash-empty">No paid bookings yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
-
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <h5 class="fw-bold mb-3 text-dark">Monthly Bookings Revenue</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Month</th>
-                                        <th>Total Earnings</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($bookingsEarnings as $b)
-                                    <tr>
-                                        <td><strong>{{ date('F Y', strtotime($b->month . '-01')) }}</strong></td>
-                                        <td class="fw-bold text-success">{{ $temple['currency'] }} {{ number_format($b->total_earnings, 2) }}</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="2" class="text-center py-3 text-muted">No bookings earnings reported.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <h5 class="fw-bold mb-3 text-dark">Monthly Direct Donations Revenue</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Month</th>
-                                        <th>Total Donations</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($donationsEarnings as $d)
-                                    <tr>
-                                        <td><strong>{{ date('F Y', strtotime($d->month . '-01')) }}</strong></td>
-                                        <td class="fw-bold text-success">{{ $temple['currency'] }} {{ number_format($d->total_earnings, 2) }}</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="2" class="text-center py-3 text-muted">No donations earnings reported.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Events Report Pane -->
-            <div class="tab-pane fade" id="events-pane" role="tabpanel">
-                <div class="row g-4">
-                    <div class="col-md-4">
-                        <h5 class="fw-bold mb-3 text-dark">Events Breakdown by Status</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Status</th>
-                                        <th>Total Events Scheduled</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($eventsCountSummary as $summary)
-                                    <tr>
-                                        <td>
-                                            <span class="badge px-3 py-2 rounded-pill fw-semibold badge-status-{{ strtolower($summary->status) }}">
-                                                {{ $summary->status }}
-                                            </span>
-                                        </td>
-                                        <td class="fw-bold fs-5 text-dark">{{ $summary->count }}</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="2" class="text-center py-3 text-muted">No events data.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="col-md-8">
-                        <h5 class="fw-bold mb-3 text-dark">Recent Scheduled Events (Last 20)</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Event Name</th>
-                                        <th>Date & Time</th>
-                                        <th>Location</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($recentEventsList as $e)
-                                    <tr>
-                                        <td><strong>{{ $e->event_name }}</strong></td>
-                                        <td>
-                                            <div class="fw-semibold">{{ date('d M Y', strtotime($e->event_date)) }}</div>
-                                            <div class="small text-muted">{{ date('g:i A', strtotime($e->start_time)) }} - {{ date('g:i A', strtotime($e->end_time)) }}</div>
-                                        </td>
-                                        <td>{{ $e->location }}</td>
-                                        <td>
-                                            <span class="badge px-3 py-2 rounded-pill fw-semibold badge-status-{{ strtolower($e->status) }}">
-                                                {{ $e->status }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="4" class="text-center py-3 text-muted">No recent events logged.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Inventory & Stock Pane -->
-            <div class="tab-pane fade" id="inventory-pane" role="tabpanel">
-                <div class="row g-4">
-                    <div class="col-md-5">
-                        <h5 class="fw-bold mb-3 text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i>Low Stock Warnings</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Item Name</th>
-                                        <th>Qty in Hand</th>
-                                        <th>Min Threshold</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($inventoryLowStockList as $i)
-                                    <tr class="table-warning">
-                                        <td><strong>{{ $i->item_name }}</strong></td>
-                                        <td class="text-danger fw-bold">{{ number_format($i->quantity, 2) }} {{ $i->unit }}</td>
-                                        <td class="text-muted">{{ number_format($i->minimum_threshold, 2) }} {{ $i->unit }}</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="3" class="text-center py-3 text-success fw-semibold">
-                                            <i class="bi bi-check-circle me-1"></i> All stock levels are above warning thresholds.
-                                        </td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="col-md-7">
-                        <h5 class="fw-bold mb-3 text-dark">Recent Stock Ledger Activity (Last 30 Transactions)</h5>
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Item</th>
-                                        <th>Action</th>
-                                        <th>Qty</th>
-                                        <th>Remarks</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($inventoryTransactionsList as $tx)
-                                    <tr>
-                                        <td>{{ date('d M H:i', strtotime($tx->created_at)) }}</td>
-                                        <td><strong>{{ $tx->item_name }}</strong></td>
-                                        <td>
-                                            @if($tx->transaction_type === 'Restock')
-                                            <span class="badge bg-success rounded-pill px-2 py-1">Restock</span>
-                                            @elseif($tx->transaction_type === 'Consume')
-                                            <span class="badge bg-danger rounded-pill px-2 py-1">Consume</span>
-                                            @else
-                                            <span class="badge bg-secondary rounded-pill px-2 py-1">Adjust</span>
-                                            @endif
-                                        </td>
-                                        <td class="fw-bold text-{{ $tx->transaction_type === 'Restock' ? 'success' : 'danger' }}">
-                                            {{ $tx->transaction_type === 'Restock' ? '+' : '-' }}{{ number_format($tx->quantity, 2) }}
-                                        </td>
-                                        <td class="small text-muted">{{ $tx->remarks }}</td>
-                                    </tr>
-                                    @empty
-                                    <tr>
-                                        <td colspan="5" class="text-center py-3 text-muted">No stock movements recorded.</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+            </article>
+        </section>
     </div>
+    @endisset
+
+    {{-- ═════════════ Inventory ═════════════ --}}
+    @isset($tabs['inventory'])
+    <div class="adm-pane {{ $tab === 'inventory' ? 'is-active' : '' }}" data-pane="inventory">
+        <section class="dash-grid">
+            <article class="dash-card dash-card--flush dash-span-2">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-exclamation-triangle"></i> Low stock</h2></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>Item</th><th class="num">In hand</th><th class="num">Minimum</th></tr></thead>
+                        <tbody>
+                            @forelse($inventoryLowStockList as $i)
+                            <tr><td><strong>{{ $i->item_name }}</strong></td><td class="num text-danger fw-bold">{{ number_format($i->quantity, 2) }} {{ $i->unit }}</td><td class="num muted">{{ number_format($i->minimum_threshold, 2) }} {{ $i->unit }}</td></tr>
+                            @empty
+                            <tr><td colspan="3" class="dash-empty"><i class="bi bi-check-circle"></i> Every item is above its minimum.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+            <article class="dash-card dash-card--flush dash-span-2">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-arrow-left-right"></i> Latest 30 stock movements</h2></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>When</th><th>Item</th><th>Movement</th><th class="num">Qty</th><th>Note</th></tr></thead>
+                        <tbody>
+                            @forelse($inventoryTransactionsList as $tx)
+                            <tr>
+                                <td class="text-nowrap">{{ date('j M, g:i a', strtotime($tx->created_at)) }}</td>
+                                <td><strong>{{ $tx->item_name }}</strong></td>
+                                <td><span class="dash-badge dash-badge--{{ $tx->transaction_type === 'Restock' ? 'green' : ($tx->transaction_type === 'Consume' ? 'red' : 'slate') }}">{{ $tx->transaction_type }}</span></td>
+                                <td class="num">{{ $tx->transaction_type === 'Restock' ? '+' : '−' }}{{ number_format($tx->quantity, 2) }}</td>
+                                <td class="muted">{{ $tx->remarks }}</td>
+                            </tr>
+                            @empty
+                            <tr><td colspan="5" class="dash-empty">No stock movements yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+    </div>
+    @endisset
+
+    {{-- ═════════════ Staff & payroll ═════════════ --}}
+    @isset($tabs['staff'])
+    <div class="adm-pane {{ $tab === 'staff' ? 'is-active' : '' }}" data-pane="staff">
+        <section class="dash-grid">
+            @foreach(['Priest attendance (30 days)' => $priestAttendance, 'Staff attendance (30 days)' => $staffAttendance] as $title => $list)
+            <article class="dash-card dash-card--flush dash-span-2">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-person-check"></i> {{ $title }}</h2></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>Date</th><th class="num">Present</th><th class="num">Hours</th></tr></thead>
+                        <tbody>
+                            @forelse($list as $att)
+                            <tr><td>{{ date('j M Y', strtotime($att->attendance_date)) }}</td><td class="num">{{ $n($att->present_count) }}</td><td class="num">{{ number_format($att->total_hours, 1) }}</td></tr>
+                            @empty
+                            <tr><td colspan="3" class="dash-empty">No attendance recorded.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+            @endforeach
+            <article class="dash-card dash-card--flush dash-span-4">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-cash-stack"></i> Salaries paid per month</h2></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>Month</th><th class="num">Base salary</th><th class="num">Wallet</th><th class="num">Total paid</th></tr></thead>
+                        <tbody>
+                            @forelse($salaryPayoutsSummary as $s)
+                            <tr><td>{{ date('F Y', strtotime($s->salary_month . '-01')) }}</td><td class="num">{{ $money($s->total_base) }}</td><td class="num">{{ $s->total_wallet >= 0 ? '+' : '' }}{{ $money($s->total_wallet) }}</td><td class="num"><strong>{{ $money($s->total_paid) }}</strong></td></tr>
+                            @empty
+                            <tr><td colspan="4" class="dash-empty">No salaries paid yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+            @foreach(['Priest wallets (30 days)' => $priestWalletTx, 'Staff wallets (30 days)' => $staffWalletTx] as $title => $list)
+            <article class="dash-card dash-card--flush dash-span-2">
+                <header class="dash-card__head px-3 pt-3"><h2><i class="bi bi-wallet2"></i> {{ $title }}</h2></header>
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
+                        <thead><tr><th>Date</th><th class="num">Credits</th><th class="num">Debits</th></tr></thead>
+                        <tbody>
+                            @forelse($list as $tx)
+                            <tr><td>{{ date('j M Y', strtotime($tx->date)) }}</td><td class="num">+{{ $money($tx->credits) }}</td><td class="num">−{{ $money($tx->debits) }}</td></tr>
+                            @empty
+                            <tr><td colspan="3" class="dash-empty">No wallet activity.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+            @endforeach
+        </section>
+    </div>
+    @endisset
 </div>
 @endsection
 
 @section('page-js')
-<script src="{{ asset('vendor/chartjs/chart.min.js') }}"></script>
 <script>
 (function () {
-    const gold = '#2563eb';
-    const palette = ['#2563eb', '#2a6fdb', '#1f9d6a', '#c94b6e', '#1d4ed8', '#6f8fd0'];
-
-    const trendCtx = document.getElementById('revenueTrendChart');
-    if (trendCtx) {
-        new Chart(trendCtx, {
-            type: 'line',
-            data: {
-                labels: @json($revenueTrendLabels),
-                datasets: [{
-                    label: 'Revenue',
-                    data: @json($revenueTrendValues),
-                    borderColor: gold,
-                    backgroundColor: 'rgba(37, 99, 235,0.12)',
-                    fill: true,
-                    tension: 0.35,
-                    pointRadius: 2,
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } }
-            }
+    document.querySelectorAll('.adm-tabs [data-tab]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            const tab = link.dataset.tab;
+            document.querySelectorAll('.adm-tabs [data-tab]').forEach(l => { l.classList.toggle('is-active', l === link); l.setAttribute('aria-selected', l === link ? 'true' : 'false'); });
+            document.querySelectorAll('.adm-pane').forEach(p => p.classList.toggle('is-active', p.dataset.pane === tab));
+            history.replaceState(null, '', link.href);
         });
-    }
-
-    const avenueCtx = document.getElementById('revenueAvenueChart');
-    if (avenueCtx) {
-        const avenues = @json($revenueByAvenue);
-        new Chart(avenueCtx, {
-            type: 'doughnut',
-            data: {
-                labels: avenues.map(a => a.label),
-                datasets: [{ data: avenues.map(a => a.total), backgroundColor: palette }]
-            },
-            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
-        });
-    }
+    });
+    document.querySelectorAll('form[data-autosubmit] select').forEach(s => s.addEventListener('change', () => s.form.submit()));
 })();
 </script>
 @endsection

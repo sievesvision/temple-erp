@@ -32,8 +32,8 @@ class AdminShellAndPaymentMethodsTest extends TestCase
     {
         $admin = $this->admin();
         $routes = [
-            'admin.dashboard', 'admin.transactions.index', 'admin.donations.index',
-            // admin.reports.index uses MySQL-only DATE_FORMAT — covered by ReportsRevenueTabTest (requires-mysql).
+            'admin.dashboard', 'admin.transactions.index', 'admin.transactions.tickets', 'admin.transactions.terminals', 'admin.donations.index',
+            'admin.reports.index',
             'admin.bookings.index', 'admin.events.index', 'admin.inventory.index',
             'admin.devotees.index', 'admin.priests.index', 'admin.trustees.index', 'admin.staff.index',
             'admin.accountants.index', 'admin.committee.index', 'admin.leaves.index', 'admin.salaries.index',
@@ -48,17 +48,21 @@ class AdminShellAndPaymentMethodsTest extends TestCase
         }
     }
 
-    public function test_sidebar_groups_and_section_sub_tabs(): void
+    public function test_sidebar_groups_and_no_duplicate_top_bar_menu(): void
     {
         $html = $this->actingAs($this->admin())->withSession(['active_role' => 'Admin'])
             ->get(route('admin.donations.index'))->assertOk()->getContent();
 
-        foreach (['Communication', 'Operations', 'Transactions', 'People', 'Settings'] as $group) {
+        foreach (['Operations', 'Transactions', 'Organisation', 'People', 'Communication', 'Settings'] as $group) {
             $this->assertStringContainsString('<span>' . $group . '</span>', $html);
         }
-        // Donations sits under Transactions: breadcrumb + the section's sub-tabs.
+        // Reports is one page: a plain link, not a folder.
+        $this->assertMatchesRegularExpression('/adm-sidenav__single.*?<span>Reports<\/span>/s', $html);
+        // Communication sits just above Settings.
+        $this->assertMatchesRegularExpression('/<span>Communication<\/span>.*<span>Settings<\/span>/s', $html);
+        // Breadcrumb, but the section's pages are never repeated as top-bar tabs.
         $this->assertMatchesRegularExpression('/adm-crumb.*Transactions.*Donations/s', $html);
-        $this->assertMatchesRegularExpression('/class="adm-subtabs".*Overview.*Donations.*Tickets.*Reports/s', $html);
+        $this->assertStringNotContainsString('adm-subtabs', $html);
     }
 
     public function test_a_method_switched_off_in_settings_disappears_from_filters_and_forms(): void

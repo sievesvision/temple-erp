@@ -163,12 +163,17 @@ class AdminDashboardAndPeriodReportTest extends TestCase
         $this->seedLedger();
         $admin = $this->admin();
 
-        $response = $this->actingAs($admin)->get(route('admin.transactions.index', ['preset' => 'this_month', 'tab' => 'report', 'grain' => 'week']));
+        $response = $this->actingAs($admin)->get(route('admin.transactions.index', ['period' => 'this_month', 'grain' => 'week']));
         $response->assertOk();
-        $response->assertViewHas('filters', fn ($f) => $f['date_from'] === '2026-11-01' && $f['date_to'] === '2026-11-25');
-        $response->assertViewHas('activePreset', 'this_month');
+        $response->assertViewHas('from', '2026-11-01');
+        $response->assertViewHas('to', '2026-11-25');
+        $response->assertViewHas('preset', 'this_month');
         $response->assertSee('id="periodTable"', false);
-        $response->assertSee('Weekly report');
+        $response->assertSee('Weekly breakdown');
+
+        // Older links (?preset=) still resolve to the same period.
+        $this->actingAs($admin)->get(route('admin.transactions.index', ['preset' => 'this_month']))
+            ->assertViewHas('preset', 'this_month');
 
         $excel = $this->actingAs($admin)->get(route('admin.transactions.export.excel', ['preset' => 'this_month', 'grain' => 'week']));
         $excel->assertOk();

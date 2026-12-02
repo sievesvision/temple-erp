@@ -53,7 +53,7 @@ class OrganisationTransactionsTest extends TestCase
         $terminal = $this->defaultEftTerminal();
         LinklyTransaction::create(['pos_txn_ref' => 't1', 'client_ref' => 't1', 'linkly_session_id' => 's-t1', 'txn_type' => 'purchase', 'event_id' => null, 'eft_terminal_id' => $terminal->id, 'amount' => 15, 'status' => 'approved', 'initiated_by' => $admin->id]);
 
-        $response = $this->actingAs($admin)->get(route('admin.transactions.index'));
+        $response = $this->actingAs($admin)->get(route('admin.transactions.terminals'));
 
         $response->assertOk();
         // The card-terminal table labels an event-less payment as a ticket sale.
@@ -69,7 +69,7 @@ class OrganisationTransactionsTest extends TestCase
         LinklyTransaction::create(['pos_txn_ref' => 'fa', 'client_ref' => 'fa', 'linkly_session_id' => 's-fa', 'txn_type' => 'purchase', 'event_id' => $eventA, 'eft_terminal_id' => $terminal->id, 'amount' => 10, 'status' => 'approved', 'initiated_by' => $admin->id]);
         LinklyTransaction::create(['pos_txn_ref' => 'fb', 'client_ref' => 'fb', 'linkly_session_id' => 's-fb', 'txn_type' => 'purchase', 'event_id' => $eventB, 'eft_terminal_id' => $terminal->id, 'amount' => 10, 'status' => 'approved', 'initiated_by' => $admin->id]);
 
-        $response = $this->actingAs($admin)->get(route('admin.transactions.index', ['event_id' => $eventA]));
+        $response = $this->actingAs($admin)->get(route('admin.transactions.terminals', ['event_id' => $eventA]));
 
         $response->assertOk();
         // Both names also appear once in the (unfiltered) event dropdown, so a bare
@@ -92,11 +92,11 @@ class OrganisationTransactionsTest extends TestCase
         // "Linkly Cloud"/"CBA Smart Terminal" each also appear once in the (unfiltered)
         // provider dropdown — compare occurrence counts the same way the event filter test
         // above does, rather than a bare assertDontSee.
-        $linklyOnly = $this->actingAs($admin)->get(route('admin.transactions.index', ['provider' => 'linkly']))->getContent();
+        $linklyOnly = $this->actingAs($admin)->get(route('admin.transactions.terminals', ['provider' => 'linkly']))->getContent();
         $this->assertGreaterThan(1, substr_count($linklyOnly, 'Linkly Cloud'));
         $this->assertSame(1, substr_count($linklyOnly, 'CBA Smart Terminal'));
 
-        $sciOnly = $this->actingAs($admin)->get(route('admin.transactions.index', ['provider' => 'cba_sci']))->getContent();
+        $sciOnly = $this->actingAs($admin)->get(route('admin.transactions.terminals', ['provider' => 'cba_sci']))->getContent();
         $this->assertGreaterThan(1, substr_count($sciOnly, 'CBA Smart Terminal'));
         $this->assertSame(1, substr_count($sciOnly, 'Linkly Cloud'));
     }
@@ -115,7 +115,7 @@ class OrganisationTransactionsTest extends TestCase
         LinklyTransaction::create(['pos_txn_ref' => 'oa', 'client_ref' => 'oa', 'linkly_session_id' => 's-oa', 'txn_type' => 'purchase', 'event_id' => null, 'eft_terminal_id' => $terminal->id, 'amount' => 10, 'status' => 'approved', 'initiated_by' => $operatorA->id]);
         LinklyTransaction::create(['pos_txn_ref' => 'ob', 'client_ref' => 'ob', 'linkly_session_id' => 's-ob', 'txn_type' => 'purchase', 'event_id' => null, 'eft_terminal_id' => $terminal->id, 'amount' => 10, 'status' => 'approved', 'initiated_by' => $operatorB->id]);
 
-        $response = $this->actingAs($admin)->get(route('admin.transactions.index', ['operator_id' => $operatorA->id]));
+        $response = $this->actingAs($admin)->get(route('admin.transactions.terminals', ['operator_id' => $operatorA->id]));
         $response->assertOk();
 
         // Both names also appear once in the (unfiltered) operator dropdown — same
@@ -132,7 +132,7 @@ class OrganisationTransactionsTest extends TestCase
         $this->actingAs($nonAdmin)->get(route('admin.transactions.index'))->assertForbidden();
     }
 
-    public function test_the_hub_links_to_the_existing_donations_tickets_reports_and_logs_pages(): void
+    public function test_the_sidebar_links_to_donations_tickets_reports_and_logs(): void
     {
         $admin = $this->admin();
 
@@ -140,27 +140,28 @@ class OrganisationTransactionsTest extends TestCase
 
         $response->assertOk();
         $response->assertSee(route('admin.donations.index'), false);
-        $response->assertSee(route('admin.tickets.index'), false);
+        $response->assertSee(route('admin.transactions.tickets'), false);
         $response->assertSee(route('admin.reports.index'), false);
         $response->assertSee(route('admin.logs.index'), false);
     }
 
     /**
-     * The page's own usability additions: a quick date-range preset next to the From/To
-     * fields, a collapsible Insights section, and search+pagination (DataTables) on both
-     * the Unified Ledger and Card Terminal Activity tables.
+     * One period picker in the top bar, and two views: Insights and All transactions.
+     * Card terminal attempts live on their own log page (Settings › Card terminals).
      */
-    public function test_the_page_has_the_quick_range_select_collapsible_insights_and_datatable_ids(): void
+    public function test_the_page_has_the_period_picker_insights_and_list_views(): void
     {
         $admin = $this->admin();
 
         $response = $this->actingAs($admin)->get(route('admin.transactions.index'));
 
         $response->assertOk();
-        $response->assertSee('id="quickRange"', false);
+        $response->assertSee('data-period-form', false);
         $response->assertSee('id="insightsBody"', false);
         $response->assertSee('id="ledgerTable"', false);
-        $response->assertSee('id="gatewayTable"', false);
+        $response->assertDontSee('adm-subtabs', false);
+
+        $this->actingAs($admin)->get(route('admin.transactions.terminals'))->assertOk()->assertSee('id="gatewayTable"', false);
     }
 
     public function test_an_admin_can_export_transactions_as_excel(): void

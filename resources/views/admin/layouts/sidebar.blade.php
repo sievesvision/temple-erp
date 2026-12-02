@@ -27,6 +27,15 @@
         </div>
 
         @foreach($navGroups as $g)
+        @if($g['single'])
+        @php $i = $g['items'][0]; @endphp
+        <div class="adm-sidenav__single">
+            <a href="{{ $i['url'] }}" class="adm-sidenav__link {{ $i['active'] ? 'active' : '' }}" title="{{ $i['label'] }}" @if($i['active']) aria-current="page" @endif>
+                <i class="bi {{ $g['icon'] }}"></i><span>{{ $g['label'] }}</span>
+            </a>
+        </div>
+        @continue
+        @endif
         <details class="adm-sidenav__group" data-nav-group="{{ $g['key'] }}" @if($g['active']) open @endif>
             <summary class="adm-sidenav__head {{ $g['active'] ? 'is-active' : '' }}" title="{{ $g['label'] }}">
                 <i class="bi {{ $g['icon'] }}"></i><span>{{ $g['label'] }}</span><i class="bi bi-chevron-down adm-sidenav__caret"></i>

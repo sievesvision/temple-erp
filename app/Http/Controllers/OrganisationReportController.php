@@ -62,38 +62,136 @@ class OrganisationReportController extends Controller
         return in_array($grain, ['day', 'week', 'month'], true) ? $grain : 'month';
     }
 
+    /**
+     * The period every money figure on the page is for — the same picker as the Dashboard:
+     * ?period=<preset>|all|custom (&from=&to=). Older links that pass date_from/date_to or
+     * preset= still work.
+     *
+     * @return array{0: ?string, 1: ?string, 2: ?string} [preset|'all'|null(custom), from, to]
+     */
+    private function period(Request $request): array
+    {
+        $period = (string) $request->get('period', '');
+        if ($period === '' && $request->filled('preset')) {
+            $period = (string) $request->get('preset');
+        }
+        if ($period === '' && ($request->filled('date_from') || $request->filled('date_to'))) {
+            $from = $request->get('date_from') ?: TransactionReport::firstDate() ?: now()->toDateString();
+            $to = $request->get('date_to') ?: now()->toDateString();
+            [$preset, $from, $to] = \App\Services\AdminDashboard::resolvePeriod('custom', $from, $to);
+            return [$preset, $from, $to];
+        }
+        if ($period === '' && $request->get('status') === 'open') {
+            $period = 'all'; // "Still owed" links mean everything owed, whenever it was pledged
+        }
+        if ($period === 'all') {
+            return ['all', null, null];
+        }
+
+        return \App\Services\AdminDashboard::resolvePeriod($period ?: null, $request->get('from'), $request->get('to'));
+    }
+
+    /** Transactions › Overview (every type) — see show(). */
     public function transactions(Request $request)
+    {
+        return $this->show($request, 'all');
+    }
+
+    /** Transactions › Tickets: the same page, for ticket orders only. */
+    public function tickets(Request $request)
+    {
+        return $this->show($request, 'tickets');
+    }
+
+    /**
+     * One page, two views of the selected period:
+     *   Insights          figures, trend, breakdowns and the period table — no filters to run.
+     *   All transactions  the records themselves, with a few instant filters and exports.
+     */
+    private function show(Request $request, string $scope)
     {
         if (!$this->isAdmin()) {
             abort(403, 'Unauthorized access.');
         }
 
-        [$filters, $providerFilter] = $this->parseFilters($request);
+        [$preset, $from, $to] = $this->period($request);
+        $base = ['date_from' => $from, 'date_to' => $to];
+        if ($scope === 'tickets') {
+            $base['event_id'] = 'tickets';
+        }
 
-        $stats = TransactionReport::computeStats($filters);
-        $charts = TransactionReport::buildCharts($filters);
-        $insights = TransactionReport::generateInsights($stats, $charts, $filters);
-        $rows = TransactionReport::fetchLedgerRows($filters);
-        $gateway = TransactionReport::fetchGatewayActivity($filters, $providerFilter);
-        $grain = $this->grain($request);
-        $period = TransactionReport::periodBreakdown($filters, $grain);
-        $activePreset = TransactionReport::presetFor($filters['date_from'], $filters['date_to']);
-        $tab = in_array($request->get('tab'), ['overview', 'report', 'ledger', 'terminals'], true) ? $request->get('tab') : 'overview';
+        // Insights — always the whole scope for the period.
+        $stats = TransactionReport::computeStats($base);
+        $charts = TransactionReport::buildCharts($base);
+        $insights = TransactionReport::generateInsights($stats, $charts, $base);
+        $chartFrom = $from ?: (TransactionReport::firstDate($base) ?: now()->toDateString());
+        $chartTo = $to ?: now()->toDateString();
+        $trend = \App\Services\AdminDashboard::trend($base, $chartFrom, $chartTo);
+        $grain = in_array($request->get('grain'), ['day', 'week', 'month'], true) ? $request->get('grain') : $trend['grain'];
+        $periodTable = TransactionReport::periodBreakdown($base, $grain);
+        $terminal = $scope === 'all' ? TransactionReport::terminalHealth($chartFrom, $chartTo) : null;
+        $ticketSales = $scope === 'tickets' ? TransactionReport::ticketSales($base) : collect();
 
-        $events = DB::table('events')->orderByDesc('event_date')->select('event_id', 'event_name')->get();
+        // All transactions — the period plus the list filters.
+        $list = [
+            'type' => $scope === 'tickets' ? 'tickets' : (string) $request->get('type', $request->get('event_id', '')),
+            'method' => (string) $request->get('method', $request->get('payment_method', '')),
+            'status' => (string) $request->get('status', ''),
+            'channel' => (string) $request->get('channel', ''),
+        ];
+        $ledgerFilters = $base + [
+            'event_id' => $list['type'] ?: null,
+            'payment_method' => $list['method'] ?: null,
+            'status' => $list['status'] ?: null,
+            'channel' => $list['channel'] ?: null,
+        ];
+        $rows = TransactionReport::fetchLedgerRows($ledgerFilters, 1000);
 
-        $operatorIds = DB::table('ticket_orders')->whereNotNull('sold_by')->distinct()->pluck('sold_by')
-            ->merge(LinklyTransaction::whereNotNull('initiated_by')->distinct()->pluck('initiated_by'))
-            ->merge(SciTransaction::whereNotNull('initiated_by')->distinct()->pluck('initiated_by'))
-            ->unique();
-        $operators = DB::table('users')->whereIn('id', $operatorIds)->orderBy('name')->select('id', 'name')->get();
+        $tab = $request->get('tab');
+        $tab = in_array($tab, ['insights', 'list'], true) ? $tab
+            : (in_array($tab, ['ledger', 'terminals'], true) || array_filter(array_diff_key($list, $scope === 'tickets' ? ['type' => 1] : [])) ? 'list' : 'insights');
 
-        $channels = TransactionChannel::all();
+        $events = $scope === 'all'
+            ? DB::table('events')->orderByDesc('event_date')->select('event_id', 'event_name')->get()
+            : collect();
+
+        $label = $preset === 'all' ? 'All time'
+            : ($preset ? TransactionReport::PRESETS[$preset] : \Carbon\Carbon::parse($from)->format('j M Y') . ' – ' . \Carbon\Carbon::parse($to)->format('j M Y'));
 
         return view('admin.organisation-transactions', compact(
-            'stats', 'charts', 'insights', 'rows', 'gateway', 'events', 'operators', 'channels',
-            'filters', 'providerFilter', 'grain', 'period', 'activePreset', 'tab'
+            'scope', 'preset', 'from', 'to', 'label', 'stats', 'charts', 'insights', 'trend', 'grain',
+            'periodTable', 'terminal', 'ticketSales', 'list', 'rows', 'tab', 'events'
         ));
+    }
+
+    /**
+     * Card terminal log (Settings › Card terminals): every Linkly / CBA terminal attempt —
+     * approved, declined or cancelled — for the period. Approvals already appear as Paid
+     * transactions; this page is for checking terminals, not for revenue.
+     */
+    public function terminalLog(Request $request)
+    {
+        if (!$this->isAdmin()) {
+            abort(403, 'Unauthorized access.');
+        }
+        [$preset, $from, $to] = $this->period($request);
+        $filters = [
+            'date_from' => $from, 'date_to' => $to,
+            'event_id' => $request->get('event_id'),
+            'operator_id' => $request->get('operator_id'),
+        ];
+        $provider = in_array($request->get('provider'), ['linkly', 'cba_sci'], true) ? $request->get('provider') : null;
+        $gateway = TransactionReport::fetchGatewayActivity($filters, $provider, 500);
+        $health = TransactionReport::terminalHealth($from ?: (TransactionReport::firstDate() ?: now()->toDateString()), $to ?: now()->toDateString());
+
+        $events = DB::table('events')->orderByDesc('event_date')->select('event_id', 'event_name')->get();
+        $operatorIds = LinklyTransaction::whereNotNull('initiated_by')->distinct()->pluck('initiated_by')
+            ->merge(SciTransaction::whereNotNull('initiated_by')->distinct()->pluck('initiated_by'))->unique();
+        $operators = DB::table('users')->whereIn('id', $operatorIds)->orderBy('name')->select('id', 'name')->get();
+        $label = $preset === 'all' ? 'All time'
+            : ($preset ? TransactionReport::PRESETS[$preset] : \Carbon\Carbon::parse($from)->format('j M Y') . ' – ' . \Carbon\Carbon::parse($to)->format('j M Y'));
+
+        return view('admin.card-terminal-log', compact('preset', 'from', 'to', 'label', 'filters', 'provider', 'gateway', 'health', 'events', 'operators'));
     }
 
     /**

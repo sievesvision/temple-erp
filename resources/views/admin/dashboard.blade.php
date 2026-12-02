@@ -2,6 +2,12 @@
 
 @section('title', 'Admin Dashboard')
 
+@if(!in_array($tab ?? null, ['chats', 'prev_chats', 'profile'], true))
+@section('appbar-tools')
+    @include('admin.partials.period-picker', ['preset' => $d['preset'], 'from' => $d['from'], 'to' => $d['to'], 'action' => route('admin.dashboard')])
+@endsection
+@endif
+
 @section('content')
 @if(in_array($tab, ['chats', 'prev_chats'], true))
     @include('admin.dashboard.chats')
@@ -37,7 +43,7 @@
     $statusLabel = fn ($s) => $s === 'Partially Paid' ? 'Part paid' : $s;
     $methodColour = ['Cash' => 'c5', 'EFT Terminal' => 'c1', 'Bank Transfer' => 'c0', 'Stripe' => 'c3', 'Cheque' => 'c2', 'Other' => 'c6'];
 
-    $sourceUrl = fn ($key) => $tx($range + ['event_id' => $key, 'tab' => 'report']);
+    $sourceUrl = fn ($key) => $tx($range + ['type' => $key, 'tab' => 'list']);
     $liveToday = collect($d['events'])->first(fn ($e) => $e->status === 'Ongoing' || $e->today > 0);
     $channelTotal = collect($d['charts']['by_channel'])->sum('total');
     $methodTotal = collect($d['charts']['by_method'])->sum('total');
@@ -57,25 +63,9 @@
                 ({{ \Carbon\Carbon::parse($d['from'])->format('j M') }} – {{ \Carbon\Carbon::parse($d['to'])->format('j M Y') }})
             </p>
         </div>
-        <form class="dash-filters" method="get" action="{{ route('admin.dashboard') }}" data-dash-filters>
-            <label class="dash-select">
-                <span>Period</span>
-                <select name="period" aria-label="Period" data-period>
-                    @foreach(\App\Services\TransactionReport::PRESETS as $key => $label)
-                        <option value="{{ $key }}" @selected($d['preset'] === $key)>{{ $label }}</option>
-                    @endforeach
-                    <option value="custom" @selected(!$d['preset'])>Custom dates…</option>
-                </select>
-            </label>
-            <span class="dash-filters" data-custom @if($d['preset']) hidden @endif>
-                <label class="dash-select"><span>From</span><input type="date" name="from" value="{{ $d['from'] }}" aria-label="From date"></label>
-                <label class="dash-select"><span>To</span><input type="date" name="to" value="{{ $d['to'] }}" aria-label="To date"></label>
-                <button type="submit" class="dash-btn dash-btn--primary">Apply</button>
-            </span>
-            <a class="dash-refresh" href="{{ request()->fullUrl() }}" title="Figures are live. Click to refresh.">
-                <i class="bi bi-arrow-clockwise"></i><span>Updated {{ $d['at']->format('g:i a') }}</span>
-            </a>
-        </form>
+        <a class="dash-refresh" href="{{ request()->fullUrl() }}" title="Figures are live. Click to refresh.">
+            <i class="bi bi-arrow-clockwise"></i><span>Updated {{ $d['at']->format('g:i a') }}</span>
+        </a>
     </section>
 
     @if($liveToday)
@@ -89,14 +79,14 @@
 
     {{-- ── Key figures ───────────────────────────────────── --}}
     <section class="dash-kpis" aria-label="Key figures">
-        <a class="dash-kpi" href="{{ $tx($range + ['tab' => 'report', 'grain' => $d['trend']['grain']]) }}">
+        <a class="dash-kpi" href="{{ $tx($range + ['tab' => 'insights']) }}">
             <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
             <span class="dash-kpi__label">Received</span>
             <span class="dash-kpi__value">{{ $money($st['total_paid']) }} {!! $delta($st['total_paid'], $st['prev_period_paid']) !!}</span>
             <span class="dash-kpi__sub">{{ $n($st['paid_count']) }} {{ $st['paid_count'] === 1 ? 'payment' : 'payments' }} · average {{ $money($st['average_txn']) }} · previous period {{ $money($st['prev_period_paid']) }}</span>
         </a>
 
-        <a class="dash-kpi" href="{{ $tx(['tab' => 'ledger', 'status' => 'open']) }}">
+        <a class="dash-kpi" href="{{ $tx(['tab' => 'list', 'status' => 'open']) }}">
             <span class="dash-kpi__icon tone-violet"><i class="bi bi-journal-bookmark"></i></span>
             <span class="dash-kpi__label">Still owed</span>
             @if($d['owed']['count'] > 0)
@@ -108,14 +98,14 @@
             @endif
         </a>
 
-        <a class="dash-kpi" href="{{ $tx($range + ['tab' => 'ledger', 'status' => 'Paid']) }}">
+        <a class="dash-kpi" href="{{ $tx($range + ['tab' => 'list', 'status' => 'Paid']) }}">
             <span class="dash-kpi__icon tone-rose"><i class="bi bi-people"></i></span>
             <span class="dash-kpi__label">Donors</span>
             <span class="dash-kpi__value">{{ $n($d['donors']['count']) }} {!! $delta($d['donors']['count'], $d['donors']['prev']) !!}</span>
             <span class="dash-kpi__sub">People who gave this period @if($d['donors']['largest'] > 0) · largest gift {{ $money($d['donors']['largest']) }}@endif</span>
         </a>
 
-        <a class="dash-kpi" href="{{ $tx($range + ['tab' => 'terminals']) }}">
+        <a class="dash-kpi" href="{{ route('admin.transactions.terminals', $range) }}">
             <span class="dash-kpi__icon tone-blue"><i class="bi bi-credit-card-2-front"></i></span>
             <span class="dash-kpi__label">Card approvals</span>
             @if($term['rate'] !== null)
@@ -194,7 +184,7 @@
                     @foreach($d['charts']['by_method'] as $m)
                     @php $key = \App\Services\TransactionReport::normaliseMethod($m['label']); @endphp
                     <li>
-                        <span class="dash-bars__label"><a href="{{ $tx($range + ['tab' => 'ledger', 'payment_method' => $m['label']]) }}">{{ \App\Services\TransactionReport::methodLabel($key === 'Other' ? ($m['label'] ?: 'Other') : $key) }}</a></span>
+                        <span class="dash-bars__label"><a href="{{ $tx($range + ['tab' => 'list', 'payment_method' => $m['label']]) }}">{{ \App\Services\TransactionReport::methodLabel($key === 'Other' ? ($m['label'] ?: 'Other') : $key) }}</a></span>
                         <span class="dash-bars__track"><span class="dash-bars__fill {{ $methodColour[$key] ?? 'c6' }}" style="width:{{ round(100 * $m['total'] / $methodTotal) }}%"></span></span>
                         <span class="dash-bars__val">{{ $money($m['total']) }}<small>{{ round(100 * $m['total'] / $methodTotal) }}%</small></span>
                     </li>
@@ -218,7 +208,7 @@
                     @foreach($d['charts']['by_channel'] as $i => $c)
                     <li>
                         <span class="dash-legend__dot c{{ $i % 7 }}"></span>
-                        <a class="dash-legend__name" href="{{ $tx($range + ['tab' => 'ledger', 'channel' => $c['key']]) }}" title="{{ $c['label'] }}">{{ $c['label'] }}</a>
+                        <a class="dash-legend__name" href="{{ $tx($range + ['tab' => 'list', 'channel' => $c['key']]) }}" title="{{ $c['label'] }}">{{ $c['label'] }}</a>
                         <span class="dash-legend__val">{{ round(100 * $c['total'] / $channelTotal) }}<small>%</small></span>
                     </li>
                     @endforeach
@@ -305,7 +295,7 @@
         <article class="dash-card dash-span-2">
             <header class="dash-card__head">
                 <h2><i class="bi bi-receipt"></i> Latest transactions</h2>
-                <a class="dash-card__link" href="{{ $tx(['tab' => 'ledger']) }}">All transactions <i class="bi bi-arrow-right"></i></a>
+                <a class="dash-card__link" href="{{ $tx(['tab' => 'list']) }}">All transactions <i class="bi bi-arrow-right"></i></a>
             </header>
             @if(count($d['recent']))
             <div class="dash-table-wrap">
@@ -379,85 +369,14 @@
 </script>
 @elseif(!$tab)
 <script src="{{ asset('vendor/chartjs/chart.min.js') }}"></script>
+<script src="{{ asset('js/admin-charts.js') }}?v={{ @filemtime(public_path('js/admin-charts.js')) }}"></script>
 <script>
 (function () {
-    // Period picker: presets apply at once; "Custom dates…" reveals the from/to fields.
-    const form = document.querySelector('[data-dash-filters]');
-    const period = form && form.querySelector('[data-period]');
-    const custom = form && form.querySelector('[data-custom]');
-    if (period) {
-        period.addEventListener('change', function () {
-            if (period.value === 'custom') { custom.hidden = false; return; }
-            custom.querySelectorAll('input').forEach(i => i.disabled = true);
-            form.submit();
-        });
-        form.addEventListener('submit', function () {
-            if (period.value !== 'custom') custom.querySelectorAll('input').forEach(i => i.disabled = true);
-        });
-    }
-
     const el = document.getElementById('dash-data');
-    if (!el || typeof Chart === 'undefined') return;
+    if (!el) return;
     const data = JSON.parse(el.textContent);
-    const cur = data.currency;
-    const fmt = v => cur + Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
-    const font = "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
-    Chart.defaults.font.family = font;
-    Chart.defaults.color = '#78716c';
-
-    const methodColour = { 'Cash': '#16a34a', 'EFT Terminal': '#2563eb', 'Bank Transfer': '#0ea5e9', 'Stripe': '#7c3aed', 'Cheque': '#0d9488', 'Other': '#a8a29e' };
-    const palette = ['#2563eb', '#0ea5e9', '#0d9488', '#7c3aed', '#db2777', '#16a34a', '#78716c'];
-
-    const trendEl = document.getElementById('chTrend');
-    if (trendEl) {
-        new Chart(trendEl, {
-            type: 'bar',
-            data: {
-                labels: data.trend.labels,
-                datasets: data.trend.series.map(s => ({
-                    label: s.label, data: s.values, backgroundColor: methodColour[s.method] || '#a8a29e',
-                    borderRadius: 4, borderSkipped: false, maxBarThickness: 34, stack: 'r',
-                })),
-            },
-            options: {
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded', padding: 14 } },
-                    tooltip: {
-                        callbacks: {
-                            label: c => ' ' + c.dataset.label + ': ' + fmt(c.parsed.y),
-                            footer: items => 'Total: ' + fmt(items.reduce((a, i) => a + i.parsed.y, 0)),
-                        },
-                        filter: i => i.parsed.y > 0,
-                    },
-                },
-                scales: {
-                    x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 12 } },
-                    y: { stacked: true, beginAtZero: true, grid: { color: '#f2ede6' }, border: { display: false }, ticks: { callback: v => fmt(v), maxTicksLimit: 5 } },
-                },
-            },
-        });
-    }
-
-    const chEl = document.getElementById('chChannels');
-    if (chEl && data.channels.length) {
-        const total = data.channels.reduce((a, c) => a + c.total, 0);
-        new Chart(chEl, {
-            type: 'doughnut',
-            data: {
-                labels: data.channels.map(c => c.label),
-                datasets: [{ data: data.channels.map(c => c.total), backgroundColor: data.channels.map((c, i) => palette[i % palette.length]), borderWidth: 2, borderColor: '#fff' }],
-            },
-            options: {
-                maintainAspectRatio: false, cutout: '68%',
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + fmt(c.parsed) + ' (' + Math.round(100 * c.parsed / total) + '%)' } },
-                },
-            },
-        });
-    }
+    AdminCharts.trend('chTrend', data.trend, data.currency);
+    AdminCharts.donut('chChannels', data.channels, data.currency);
 })();
 </script>
 @endif
