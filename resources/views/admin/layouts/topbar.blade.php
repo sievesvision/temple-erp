@@ -5,7 +5,7 @@
       <button class="menu-toggle" id="menuToggle" aria-label="Toggle sidebar">
         <i class="bi bi-list"></i>
       </button>
-      <h4><i class="bi bi-grid-1x2-fill"></i> Dashboard</h4>
+      <h4><i class="bi bi-grid-1x2-fill"></i> @hasSection('page-heading')@yield('page-heading')@else{!! trim(str_replace('Admin ', '', $__env->yieldContent('title', 'Dashboard'))) !!}@endif</h4>
     </div>
     <div class="topbar-actions">
       <div class="dropdown me-2">

@@ -13,8 +13,12 @@
     <!-- DataTables (Bootstrap 5 styling, self-hosted) -->
     <link rel="stylesheet" href="{{ asset('vendor/datatables/css/dataTables.bootstrap5.min.css') }}">
 
-    <!-- Google Font (self-hosted) -->
+    <!-- Fonts (self-hosted): Plus Jakarta Sans for the admin UI, Inter kept as fallback -->
+    <link href="{{ asset('vendor/fonts/plus-jakarta-sans/plus-jakarta-sans.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/fonts/inter/inter.css') }}" rel="stylesheet">
+
+    {{-- Admin design system (dashboard / reports) — pages opt in with @push('admin-ui') --}}
+    @stack('admin-ui')
 
     <style>
         /* ALL YOUR EXISTING CSS HERE */
@@ -24,7 +28,7 @@
       box-sizing: border-box;
     }
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       font-variant-numeric: tabular-nums;
       background: #f6f1eb;
       color: #1e1e2a;
