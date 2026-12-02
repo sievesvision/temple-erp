@@ -6,33 +6,33 @@
 <style>
     .report-card {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         margin-bottom: 24px;
     }
     .nav-tabs .nav-link {
         border-radius: 12px 12px 0 0;
-        color: #7b6b5a;
+        color: #475569;
         font-weight: 500;
         border: none;
         padding: 12px 20px;
     }
     .nav-tabs .nav-link.active {
-        color: #b8863a;
-        border-bottom: 3px solid #b8863a;
+        color: #2563eb;
+        border-bottom: 3px solid #2563eb;
         font-weight: 600;
         background: transparent;
     }
     .table-responsive {
-        border-radius: 16px;
+        border-radius: 12px;
         overflow: hidden;
-        border: 1px solid #f0ece6;
+        border: 1px solid #e2e8f0;
     }
     .table th {
-        background-color: #faf6f0;
-        color: #7b6b5a;
+        background-color: #eff6ff;
+        color: #475569;
         font-size: 0.85rem;
         text-transform: uppercase;
         font-weight: 600;
@@ -52,21 +52,21 @@
          in the app read as one consistent design rather than two different styles. --}}
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
     .kpi-card {
-        background: #faf8f5; border-radius: 18px; padding: 18px 20px; border: 1px solid rgba(184, 134, 58, 0.1);
+        background: #f8fafc; border-radius: 12px; padding: 18px 20px; border: 1px solid rgba(37, 99, 235, 0.1);
     }
-    .kpi-label { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #8A6A1E; }
-    .kpi-value { font-size: 1.55rem; font-weight: 800; color: #1e1e2a; margin-top: 4px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 0.8rem; color: #7b6b5a; margin-top: 4px; }
+    .kpi-label { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #1d4ed8; }
+    .kpi-value { font-size: 1.55rem; font-weight: 800; color: #0f172a; margin-top: 4px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.8rem; color: #475569; margin-top: 4px; }
     .kpi-sub.up { color: #1f9d6a; font-weight: 700; }
     .kpi-sub.down { color: #c94b4b; font-weight: 700; }
 
     .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 24px; }
     .insight-card {
-        border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start;
+        border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start;
         border: 1px solid rgba(0,0,0,0.04);
     }
     .insight-card.tone-positive { background: #f0fbf6; border-color: rgba(31,157,106,0.18); }
-    .insight-card.tone-warning { background: #fff8ec; border-color: rgba(201,75,75,0.15); }
+    .insight-card.tone-warning { background: #eff6ff; border-color: rgba(201,75,75,0.15); }
     .insight-card.tone-info { background: #f4f7fd; border-color: rgba(42,111,219,0.14); }
     .insight-icon {
         width: 36px; height: 36px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
@@ -75,15 +75,15 @@
     .tone-positive .insight-icon { background: #1f9d6a; color: white; }
     .tone-warning .insight-icon { background: #c94b4b; color: white; }
     .tone-info .insight-icon { background: #2a6fdb; color: white; }
-    .insight-title { font-weight: 700; font-size: 0.9rem; color: #2d1f0e; }
-    .insight-body { font-size: 0.81rem; color: #6b5f52; margin-top: 2px; line-height: 1.35; }
+    .insight-title { font-weight: 700; font-size: 0.9rem; color: #0f172a; }
+    .insight-body { font-size: 0.81rem; color: #475569; margin-top: 2px; line-height: 1.35; }
 
     .revenue-chart-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-bottom: 20px; }
     @media (max-width: 992px) { .revenue-chart-grid { grid-template-columns: 1fr; } }
     .revenue-chart-card {
-        background: #fff; border-radius: 18px; border: 1px solid rgba(184, 134, 58, 0.1); padding: 18px 20px;
+        background: #fff; border-radius: 12px; border: 1px solid rgba(37, 99, 235, 0.1); padding: 18px 20px;
     }
-    .revenue-chart-card h6 { font-weight: 700; color: #2d1f0e; margin-bottom: 14px; font-size: 0.9rem; }
+    .revenue-chart-card h6 { font-weight: 700; color: #0f172a; margin-bottom: 14px; font-size: 0.9rem; }
     .revenue-chart-card canvas { max-height: 260px; }
 
     @media print {
@@ -117,7 +117,7 @@
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="fw-bold text-dark mb-0"><i class="bi bi-file-earmark-bar-graph text-warning me-2"></i>System Reports</h3>
-        <button onclick="window.print()" class="btn btn-outline-warning rounded-pill px-4 fw-semibold btn-print-report" style="border-color: #b8863a; color: #b8863a;">
+        <button onclick="window.print()" class="btn btn-outline-warning rounded-pill px-4 fw-semibold btn-print-report" style="border-color: #2563eb; color: #2563eb;">
             <i class="bi bi-printer me-2"></i>Print / Export PDF
         </button>
     </div>
@@ -620,8 +620,8 @@
 <script src="{{ asset('vendor/chartjs/chart.min.js') }}"></script>
 <script>
 (function () {
-    const gold = '#b8863a';
-    const palette = ['#b8863a', '#2a6fdb', '#1f9d6a', '#c94b6e', '#8a6a1e', '#6f8fd0'];
+    const gold = '#2563eb';
+    const palette = ['#2563eb', '#2a6fdb', '#1f9d6a', '#c94b6e', '#1d4ed8', '#6f8fd0'];
 
     const trendCtx = document.getElementById('revenueTrendChart');
     if (trendCtx) {
@@ -633,7 +633,7 @@
                     label: 'Revenue',
                     data: @json($revenueTrendValues),
                     borderColor: gold,
-                    backgroundColor: 'rgba(184,134,58,0.12)',
+                    backgroundColor: 'rgba(37, 99, 235,0.12)',
                     fill: true,
                     tension: 0.35,
                     pointRadius: 2,

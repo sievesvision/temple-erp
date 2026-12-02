@@ -5,20 +5,20 @@
 @section('page-css')
 <style>
     .page-header {
-        background: white; border-radius: 24px; padding: 24px 32px; margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
+        background: white; border-radius: 12px; padding: 24px 32px; margin-bottom: 24px;
+        border: 1px solid rgba(37, 99, 235, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
     }
-    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #2d1f0e; margin: 0; }
-    .page-header h1 i { color: #b8863a; margin-right: 12px; }
-    .page-header .subtitle { color: #7b6b5a; font-size: 0.95rem; margin-top: 4px; }
-    .back-link { display: inline-flex; align-items: center; gap: 6px; color: #7a6e63; text-decoration: none; font-size: 0.85rem; margin-bottom: 1rem; }
+    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #0f172a; margin: 0; }
+    .page-header h1 i { color: #2563eb; margin-right: 12px; }
+    .page-header .subtitle { color: #475569; font-size: 0.95rem; margin-top: 4px; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; color: #475569; text-decoration: none; font-size: 0.85rem; margin-bottom: 1rem; }
     .table-card {
-        background: white; border-radius: 24px; border: 1px solid rgba(184, 134, 58, 0.06);
+        background: white; border-radius: 12px; border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02); overflow: hidden;
     }
-    .table-card .card-header { background: transparent; border-bottom: 1px solid #f0ece6; padding: 18px 24px; font-weight: 600; font-size: 1.05rem; color: #2d1f0e; }
-    .table-card .table thead th { font-weight: 600; color: #5a4e3e; border-bottom: 2px solid #f0ece6; padding: 14px 16px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; background: #faf8f5; }
-    .table-card .table tbody td { padding: 14px 16px; border-bottom: 1px solid #f5f0ea; color: #1e1e2a; font-weight: 500; vertical-align: middle; }
+    .table-card .card-header { background: transparent; border-bottom: 1px solid #e2e8f0; padding: 18px 24px; font-weight: 600; font-size: 1.05rem; color: #0f172a; }
+    .table-card .table thead th { font-weight: 600; color: #334155; border-bottom: 2px solid #e2e8f0; padding: 14px 16px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; background: #f8fafc; }
+    .table-card .table tbody td { padding: 14px 16px; border-bottom: 1px solid #eff6ff; color: #0f172a; font-weight: 500; vertical-align: middle; }
 </style>
 @endsection
 

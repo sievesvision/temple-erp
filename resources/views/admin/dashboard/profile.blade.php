@@ -48,6 +48,6 @@
                         </div>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-warning rounded-pill px-5 fw-semibold mt-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none; color: white;">Save Changes</button>
+                <button type="submit" class="btn btn-warning rounded-pill px-5 fw-semibold mt-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none; color: white;">Save Changes</button>
             </form>
         </div>

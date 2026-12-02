@@ -56,7 +56,8 @@ class OrganisationTransactionsTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.transactions.index'));
 
         $response->assertOk();
-        $response->assertSee('Ticket Sales');
+        // The card-terminal table labels an event-less payment as a ticket sale.
+        $this->assertMatchesRegularExpression('/id="gatewayTable".*Pooja Portal \(Tickets\)/s', $response->getContent());
     }
 
     public function test_filtering_by_event_id_excludes_other_events(): void

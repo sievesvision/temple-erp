@@ -161,7 +161,7 @@ class DonationController extends Controller
 
         // Which payment methods show up in the "Log Devotee/Guest Donation" forms — set in
         // System Settings > Donations & Payments.
-        $enabledPaymentMethods = json_decode(Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
+        $enabledPaymentMethods = \App\Services\PaymentMethods::offline();
 
         // Structured per-option breakdown for every donation, keyed "type:id" — lets the
         // per-event view show one column per configured donation option with the actual
@@ -810,7 +810,7 @@ class DonationController extends Controller
             // 'EFT Manual' — portal-only, see storeGuestDonation()'s own identical note.
             // Not required when payment_status is Pledge — see storeGuestDonation()'s
             // identical note on payment_method.
-            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank Transfer,Cheque,EFT Terminal,EFT Manual',
+            'payment_mode' => ['required_unless:payment_status,Pledge', 'nullable', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'EFT Manual'])],
             'transaction_id' => 'nullable|string|max:100',
             'purpose' => 'nullable|string|max:255',
             'remarks' => 'nullable|string|max:2000',
@@ -1887,7 +1887,7 @@ class DonationController extends Controller
             // EFT Terminal charge flow, so there's no gateway ledger row to link it to.
             // Not required when payment_status is Pledge — a pledge is just a donor's
             // commitment to pay later, with no method chosen yet.
-            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank,EFT Terminal,EFT Manual',
+            'payment_method' => ['required_unless:payment_status,Pledge', 'nullable', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual'])],
             'transaction_id' => 'nullable|string|max:100',
             // Bank/cheque details are a convenience field, not a requirement — an admin
             // recording a donation from a bank statement or receipt may not have every
@@ -1993,7 +1993,7 @@ class DonationController extends Controller
         $validated = $request->validate([
             'event_id' => 'nullable|exists:events,event_id',
             'amount' => 'required|numeric|min:1',
-            'payment_mode' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank Transfer,Cheque,EFT Terminal,EFT Manual,Stripe',
+            'payment_mode' => ['required_unless:payment_status,Pledge', 'nullable', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'EFT Manual', 'Stripe'])],
             'payment_status' => 'required|string|in:Paid,Pending,Partially Paid,Pledge,Cancelled,Failed,Refunded',
             'transaction_id' => 'nullable|string|max:100',
             'purpose' => 'nullable|string|max:255',
@@ -2142,7 +2142,7 @@ class DonationController extends Controller
             'amount' => 'required|numeric|min:1',
             'purpose' => 'required|string|max:100',
             'purpose_details' => 'nullable|string|max:2000',
-            'payment_method' => 'required_unless:payment_status,Pledge|nullable|string|in:Cash,Bank,EFT Terminal,EFT Manual,Stripe',
+            'payment_method' => ['required_unless:payment_status,Pledge', 'nullable', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'])],
             'payment_status' => 'required|string|in:Paid,Pending,Partially Paid,Pledge,Cancelled,Failed,Refunded',
             'transaction_id' => 'nullable|string|max:100',
             'donation_date' => 'required|date',
@@ -2488,7 +2488,7 @@ class DonationController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:Cash,Bank,EFT Manual,Stripe',
+            'payment_method' => ['required', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank', 'EFT Manual', 'Stripe'])],
             'payment_status' => 'required|string|in:Pending,Completed',
             'transaction_id' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:2000',
@@ -2538,7 +2538,7 @@ class DonationController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:Cash,Bank Transfer,Cheque,EFT Manual,Stripe',
+            'payment_method' => ['required', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank Transfer', 'Cheque', 'EFT Manual', 'Stripe'])],
             'payment_status' => 'required|string|in:Pending,Completed',
             'transaction_id' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:2000',
@@ -2596,7 +2596,7 @@ class DonationController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:Cash,Bank,EFT Terminal,EFT Manual,Stripe',
+            'payment_method' => ['required', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'])],
             'payment_status' => 'required|string|in:Pending,Completed',
             'transaction_id' => 'nullable|string|max:100',
             // Set only for an EFT Terminal payment via Linkly — links this payment back to

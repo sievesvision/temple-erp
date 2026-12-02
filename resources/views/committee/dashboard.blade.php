@@ -6,31 +6,31 @@
 <style>
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
     }
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
     .stat-card {
         background: white;
-        border-radius: 20px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         padding: 28px;
         text-decoration: none;
@@ -42,16 +42,16 @@
     }
     .stat-card i {
         font-size: 1.8rem;
-        color: #b8863a;
+        color: #2563eb;
     }
     .stat-card .value {
         font-size: 1.6rem;
         font-weight: 700;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 10px 0 4px;
     }
     .stat-card .label {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.9rem;
     }
 </style>

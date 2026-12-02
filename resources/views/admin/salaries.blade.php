@@ -6,47 +6,47 @@
 <style>
     .salary-card {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         margin-bottom: 24px;
     }
     .btn-gold {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
-        box-shadow: 0 6px 12px rgba(184, 134, 58, 0.2);
+        box-shadow: 0 6px 12px rgba(37, 99, 235, 0.2);
         font-weight: 600;
         transition: all 0.2s;
     }
     .btn-gold:hover {
-        background: linear-gradient(135deg, #a3722f, #bf8f4a);
+        background: linear-gradient(135deg, #1d4ed8, #2563eb);
         color: white;
         transform: translateY(-1px);
-        box-shadow: 0 8px 16px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 16px rgba(37, 99, 235, 0.3);
     }
     .nav-tabs .nav-link {
         border-radius: 12px 12px 0 0;
-        color: #7b6b5a;
+        color: #475569;
         font-weight: 500;
         border: none;
         padding: 12px 20px;
     }
     .nav-tabs .nav-link.active {
-        color: #b8863a;
-        border-bottom: 3px solid #b8863a;
+        color: #2563eb;
+        border-bottom: 3px solid #2563eb;
         font-weight: 600;
         background: transparent;
     }
     .table-responsive {
-        border-radius: 16px;
+        border-radius: 12px;
         overflow: hidden;
-        border: 1px solid #f0ece6;
+        border: 1px solid #e2e8f0;
     }
     .table th {
-        background-color: #faf6f0;
-        color: #7b6b5a;
+        background-color: #eff6ff;
+        color: #475569;
         font-size: 0.85rem;
         text-transform: uppercase;
         font-weight: 600;

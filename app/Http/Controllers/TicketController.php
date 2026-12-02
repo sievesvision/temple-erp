@@ -402,13 +402,15 @@ class TicketController extends Controller
         // Setting donations elsewhere use — null means "inherit that global list" (the
         // POS page's original behaviour, unchanged).
         $override = $this->ticketPaymentMethodsOverride();
-        $basePaymentMethods = $override ?? json_decode(\App\Models\Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
+        $basePaymentMethods = \App\Services\PaymentMethods::within($override);
         // EFT Terminal is offered on the ticket POS page whenever it's paired, the same way the
         // donation POS page offers it — not gated behind the global enabled_payment_methods
         // list (which predates EFT Terminal and is about the *manual* Log Donation forms).
+        // Card stays on offer unless Settings › Payment methods has switched it off.
+        $cardOn = !\App\Services\PaymentMethods::configured() || \App\Services\PaymentMethods::isEnabled('EFT Terminal');
         $paymentMethods = array_values(array_unique(array_merge(
             array_intersect($basePaymentMethods, ['Cash', 'Bank Transfer']),
-            ['EFT Terminal']
+            $cardOn ? ['EFT Terminal'] : []
         )));
         $temple = \App\Models\Setting::templeBranding();
 
@@ -539,7 +541,7 @@ class TicketController extends Controller
             'email' => 'nullable|email|max:255',
             'mobile' => 'nullable|string|max:20',
             'cart_json' => 'required|string',
-            'payment_method' => 'required|string|in:Cash,Bank Transfer',
+            'payment_method' => ['required', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank Transfer'])],
         ]);
 
         $cart = $this->decodeCart($validated['cart_json']);

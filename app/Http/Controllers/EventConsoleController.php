@@ -144,16 +144,11 @@ class EventConsoleController extends Controller
             ->orderBy('users.name')
             ->get();
 
-        $enabledPaymentMethods = json_decode(Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
-        // The global baseline includes Stripe only when it's globally enabled — Stripe isn't
-        // part of the enabled_payment_methods array itself, it's its own toggle.
-        $globalPaymentMethods = $enabledPaymentMethods;
-        if ((bool) Setting::get('stripe_enabled', true)) {
-            $globalPaymentMethods[] = 'Stripe';
-        }
-        // An event's own override (if set in Settings) replaces the global list entirely for
-        // this event's Quick Entry payment method choices — e.g. disabling Stripe just here.
-        $effectivePaymentMethods = $event->paymentMethodsOverride() ?? $globalPaymentMethods;
+        // Settings › Payment methods is the one list (App\Services\PaymentMethods); an
+        // event's own list can only narrow it — a method switched off globally is gone here too.
+        $enabledPaymentMethods = \App\Services\PaymentMethods::offline();
+        $globalPaymentMethods = \App\Services\PaymentMethods::enabled();
+        $effectivePaymentMethods = \App\Services\PaymentMethods::within($event->paymentMethodsOverride());
 
         // Other events this user can switch to from the topbar — Admin/Committee see every
         // event, an Event Coordinator only the ones they're assigned to.

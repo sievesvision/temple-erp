@@ -6,10 +6,10 @@
 <style>
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         display: flex;
         justify-content: space-between;
@@ -20,24 +20,24 @@
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
     .btn-add {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 28px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
         display: inline-flex;
@@ -47,50 +47,50 @@
     }
     .btn-add:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
         color: white;
     }
     .table-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         overflow: hidden;
     }
     .table-card .card-header {
         background: transparent;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding: 18px 24px;
         font-weight: 600;
         font-size: 1.05rem;
-        color: #2d1f0e;
+        color: #0f172a;
     }
     .table-card .table thead th {
         font-weight: 600;
-        color: #5a4e3e;
-        border-bottom: 2px solid #f0ece6;
+        color: #334155;
+        border-bottom: 2px solid #e2e8f0;
         padding: 14px 16px;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .table-card .table tbody td {
         padding: 14px 16px;
-        border-bottom: 1px solid #f5f0ea;
-        color: #1e1e2a;
+        border-bottom: 1px solid #eff6ff;
+        color: #0f172a;
         font-weight: 500;
         vertical-align: middle;
     }
     .table-card .table tbody tr:hover {
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .btn-action-edit {
-        background: rgba(184, 134, 58, 0.1);
-        color: #b8863a;
+        background: rgba(37, 99, 235, 0.1);
+        color: #2563eb;
         border: none;
         padding: 6px 14px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.75rem;
         transition: 0.2s;
@@ -100,7 +100,7 @@
         gap: 4px;
     }
     .btn-action-edit:hover {
-        background: #b8863a;
+        background: #2563eb;
         color: white;
     }
     .btn-action-delete {
@@ -108,7 +108,7 @@
         color: #dc3545;
         border: none;
         padding: 6px 14px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.75rem;
         transition: 0.2s;
@@ -125,7 +125,7 @@
         color: #2a6fdb;
         border: none;
         padding: 6px 14px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.75rem;
         transition: 0.2s;
@@ -140,49 +140,49 @@
     }
     /* DataTables customization */
     .dataTables_wrapper .dataTables_filter input {
-        border-radius: 40px;
+        border-radius: 8px;
         padding: 8px 20px;
         border: 1px solid #e5e7eb;
-        background: #faf8f5;
+        background: #f8fafc;
         font-family: 'Inter', sans-serif;
     }
     .dataTables_wrapper .dataTables_filter input:focus {
-        border-color: #b8863a;
-        box-shadow: 0 0 0 3px rgba(184, 134, 58, 0.1);
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
         outline: none;
     }
     .dataTables_wrapper .dataTables_length select {
-        border-radius: 40px;
+        border-radius: 8px;
         padding: 6px 12px;
         border: 1px solid #e5e7eb;
-        background: #faf8f5;
+        background: #f8fafc;
         font-family: 'Inter', sans-serif;
     }
     .dataTables_wrapper .dataTables_paginate .paginate_button {
-        border-radius: 40px !important;
+        border-radius: 8px !important;
         padding: 6px 16px !important;
         margin: 0 2px !important;
         border: 1px solid #e5e7eb !important;
         font-family: 'Inter', sans-serif;
     }
     .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-        background: linear-gradient(135deg, #b8863a, #d4a05a) !important;
+        background: linear-gradient(135deg, #2563eb, #3b82f6) !important;
         color: white !important;
-        border-color: #b8863a !important;
+        border-color: #2563eb !important;
     }
     .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-        background: #f3ebe0 !important;
-        border-color: #b8863a !important;
+        background: #eff6ff !important;
+        border-color: #2563eb !important;
     }
     .dataTables_wrapper .row:first-child {
         padding: 14px 20px;
-        background: #faf8f5;
-        border-bottom: 1px solid #f0ece6;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
     }
     .dataTables_wrapper .row:last-child {
         padding: 14px 20px;
-        background: #faf8f5;
-        border-top: 1px solid #f0ece6;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
     }
 </style>
 @endsection
@@ -255,7 +255,7 @@
                     <td>{{ $s->name }}</td>
                     <td>{{ $s->email }}</td>
                     <td>{{ $s->mobile }}</td>
-                    <td><span class="badge px-3 py-2 rounded-pill" style="color: #ffffff; background-color: #b8863a;">{{ $s->designation }}</span></td>
+                    <td><span class="badge px-3 py-2 rounded-pill" style="color: #ffffff; background-color: #2563eb;">{{ $s->designation }}</span></td>
                     <td>{{ $temple['currency'] }} {{ number_format($s->salary, 2) }}</td>
                     <td>
                         <span class="badge rounded-pill px-3 py-2 bg-{{ $s->employment_status === 'Active' ? 'success' : ($s->employment_status === 'On Leave' ? 'info' : 'danger') }} bg-opacity-10 text-{{ $s->employment_status === 'Active' ? 'success' : ($s->employment_status === 'On Leave' ? 'info' : 'danger') }}">
@@ -380,7 +380,7 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" data-bs-dismiss="modal" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Close</button>
+                    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" data-bs-dismiss="modal" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Close</button>
                 </div>
             </div>
         </div>
@@ -472,8 +472,8 @@
                         </div>
                     </div>
                     <div class="modal-footer border-0 pt-0">
-                        <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                        <button type="submit" class="btn btn-warning rounded-pill px-4 text-white fw-bold" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Save Changes</button>
+                        <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                        <button type="submit" class="btn btn-warning rounded-pill px-4 text-white fw-bold" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Save Changes</button>
                     </div>
                 </form>
             </div>
@@ -485,7 +485,7 @@
 @if(session('success_user_created'))
 <div class="modal fade" id="testingUserModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4" style="background: #fdfbf7; border: 1px solid #b8863a !important;">
+        <div class="modal-content border-0 shadow-lg rounded-4" style="background: #eff6ff; border: 1px solid #2563eb !important;">
             <div class="modal-header border-0 pb-0 text-center d-block">
                 <span class="fs-1">✨</span>
                 <h4 class="modal-title fw-bold text-success mt-2">User Created (Testing Mode)</h4>
@@ -512,7 +512,7 @@
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0 justify-content-center">
-                <button type="button" class="btn btn-warning rounded-pill px-4 text-white fw-bold" data-bs-dismiss="modal" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Close</button>
+                <button type="button" class="btn btn-warning rounded-pill px-4 text-white fw-bold" data-bs-dismiss="modal" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Close</button>
             </div>
         </div>
     </div>

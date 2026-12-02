@@ -122,7 +122,7 @@
                 `
                 : `
                     <div class="chat-footer-staff justify-content-center bg-light border-top py-3 px-4">
-                        <div class="alert alert-secondary text-center w-100 mb-0 py-2 small" style="border-radius: 20px; color: #5c3c10; background-color: #fcf8e3; border: 1px solid #faebcc;">
+                        <div class="alert alert-secondary text-center w-100 mb-0 py-2 small" style="border-radius: 12px; color: #334155; background-color: #fcf8e3; border: 1px solid #faebcc;">
                             <i class="bi bi-lock-fill me-1"></i> This conversation has been completed and is now read-only.
                         </div>
                     </div>

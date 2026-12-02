@@ -2,10 +2,6 @@
 
 @section('title', 'Admin Dashboard')
 
-@push('admin-ui')
-<link href="{{ asset('css/admin-ui.css') }}?v={{ @filemtime(public_path('css/admin-ui.css')) }}" rel="stylesheet">
-@endpush
-
 @section('content')
 @if(in_array($tab, ['chats', 'prev_chats'], true))
     @include('admin.dashboard.chats')
@@ -409,8 +405,8 @@
     Chart.defaults.font.family = font;
     Chart.defaults.color = '#78716c';
 
-    const methodColour = { 'Cash': '#16a34a', 'EFT Terminal': '#2563eb', 'Bank Transfer': '#b8863a', 'Stripe': '#7c3aed', 'Cheque': '#0d9488', 'Other': '#a8a29e' };
-    const palette = ['#b8863a', '#2563eb', '#0d9488', '#7c3aed', '#db2777', '#16a34a', '#78716c'];
+    const methodColour = { 'Cash': '#16a34a', 'EFT Terminal': '#2563eb', 'Bank Transfer': '#0ea5e9', 'Stripe': '#7c3aed', 'Cheque': '#0d9488', 'Other': '#a8a29e' };
+    const palette = ['#2563eb', '#0ea5e9', '#0d9488', '#7c3aed', '#db2777', '#16a34a', '#78716c'];
 
     const trendEl = document.getElementById('chTrend');
     if (trendEl) {

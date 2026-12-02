@@ -2,10 +2,6 @@
 
 @section('title', 'Transactions')
 
-@push('admin-ui')
-<link href="{{ asset('css/admin-ui.css') }}?v={{ @filemtime(public_path('css/admin-ui.css')) }}" rel="stylesheet">
-@endpush
-
 @section('page-css')
 <style>
     .tx-filters { display: flex; flex-direction: column; gap: 12px; }
@@ -128,7 +124,7 @@
             </select>
             <select name="payment_method" class="form-select" aria-label="Payment method">
                 <option value="">Any method</option>
-                @foreach(['Cash', 'EFT Terminal', 'Bank Transfer', 'Stripe', 'Cheque'] as $m)
+                @foreach(\App\Services\PaymentMethods::enabled() as $m)
                     <option value="{{ $m }}" @selected($filters['payment_method'] === $m)>{{ \App\Services\TransactionReport::methodLabel($m) }}</option>
                 @endforeach
             </select>
@@ -377,8 +373,8 @@
 <script src="{{ asset('vendor/chartjs/chart.min.js') }}"></script>
 <script>
 (function () {
-    const accent = '#b8863a';
-    const palette = ['#b8863a', '#2563eb', '#0d9488', '#7c3aed', '#db2777', '#16a34a', '#78716c'];
+    const accent = '#2563eb';
+    const palette = ['#2563eb', '#0ea5e9', '#0d9488', '#7c3aed', '#db2777', '#16a34a', '#78716c'];
     const cur = @json(($temple['currency'] ?? 'AUD') === 'AUD' ? '$' : ($temple['currency'] . ' '));
     const fmt = v => cur + Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
     if (typeof Chart !== 'undefined') {
@@ -391,7 +387,7 @@
 
     add('trendChart', {
         type: 'line',
-        data: { labels: @json($charts['trend_labels']), datasets: [{ label: 'Received', data: @json($charts['trend_values']), borderColor: accent, backgroundColor: 'rgba(184,134,58,0.12)', fill: true, tension: 0.35, pointRadius: 2 }] },
+        data: { labels: @json($charts['trend_labels']), datasets: [{ label: 'Received', data: @json($charts['trend_values']), borderColor: accent, backgroundColor: 'rgba(37,99,235,0.10)', fill: true, tension: 0.35, pointRadius: 2 }] },
         options: { plugins: { legend: { display: false }, tooltip: money }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#f2ede6' }, ticks: { callback: v => fmt(v), maxTicksLimit: 5 } } } },
     });
     const sources = @json($charts['top_sources']);

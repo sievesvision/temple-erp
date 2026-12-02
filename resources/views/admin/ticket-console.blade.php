@@ -809,7 +809,7 @@
                                     <label class="form-check-label" for="useGlobalPaymentMethods">Use global payment settings</label>
                                 </div>
                                 <div id="ticketPaymentMethodChoices" style="{{ $ticketPaymentMethodsOverride === null ? 'display:none;' : '' }}">
-                                    @foreach(['Cash', 'Bank Transfer'] as $method)
+                                    @foreach(array_intersect(['Cash', 'Bank Transfer'], \App\Services\PaymentMethods::offline()) as $method)
                                     <div class="form-check">
                                         <input type="checkbox" class="form-check-input" name="payment_methods[]" value="{{ $method }}" id="pm_{{ \Illuminate\Support\Str::slug($method) }}" {{ in_array($method, $ticketPaymentMethodsOverride ?? [], true) ? 'checked' : '' }}>
                                         <label class="form-check-label" for="pm_{{ \Illuminate\Support\Str::slug($method) }}">{{ $method }}</label>

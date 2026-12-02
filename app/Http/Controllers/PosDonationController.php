@@ -69,12 +69,11 @@ class PosDonationController extends Controller
             'allow_quantity' => (bool) $o->allow_quantity,
         ])->values();
 
-        $enabledPaymentMethods = json_decode(Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
-        $globalPaymentMethods = $enabledPaymentMethods;
-        if ((bool) Setting::get('stripe_enabled', true)) {
-            $globalPaymentMethods[] = 'Stripe';
-        }
-        $effectivePaymentMethods = $event->paymentMethodsOverride() ?? $globalPaymentMethods;
+        // Settings › Payment methods is the one list (App\Services\PaymentMethods); an
+        // event's own list can only narrow it — a method switched off globally is gone here too.
+        $enabledPaymentMethods = \App\Services\PaymentMethods::offline();
+        $globalPaymentMethods = \App\Services\PaymentMethods::enabled();
+        $effectivePaymentMethods = \App\Services\PaymentMethods::within($event->paymentMethodsOverride());
 
         // A "Switch Event" list for a coordinator assigned to more than one event — Admin/
         // Committee see every event, matching the console's own topbar dropdown.

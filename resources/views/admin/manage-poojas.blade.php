@@ -6,10 +6,10 @@
 <style>
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         display: flex;
         justify-content: space-between;
@@ -17,14 +17,14 @@
         flex-wrap: wrap;
         gap: 16px;
     }
-    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #2d1f0e; margin: 0; }
-    .page-header h1 i { color: #b8863a; margin-right: 12px; }
-    .page-header .subtitle { color: #7b6b5a; font-size: 0.95rem; margin-top: 4px; }
+    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #0f172a; margin: 0; }
+    .page-header h1 i { color: #2563eb; margin-right: 12px; }
+    .page-header .subtitle { color: #475569; font-size: 0.95rem; margin-top: 4px; }
 
     .table-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         overflow: hidden;
         padding: 0;
@@ -32,11 +32,11 @@
     }
     .table-card .card-header {
         background: transparent;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding: 18px 24px;
         font-weight: 700;
         font-size: 1.05rem;
-        color: #2d1f0e;
+        color: #0f172a;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -44,9 +44,9 @@
         gap: 12px;
     }
     .table-card .card-header .count-badge {
-        background: #f5f0ea;
-        color: #7b6b5a;
-        border-radius: 40px;
+        background: #eff6ff;
+        color: #475569;
+        border-radius: 8px;
         padding: 2px 12px;
         font-size: 0.78rem;
         font-weight: 700;
@@ -55,29 +55,29 @@
     .table-card .table { margin: 0; }
     .table-card .table thead th {
         font-weight: 600;
-        color: #5a4e3e;
-        border-bottom: 2px solid #f0ece6;
+        color: #334155;
+        border-bottom: 2px solid #e2e8f0;
         padding: 14px 16px;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .table-card .table tbody td {
         padding: 12px 16px;
-        border-bottom: 1px solid #f5f0ea;
-        color: #1e1e2a;
+        border-bottom: 1px solid #eff6ff;
+        color: #0f172a;
         font-weight: 500;
         vertical-align: top;
     }
-    .pooja-desc { color: #7b6b5a; font-size: 0.82rem; max-width: 420px; }
-    .badge-status { padding: 5px 14px; border-radius: 40px; font-weight: 600; font-size: 0.72rem; }
+    .pooja-desc { color: #475569; font-size: 0.82rem; max-width: 420px; }
+    .badge-status { padding: 5px 14px; border-radius: 8px; font-weight: 600; font-size: 0.72rem; }
     .badge-status.active { background: #d1fae5; color: #065f46; }
     .badge-status.inactive { background: #fee2e2; color: #991b1b; }
 
     .btn-action {
         padding: 5px 11px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.72rem;
         margin: 2px;
@@ -87,26 +87,26 @@
     .btn-action.edit { background: #f3e8ff; color: #6b21a8; }
     .btn-action.delete { background: #fee2e2; color: #991b1b; }
 
-    .modal-content { border-radius: 20px; border: none; }
-    .modal-body label { font-weight: 600; font-size: 0.85rem; color: #5a4e3e; margin-bottom: 4px; }
+    .modal-content { border-radius: 12px; border: none; }
+    .modal-body label { font-weight: 600; font-size: 0.85rem; color: #334155; margin-bottom: 4px; }
 </style>
 @endsection
 
 @section('content')
 @if(session('success'))
-<div class="alert alert-success alert-dismissible fade show mx-4 mt-4 mb-0" style="background: #d1fae5; color: #065f46; border-left: 4px solid #059669; border-radius:16px;">
+<div class="alert alert-success alert-dismissible fade show mx-4 mt-4 mb-0" style="background: #d1fae5; color: #065f46; border-left: 4px solid #059669; border-radius:12px;">
     <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 @endif
 @if(session('error'))
-<div class="alert alert-danger alert-dismissible fade show mx-4 mt-4 mb-0" style="background: #fee2e2; color: #991b1b; border-left: 4px solid #dc3545; border-radius:16px;">
+<div class="alert alert-danger alert-dismissible fade show mx-4 mt-4 mb-0" style="background: #fee2e2; color: #991b1b; border-left: 4px solid #dc3545; border-radius:12px;">
     <i class="bi bi-exclamation-circle-fill me-2"></i>{{ session('error') }}
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 @endif
 @if($errors->any())
-<div class="alert alert-danger alert-dismissible fade show mx-4 mt-4 mb-0" style="background: #fee2e2; color: #991b1b; border-left: 4px solid #dc3545; border-radius:16px;">
+<div class="alert alert-danger alert-dismissible fade show mx-4 mt-4 mb-0" style="background: #fee2e2; color: #991b1b; border-left: 4px solid #dc3545; border-radius:12px;">
     <i class="bi bi-exclamation-circle-fill me-2"></i><strong>Please check the form:</strong>
     <ul class="mb-0 mt-1">@foreach($errors->all() as $m)<li>{{ $m }}</li>@endforeach</ul>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -162,7 +162,7 @@
     @forelse($grouped as $categoryName => $categoryPoojas)
     <div class="table-card">
         <div class="card-header">
-            <span><i class="bi bi-tags-fill me-2" style="color:#b8863a;"></i> {{ $categoryName }} <span class="count-badge">{{ $categoryPoojas->count() }}</span></span>
+            <span><i class="bi bi-tags-fill me-2" style="color:#2563eb;"></i> {{ $categoryName }} <span class="count-badge">{{ $categoryPoojas->count() }}</span></span>
         </div>
         <div style="overflow-x:auto;">
             <table class="table table-striped mb-0">

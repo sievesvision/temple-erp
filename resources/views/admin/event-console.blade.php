@@ -1781,7 +1781,7 @@
                                             </div>
                                             <div id="settingsPaymentMethodsList" style="{{ $eventMethodsOverride === null ? 'display:none;' : '' }}">
                                                 <div class="d-flex flex-wrap gap-3">
-                                                    @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $method)
+                                                    @foreach(\App\Services\PaymentMethods::enabled() as $method)
                                                     <div class="form-check">
                                                         <input type="checkbox" name="enabled_payment_methods[]" value="{{ $method }}" class="form-check-input" id="settingsMethod{{ strtolower(str_replace(' ', '', $method)) }}"
                                                             {{ in_array($method, $eventMethodsOverride ?? $globalPaymentMethods, true) ? 'checked' : '' }}>
@@ -2285,7 +2285,7 @@
                                         {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
                                              picking any real option here is required unless Payment Status stays Pledge. --}}
                                         <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
-                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $mode)
+                                        @foreach(\App\Services\PaymentMethods::options($row->payment_method, true) as $mode)
                                             <option value="{{ $mode }}" {{ $row->payment_method === $mode ? 'selected' : '' }}>{{ $mode }}</option>
                                         @endforeach
                                     </select>
@@ -2398,7 +2398,7 @@
                                         {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
                                              picking any real option here is required unless Payment Status stays Pledge. --}}
                                         <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
-                                        @foreach(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $method)
+                                        @foreach(\App\Services\PaymentMethods::guestOptions($row->payment_method, true) as $method)
                                             <option value="{{ $method }}" {{ $row->payment_method === $method ? 'selected' : '' }}>{{ $method }}</option>
                                         @endforeach
                                     </select>
@@ -2454,7 +2454,7 @@
                                     <label class="form-label fw-semibold">Payment Method</label>
                                     {{-- EFT Terminal excluded — see addGuestPayment()'s own docblock. --}}
                                     <select name="payment_method" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Manual', 'Stripe'] as $mode)
+                                        @foreach(\App\Services\PaymentMethods::options(null, true, ['EFT Terminal']) as $mode)
                                             <option value="{{ $mode }}">{{ $mode }}</option>
                                         @endforeach
                                     </select>
@@ -2507,7 +2507,7 @@
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Payment Method</label>
                                     <select name="payment_method" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'Bank', 'EFT Manual', 'Stripe'] as $method)
+                                        @foreach(\App\Services\PaymentMethods::guestOptions(null, true, ['EFT Terminal']) as $method)
                                             <option value="{{ $method }}">{{ $method }}</option>
                                         @endforeach
                                     </select>

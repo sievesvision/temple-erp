@@ -6,10 +6,10 @@
 <style>
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         display: flex;
         justify-content: space-between;
@@ -20,24 +20,24 @@
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
     .btn-add {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 24px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
         display: inline-flex;
@@ -47,15 +47,15 @@
     }
     .btn-add:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
         color: white;
     }
     .stat-card {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 22px 24px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         transition: transform 0.15s, box-shadow 0.2s;
         height: 100%;
         display: flex;
@@ -64,26 +64,26 @@
     }
     .stat-card:hover {
         transform: translateY(-2px);
-        box-shadow: 0 16px 32px rgba(184, 134, 58, 0.08);
+        box-shadow: 0 16px 32px rgba(37, 99, 235, 0.08);
     }
     .stat-card .stat-label {
         font-size: 0.85rem;
         text-transform: uppercase;
         letter-spacing: 0.3px;
-        color: #7b6b5a;
+        color: #475569;
         font-weight: 600;
     }
     .stat-card .stat-number {
         font-size: 2.2rem;
         font-weight: 700;
-        color: #1e1e2a;
+        color: #0f172a;
         letter-spacing: -0.5px;
         margin: 4px 0 0 0;
     }
     .stat-icon {
         width: 52px;
         height: 52px;
-        border-radius: 18px;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -91,7 +91,7 @@
         color: white;
     }
     .stat-icon.gold {
-        background: #b8863a;
+        background: #2563eb;
     }
     .stat-icon.blue {
         background: #2a6fdb;
@@ -104,57 +104,57 @@
     }
     .table-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         overflow: hidden;
         margin-bottom: 24px;
     }
     .table-card .card-header {
         background: transparent;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding: 18px 24px;
         font-weight: 600;
         font-size: 1.05rem;
-        color: #2d1f0e;
+        color: #0f172a;
     }
     .table-card .table thead th {
         font-weight: 600;
-        color: #5a4e3e;
-        border-bottom: 2px solid #f0ece6;
+        color: #334155;
+        border-bottom: 2px solid #e2e8f0;
         padding: 14px 16px;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .table-card .table tbody td {
         padding: 14px 16px;
-        border-bottom: 1px solid #f5f0ea;
-        color: #1e1e2a;
+        border-bottom: 1px solid #eff6ff;
+        color: #0f172a;
         font-weight: 500;
         vertical-align: middle;
     }
     .table-card .table tbody tr:hover {
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .nav-tabs .nav-link {
         border-radius: 12px 12px 0 0;
-        color: #7b6b5a;
+        color: #475569;
         font-weight: 500;
         border: none;
         padding: 12px 20px;
     }
     .nav-tabs .nav-link.active {
-        color: #b8863a;
-        border-bottom: 3px solid #b8863a;
+        color: #2563eb;
+        border-bottom: 3px solid #2563eb;
         font-weight: 600;
         background: transparent;
     }
     .btn-action-edit, .btn-action-delete, .btn-action-resend, .btn-action-approve, .btn-action-checkstatus {
         border: none;
         padding: 6px 12px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.72rem;
         transition: 0.2s;
@@ -165,11 +165,11 @@
         white-space: nowrap;
     }
     .btn-action-edit {
-        background: rgba(184, 134, 58, 0.1);
-        color: #b8863a;
+        background: rgba(37, 99, 235, 0.1);
+        color: #2563eb;
     }
     .btn-action-edit:hover {
-        background: #b8863a;
+        background: #2563eb;
         color: white;
     }
     .btn-action-delete {
@@ -201,7 +201,7 @@
         background: #1f9d6a;
         color: white;
         padding: 8px 16px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 700;
         font-size: 0.78rem;
         transition: 0.2s;
@@ -224,21 +224,21 @@
         color: white;
     }
     .quick-filter-btn {
-        background: #faf8f5;
-        border: 1px solid #f0ece6;
-        color: #7b6b5a;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
         font-weight: 600;
         font-size: 0.8rem;
         padding: 8px 18px;
-        border-radius: 40px;
+        border-radius: 8px;
         transition: 0.2s;
     }
     .quick-filter-btn:hover {
-        background: #f0ece6;
-        color: #5a4e3e;
+        background: #e2e8f0;
+        color: #334155;
     }
     .quick-filter-btn.active {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border-color: transparent;
     }
@@ -248,26 +248,26 @@
         justify-content: space-between;
         gap: 10px;
         padding: 10px 12px;
-        border: 1px solid #f0ece6;
+        border: 1px solid #e2e8f0;
         border-radius: 12px;
         margin-bottom: 8px;
         cursor: pointer;
     }
     .donation-tier-option.selected {
-        border-color: #b8863a;
-        background: #fdf9f2;
+        border-color: #2563eb;
+        background: #eff6ff;
     }
     .option-chip {
-        background: #faf5eb;
-        border: 1px solid #f0ece6;
-        color: #7b6b5a;
+        background: #eff6ff;
+        border: 1px solid #e2e8f0;
+        color: #475569;
         font-size: 0.75rem;
         padding: 4px 12px;
-        border-radius: 40px;
+        border-radius: 8px;
         cursor: pointer;
     }
     .option-chip:hover {
-        background: #b8863a;
+        background: #2563eb;
         color: white;
         border-color: transparent;
     }
@@ -462,7 +462,7 @@
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold">Payment Mode</label>
                                         <select name="payment_mode" class="form-select rounded-3" required>
-                                            @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $mode)
+                                            @foreach(\App\Services\PaymentMethods::options($d->payment_method) as $mode)
                                                 <option value="{{ $mode }}" {{ $d->payment_method === $mode ? 'selected' : '' }}>{{ $mode }}</option>
                                             @endforeach
                                         </select>
@@ -501,8 +501,8 @@
                                 </div>
                             </div>
                             <div class="modal-footer border-0 pt-0">
-                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                                <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Save Changes</button>
+                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                                <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Save Changes</button>
                             </div>
                         </form>
                     </div>
@@ -574,7 +574,7 @@
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold">Payment Method</label>
                                         <select name="payment_method" class="form-select rounded-3" required>
-                                            @foreach(['Cash', 'Bank', 'EFT Terminal', 'Stripe'] as $method)
+                                            @foreach(\App\Services\PaymentMethods::guestOptions($g->payment_method) as $method)
                                                 <option value="{{ $method }}" {{ $g->payment_method === $method ? 'selected' : '' }}>{{ $method }}</option>
                                             @endforeach
                                         </select>
@@ -594,7 +594,7 @@
                                 </div>
                             </div>
                             <div class="modal-footer border-0 pt-0">
-                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
+                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
                                 <button type="submit" class="btn btn-primary text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2a6fdb, #548ee8); border:none;">Save Changes</button>
                             </div>
                         </form>
@@ -876,8 +876,8 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Record Donation</button>
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Record Donation</button>
                 </div>
             </form>
         </div>
@@ -950,7 +950,7 @@
                         $guestPaymentOptions = [];
                         if (in_array('Cash', $enabledPaymentMethods)) { $guestPaymentOptions['Cash'] = 'Cash'; }
                         if (in_array('Bank Transfer', $enabledPaymentMethods) || in_array('Cheque', $enabledPaymentMethods)) {
-                            $guestPaymentOptions['Bank'] = 'Bank Transfer / Cheque';
+                            $guestPaymentOptions['Bank'] = in_array('Cheque', $enabledPaymentMethods) && in_array('Bank Transfer', $enabledPaymentMethods) ? 'Bank Transfer / Cheque' : (in_array('Bank Transfer', $enabledPaymentMethods) ? 'Bank Transfer' : 'Cheque');
                         }
                     @endphp
                     <div class="mb-3">
@@ -995,7 +995,7 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
                     <button type="submit" class="btn btn-primary text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2a6fdb, #548ee8); border:none;">Record Donation</button>
                 </div>
             </form>
