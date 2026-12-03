@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Manage Donations')
+@section('title', 'Donations')
 
 @section('page-css')
 <style>
@@ -412,7 +412,7 @@
 @php $generalCount = $allDonations->whereNull('event_id')->count(); @endphp
 <nav class="adm-tabs" role="tablist" aria-label="Donation views" id="donationViews">
     <button type="button" class="is-active" data-view="all" data-pane="all-donations-pane"><i class="bi bi-wallet2"></i>All donations <span class="adm-tabs__count">{{ number_format($allDonations->count()) }}</span></button>
-    <button type="button" data-view="events" data-pane="event-summary-pane"><i class="bi bi-stars"></i>Event donations <span class="adm-tabs__count">{{ number_format($allDonations->count() - $generalCount) }}</span></button>
+    <button type="button" data-view="events" data-pane="all-donations-pane"><i class="bi bi-stars"></i>Event donations <span class="adm-tabs__count">{{ number_format($allDonations->count() - $generalCount) }}</span></button>
     <button type="button" data-view="general" data-pane="all-donations-pane"><i class="bi bi-bank"></i>General donations <span class="adm-tabs__count">{{ number_format($generalCount) }}</span></button>
     @if($ehundiDonations->isNotEmpty())
     <button type="button" data-view="ehundi" data-pane="ehundi-pane"><i class="bi bi-coin"></i>e-Hundi <span class="adm-tabs__count">{{ number_format($ehundiDonations->count()) }}</span></button>
@@ -422,6 +422,13 @@
 <div id="donationTabsContent">
         <!-- All Donations Pane -->
         <div class="adm-pane is-active" id="all-donations-pane" role="tabpanel">
+            <nav class="adm-pills" id="eventPills" aria-label="Events" hidden>
+                <button type="button" class="is-active" data-event-id="">All events <span>{{ number_format($eventSummary->sum('donation_count')) }}</span></button>
+                @foreach($eventSummary as $ev)
+                <button type="button" data-event-id="{{ $ev->event_id }}">{{ $ev->event_name }} <span>{{ $dMoney($ev->paid_total) }}</span></button>
+                @endforeach
+            </nav>
+            <div class="adm-stack" id="donationList">
             <div class="adm-toolbar" id="donationFilters">
                 <label class="adm-filter"><span>Donor</span>
                     <select data-filter="type" aria-label="Donor type">
@@ -430,7 +437,7 @@
                         <option value="guest">Guests / walk-ins</option>
                     </select>
                 </label>
-                <label class="adm-filter" data-hide-in="general"><span>Event</span>
+                <label class="adm-filter" data-hide-in="general events"><span>Event</span>
                     <select data-filter="event" aria-label="Event">
                         <option value="">Any event or none</option>
                         @foreach($eventSummary as $ev)
@@ -474,37 +481,86 @@
                 </label>
                 <a href="#" class="adm-clear" data-clear-filters hidden><i class="bi bi-x-circle me-1"></i>Clear filters</a>
             </div>
-            <div class="dash-card dash-card--flush"><div class="table-responsive">
-                <table class="table align-middle" id="allDonationsTable">
+            <article class="dash-card dash-card--flush">
+                <div class="dash-table-wrap">
+                <table class="dash-table" id="allDonationsTable">
                     <thead>
                         <tr>
-                            <th>Type</th>
-                            <th>ID</th>
-                            <th>Name</th>
-                            <th>Contact</th>
-                            <th>Amount</th>
-                            <th>Event / Purpose</th>
-                            <th>Payment Method</th>
-                            <th>Transaction ID</th>
                             <th>Date</th>
+                            <th>Donor</th>
+                            <th>Event / purpose</th>
+                            <th>Method</th>
+                            <th class="num">Amount</th>
                             <th>Status</th>
-                            <th class="text-end">Actions</th>
+                            <th class="dash-col-actions"><span class="visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($allDonations as $row)
+                        @foreach($allDonations as $row)
                             @include('admin.partials.donation-row', ['row' => $row])
-                        @empty
-                        <tr>
-                            <td colspan="11" class="text-center text-muted py-5">
-                                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
-                                No donations found.
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
-            </div></div>
+                </div>
+            </article>
+            </div>
+
+            {{-- One event (picked from the pills): its figures and one column per donation option. --}}
+            @foreach($eventSummary as $ev)
+            @php $eventOptions = $eventOptionsByEventId[$ev->event_id] ?? collect(); @endphp
+            <div class="adm-stack event-content-pane" id="event-detail-pane-{{ $ev->event_id }}" hidden>
+                <article class="dash-card dash-card--flush">
+                    <header class="dash-card__head">
+                        <div>
+                            <h2><i class="bi bi-stars"></i> {{ $ev->event_name }}</h2>
+                            <span class="dash-card__hint">{{ number_format($ev->donation_count) }} donations · Received <strong>{{ $dMoney2($ev->paid_total) }}</strong>@if($ev->owed_total > 0) · Owed {{ $dMoney2($ev->owed_total) }}@endif @if($ev->pending_total > 0) · Pending {{ $dMoney2($ev->pending_total) }}@endif</span>
+                        </div>
+                        <div class="dash-card__actions">
+                            @if($canAddDonation)
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openDonationModalForEvent('devotee', {{ $ev->event_id }})"><i class="bi bi-plus-lg me-1"></i>Devotee donation</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openDonationModalForEvent('guest', {{ $ev->event_id }})"><i class="bi bi-plus-lg me-1"></i>Guest donation</button>
+                            @endif
+                            <a href="{{ route('admin.donations.export', ['event_id' => $ev->event_id]) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i>Export</a>
+                        </div>
+                    </header>
+                    <div class="dash-table-wrap">
+                        <table class="dash-table" data-event-table>
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Donor</th>
+                                    @foreach($eventOptions as $opt)
+                                        <th class="num">{{ $opt->label }}</th>
+                                    @endforeach
+                                    <th class="num">Other</th>
+                                    <th class="num">Total</th>
+                                    <th>Method</th>
+                                    <th>Status</th>
+                                    <th class="dash-col-actions"><span class="visually-hidden">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($eventDonationRows[$ev->event_id] ?? [] as $row)
+                                @php $c = collect([$row->email ?? null, $row->mobile ?? null])->filter()->implode(' · '); @endphp
+                                <tr>
+                                    <td class="text-nowrap" data-order="{{ $row->donation_date }} {{ $row->created_at }}">{{ date('j M Y', strtotime($row->donation_date)) }}<small class="dash-sub">{{ $row->display_id }}</small></td>
+                                    <td><span class="dash-strong">{{ $row->display_name ?: 'Anonymous' }}</span><small class="dash-sub">{{ $row->donation_type === 'devotee' ? 'Devotee' : 'Guest' }}@if($c) · {{ $c }}@endif</small></td>
+                                    @foreach($eventOptions as $opt)
+                                        <td class="num {{ ($row->option_amounts[$opt->id] ?? 0) > 0 ? '' : 'muted' }}" data-order="{{ $row->option_amounts[$opt->id] ?? 0 }}">{{ ($row->option_amounts[$opt->id] ?? 0) > 0 ? $dMoney2($row->option_amounts[$opt->id]) : '—' }}</td>
+                                    @endforeach
+                                    <td class="num {{ $row->other_amount > 0 ? '' : 'muted' }}" data-order="{{ $row->other_amount }}">{{ $row->other_amount > 0 ? $dMoney2($row->other_amount) : '—' }}</td>
+                                    <td class="num" data-order="{{ $row->amount }}"><strong>{{ $dMoney2($row->amount) }}</strong></td>
+                                    <td class="text-nowrap">{{ \App\Services\PaymentMethods::label($row->payment_method) }}</td>
+                                    <td><span class="dash-badge dash-badge--{{ ['Paid' => 'green', 'Pending' => 'amber', 'Partially Paid' => 'amber', 'Pledge' => 'violet', 'Cancelled' => 'slate', 'Failed' => 'red'][$row->payment_status] ?? 'slate' }}">{{ $row->payment_status === 'Partially Paid' ? 'Part paid' : $row->payment_status }}</span></td>
+                                    <td class="dash-col-actions">@include('admin.partials.donation-actions', ['row' => $row])</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </div>
+            @endforeach
 
             @if($canEditDonation)
             @foreach($devoteeDonations as $d)
@@ -688,188 +744,26 @@
 
         <!-- e-Hundi Offerings Pane -->
         <div class="adm-pane" id="ehundi-pane" role="tabpanel">
-            <div class="dash-card dash-card--flush table-responsive">
-                <table class="table align-middle">
-                    <thead>
-                        <tr>
-                            <th>Offering ID</th>
-                            <th>Donor Name</th>
-                            <th>Contact Details</th>
-                            <th>Amount</th>
-                            <th>Status</th>
-                            <th>Date / Time</th>
-                        </tr>
-                    </thead>
+            <article class="dash-card dash-card--flush">
+                <div class="dash-table-wrap">
+                <table class="dash-table" id="ehundiTable">
+                    <thead><tr><th>Date</th><th>Donor</th><th class="num">Amount</th><th>Status</th></tr></thead>
                     <tbody>
-                        @forelse($ehundiDonations as $eh)
+                        @foreach($ehundiDonations as $eh)
+                        @php $c = collect([$eh->email ?? null, $eh->mobile ?? null])->filter()->implode(' · '); @endphp
                         <tr>
-                            <td><strong>EH{{ str_pad($eh->id, 5, '0', STR_PAD_LEFT) }}</strong></td>
-                            <td>
-                                @if($eh->devotee_id)
-                                    <span class="fw-semibold text-dark">{{ $eh->devotee_name }}</span>
-                                    <span class="dash-badge dash-badge--blue ms-1">Devotee</span>
-                                @else
-                                    <span class="text-muted fst-italic">Anonymous Guest</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($eh->devotee_id)
-                                    <div class="small text-dark">{{ $eh->mobile ?? 'N/A' }}</div>
-                                    <div class="small text-muted">{{ $eh->email ?? 'N/A' }}</div>
-                                @else
-                                    <span class="text-muted">N/A</span>
-                                @endif
-                            </td>
-                            <td><span class="fw-bold">{{ $temple['currency'] }} {{ number_format($eh->amount, 2) }}</span></td>
+                            <td class="text-nowrap" data-order="{{ $eh->created_at }}">{{ date('j M Y, g:i a', strtotime($eh->created_at)) }}<small class="dash-sub">EH{{ str_pad($eh->id, 5, '0', STR_PAD_LEFT) }}</small></td>
+                            <td>@if($eh->devotee_id)<span class="dash-strong">{{ $eh->devotee_name }}</span><small class="dash-sub">Devotee{{ $c ? ' · ' . $c : '' }}</small>@else<span class="muted">Anonymous</span>@endif</td>
+                            <td class="num" data-order="{{ $eh->amount }}"><strong>{{ $dMoney2($eh->amount) }}</strong></td>
                             <td><span class="dash-badge dash-badge--green">{{ $eh->payment_status }}</span></td>
-                            <td>{{ date('d M Y h:i A', strtotime($eh->created_at)) }}</td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
-                                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
-                                No e-Hundi offerings recorded yet.
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
-            </div>
+                </div>
+            </article>
         </div>
 
-        <!-- Event Donations Pane -->
-        <div class="adm-pane" id="event-summary-pane" role="tabpanel">
-            <div class="adm-toolbar">
-                <nav class="adm-pills" id="eventPills" aria-label="Events">
-                    <button type="button" class="is-active" data-event-pane="event-overview-pane" data-event-id="">All events <span>{{ $eventSummary->count() }}</span></button>
-                    @foreach($eventSummary as $ev)
-                    <button type="button" data-event-pane="event-detail-pane-{{ $ev->event_id }}" data-event-id="{{ $ev->event_id }}">{{ $ev->event_name }} <span>{{ $dMoney($ev->paid_total) }}</span></button>
-                    @endforeach
-                </nav>
-                <span class="adm-toolbar__spacer"></span>
-                <a href="{{ route('admin.donations.export', ['fy' => $fy]) }}" id="eventExportBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i>Export this view</a>
-            </div>
-
-            <!-- All events: one row per event, the same figures as the summary at the top -->
-            <div class="event-content-pane dash-card dash-card--flush" id="event-overview-pane">
-                <div class="dash-table-wrap">
-                    <table class="dash-table">
-                        <thead>
-                            <tr><th>Event</th><th class="num">Donations</th><th class="num">Received</th><th class="num">Owed</th><th class="num">Pending</th></tr>
-                        </thead>
-                        <tbody>
-                            @forelse($eventSummary as $ev)
-                            <tr>
-                                <td><a href="#events" data-open-event="{{ $ev->event_id }}">{{ $ev->event_name }}</a></td>
-                                <td class="num">{{ number_format($ev->donation_count) }}</td>
-                                <td class="num"><strong>{{ $dMoney2($ev->paid_total) }}</strong></td>
-                                <td class="num {{ $ev->owed_total > 0 ? '' : 'muted' }}">{{ $ev->owed_total > 0 ? $dMoney2($ev->owed_total) : '—' }}</td>
-                                <td class="num {{ $ev->pending_total > 0 ? '' : 'muted' }}">{{ $ev->pending_total > 0 ? $dMoney2($ev->pending_total) : '—' }}</td>
-                            </tr>
-                            @empty
-                            <tr><td colspan="5" class="dash-empty"><i class="bi bi-inbox"></i> No event donations in {{ $yearName }}.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- One donation option per column, e.g. for Vinyagar Chathurthi: Sponsorship for
-                 a Conch / Participation in Homam / Donations each get their own column, with
-                 the amount that donor put toward that specific option. -->
-            @foreach($eventSummary as $ev)
-            @php $eventOptions = $eventOptionsByEventId[$ev->event_id] ?? collect(); @endphp
-            <div class="event-content-pane" id="event-detail-pane-{{ $ev->event_id }}" style="display:none;">
-                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                    <h5 class="fw-bold mb-0 text-dark">{{ $ev->event_name }}</h5>
-                    @if($canAddDonation)
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="openDonationModalForEvent('devotee', {{ $ev->event_id }})">
-                            <i class="bi bi-plus-lg me-1"></i>Devotee donation
-                        </button>
-                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="openDonationModalForEvent('guest', {{ $ev->event_id }})">
-                            <i class="bi bi-plus-lg me-1"></i>Guest donation
-                        </button>
-                    </div>
-                    @endif
-                </div>
-                <div class="table-responsive">
-                    <table class="table align-middle">
-                        <thead>
-                            <tr>
-                                <th>Type</th>
-                                <th>ID</th>
-                                <th>Name</th>
-                                <th>Contact</th>
-                                @foreach($eventOptions as $opt)
-                                    <th>{{ $opt->label }}</th>
-                                @endforeach
-                                <th>Other</th>
-                                <th>Total Amount</th>
-                                <th>Payment Method</th>
-                                <th>Transaction ID</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($eventDonationRows[$ev->event_id] ?? [] as $row)
-                            <tr>
-                                <td>
-                                    @if($row->donation_type === 'devotee')
-                                        <span class="dash-badge dash-badge--blue">Devotee</span>
-                                    @else
-                                        <span class="dash-badge dash-badge--slate">Guest</span>
-                                    @endif
-                                </td>
-                                <td><strong>{{ $row->display_id }}</strong></td>
-                                <td><span class="fw-semibold text-dark">{{ $row->display_name }}</span></td>
-                                <td>
-                                    <div class="small text-dark">{{ $row->mobile ?? 'No mobile' }}</div>
-                                    <div class="small text-muted">{{ $row->email ?? 'No email' }}</div>
-                                </td>
-                                @foreach($eventOptions as $opt)
-                                <td>
-                                    @if(($row->option_amounts[$opt->id] ?? 0) > 0)
-                                        <span class="fw-semibold text-success">{{ $temple['currency'] }} {{ number_format($row->option_amounts[$opt->id], 2) }}</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                </td>
-                                @endforeach
-                                <td>
-                                    @if($row->other_amount > 0)
-                                        <span class="fw-semibold text-dark">{{ $temple['currency'] }} {{ number_format($row->other_amount, 2) }}</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                </td>
-                                <td><span class="fw-bold">{{ $temple['currency'] }} {{ number_format($row->amount, 2) }}</span></td>
-                                <td>{{ \App\Services\PaymentMethods::label($row->payment_method) }}</td>
-                                <td><code class="small text-dark d-inline-block text-truncate" style="max-width: 110px;" title="{{ $row->transaction_id }}">{{ $row->transaction_id }}</code></td>
-                                <td>{{ date('d M Y', strtotime($row->donation_date)) }}</td>
-                                <td>
-                                    @php
-                                        $rowStatusColor = ['Paid' => 'green', 'Pending' => 'amber', 'Partially Paid' => 'amber', 'Pledge' => 'violet', 'Cancelled' => 'slate', 'Failed' => 'red'][$row->payment_status] ?? 'slate';
-                                    @endphp
-                                    <span class="dash-badge dash-badge--{{ $rowStatusColor }}">{{ $row->payment_status === 'Partially Paid' ? 'Part paid' : $row->payment_status }}</span>
-                                </td>
-                                <td class="text-end">
-                                    @include('admin.partials.donation-actions', ['row' => $row])
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="{{ 8 + $eventOptions->count() }}" class="text-center text-muted py-4">No donations recorded for this event yet.</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            @endforeach
-        </div>
 </div>
 </div>
 
@@ -1094,6 +988,7 @@
             const status = String(row.status || '');
             const method = String(row.method || '');
             if (state.view === 'general' && row.event) return false;
+            if (state.view === 'events' && !row.event) return false;
             if (state.type && row.type !== state.type) return false;
             if (state.event && String(row.event) !== state.event) return false;
             if (state.status === 'stripe-issues') {
@@ -1107,11 +1002,11 @@
         });
 
         const donationsTable = $('#allDonationsTable').DataTable({
-            pageLength: 25,
-            order: [],
-            language: { emptyTable: 'No donations found.', search: '', searchPlaceholder: 'Search name, email, mobile…' },
-            columnDefs: [{ orderable: false, targets: -1 }]
+            order: [[0, 'desc']],
+            columnDefs: [{ orderable: false, targets: -1 }],
+            language: { emptyTable: 'No donations in this year.', searchPlaceholder: 'Search donor, email, event, reference…' }
         });
+        $('#ehundiTable').DataTable({ order: [[0, 'desc']], language: { emptyTable: 'No e-Hundi offerings in this year.' } });
 
         const $filters = $('#donationFilters [data-filter]');
         const refresh = function () {
@@ -1143,12 +1038,32 @@
             document.querySelectorAll('#donationViews [data-view]').forEach(b => b.classList.toggle('is-active', b === btn));
             document.querySelectorAll('#donationTabsContent > .adm-pane').forEach(p => p.classList.toggle('is-active', p.id === btn.dataset.pane));
             state.view = view;
-            $('[data-hide-in="general"]').prop('hidden', view === 'general');
-            if (view === 'general') { $('#donationFilters [data-filter="event"]').val(''); }
+            $('[data-hide-in]').each(function () { $(this).prop('hidden', this.dataset.hideIn.split(' ').includes(view)); });
+            if (view !== 'all') { $('#donationFilters [data-filter="event"]').val(''); }
+            $('#eventPills').prop('hidden', view !== 'events');
+            showEvent('');
             refresh();
             history.replaceState(null, '', '#' + view);
         }
         document.querySelectorAll('#donationViews [data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+
+        // Event pills: "All events" is the list above (event donations only); an event shows
+        // its own table with a column per donation option.
+        function showEvent(id) {
+            id = String(id || '');
+            document.querySelectorAll('#eventPills [data-event-id]').forEach(p => p.classList.toggle('is-active', p.dataset.eventId === id));
+            $('#donationList').prop('hidden', id !== '');
+            document.querySelectorAll('.event-content-pane').forEach(function (pane) {
+                const on = pane.id === 'event-detail-pane-' + id;
+                pane.hidden = !on;
+                const table = pane.querySelector('table[data-event-table]');
+                if (on && table && !$.fn.dataTable.isDataTable(table)) {
+                    $(table).DataTable({ order: [[0, 'desc']], columnDefs: [{ orderable: false, targets: -1 }] });
+                }
+            });
+        }
+        window.showDonationEvent = showEvent;
+        document.querySelectorAll('#eventPills [data-event-id]').forEach(p => p.addEventListener('click', () => showEvent(p.dataset.eventId)));
         const initial = (location.hash || '').replace('#', '');
         if (initial && initial !== 'all') showView(initial);
     });
@@ -1329,39 +1244,17 @@
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
-    // Event donations tab: a pill per event switches between All events (one row per
-    // event) and that event's own donation table. Export follows the pill — the whole
-    // year from All events, or just that event (with its option columns).
-    const EVENT_EXPORT_BASE_URL = @json(route('admin.donations.export'));
 
-    document.addEventListener('DOMContentLoaded', function () {
-        const pills = document.querySelectorAll('#eventPills [data-event-pane]');
-        const exportBtn = document.getElementById('eventExportBtn');
-        const baseExport = exportBtn ? exportBtn.href : EVENT_EXPORT_BASE_URL;
-
-        function showEventPane(pill) {
-            pills.forEach(p => p.classList.toggle('is-active', p === pill));
-            document.querySelectorAll('.event-content-pane').forEach(p => { p.style.display = p.id === pill.dataset.eventPane ? 'block' : 'none'; });
-            const id = pill.dataset.eventId;
-            if (exportBtn) exportBtn.href = id ? (EVENT_EXPORT_BASE_URL + '?event_id=' + id) : baseExport;
-        }
-        pills.forEach(p => p.addEventListener('click', () => showEventPane(p)));
-
-        // Links in the summary tables: open the Event donations tab on that event's pill,
-        // or another view (General / e-Hundi).
-        document.addEventListener('click', function (e) {
-            const ev = e.target.closest('[data-open-event]');
-            const view = e.target.closest('[data-open-view]');
-            if (!ev && !view) return;
-            e.preventDefault();
-            const tab = document.querySelector('#donationViews [data-view="' + (ev ? 'events' : view.dataset.openView) + '"]');
-            if (tab) tab.click();
-            if (ev) {
-                const pill = document.querySelector('#eventPills [data-event-id="' + ev.dataset.openEvent + '"]');
-                if (pill) showEventPane(pill);
-            }
-            document.getElementById('donationViews').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
+    document.addEventListener('click', function (e) {
+        const ev = e.target.closest('[data-open-event]');
+        const view = e.target.closest('[data-open-view]');
+        if (!ev && !view) return;
+        e.preventDefault();
+        const tab = document.querySelector('#donationViews [data-view="' + (ev ? 'events' : view.dataset.openView) + '"]');
+        if (tab) tab.click();
+        if (ev && window.showDonationEvent) window.showDonationEvent(ev.dataset.openEvent);
+        document.getElementById('donationViews').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     });
 </script>
 @endsection

@@ -5,6 +5,11 @@
 @php
     [$navGroup, $navItem] = \App\Services\AdminNav::current();
     $pageTitle = trim(str_replace('Admin ', '', $__env->yieldContent('title', 'Dashboard')));
+    // Older pages say "Manage …" / "… Management"; the heading uses the sidebar's own name.
+    $pageTitle = [
+        'Salary Management' => 'Salaries', 'Role Management' => 'Roles', 'System Users' => 'Users',
+        'Audit Logs' => 'Audit log', 'Kiosk Devices' => 'Kiosks', 'QR Links' => 'QR links', 'Bookings' => 'Pooja bookings',
+    ][preg_replace('/^Manage\s+/', '', $pageTitle)] ?? preg_replace('/^Manage\s+/', '', $pageTitle);
     $user = Auth::user();
     $notifications = DB::table('notifications')->where('user_id', $user->id)->where('is_read', false)->orderBy('created_at', 'desc')->get();
     $totalNotifCount = $notifications->count();

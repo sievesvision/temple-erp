@@ -309,21 +309,6 @@
         <form class="adm-toolbar" method="get" action="{{ route($route) }}" data-autosubmit>
             <input type="hidden" name="fy" value="{{ $fy }}">
             <input type="hidden" name="tab" value="list">
-            @if($months)
-            <label class="adm-filter {{ $dates['month'] ? 'is-set' : '' }}"><span>Month</span>
-                <select name="month" aria-label="Month" data-month>
-                    <option value="">Whole year</option>
-                    @foreach(array_reverse($months, true) as $k => $v)
-                        <option value="{{ $k }}" @selected($dates['month'] === $k)>{{ $v }}</option>
-                    @endforeach
-                </select>
-            </label>
-            @endif
-            <label class="adm-filter {{ $dates['from'] || $dates['to'] ? 'is-set' : '' }}"><span>Dates</span>
-                <input type="date" name="from" value="{{ $dates['from'] }}" aria-label="From date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
-                <span class="adm-filter__to">to</span>
-                <input type="date" name="to" value="{{ $dates['to'] }}" aria-label="To date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
-            </label>
             @unless($isTickets)
             <label class="adm-filter {{ $list['type'] ? 'is-set' : '' }}"><span>Type</span>
                 <select name="type" aria-label="Type">
@@ -367,11 +352,26 @@
                     <option value="unknown" @selected($list['channel'] === 'unknown')>Not recorded</option>
                 </select>
             </label>
+            @if($months)
+            <label class="adm-filter {{ $dates['month'] ? 'is-set' : '' }}"><span>Month</span>
+                <select name="month" aria-label="Month" data-month>
+                    <option value="">Whole year</option>
+                    @foreach(array_reverse($months, true) as $k => $v)
+                        <option value="{{ $k }}" @selected($dates['month'] === $k)>{{ $v }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @endif
+            <label class="adm-filter {{ $dates['from'] || $dates['to'] ? 'is-set' : '' }}"><span>Dates</span>
+                <input type="date" name="from" value="{{ $dates['from'] }}" aria-label="From date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
+                <span class="adm-filter__to">to</span>
+                <input type="date" name="to" value="{{ $dates['to'] }}" aria-label="To date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
+            </label>
             @if($listQ)
                 <a class="adm-clear" href="{{ $url(['tab' => 'list']) }}"><i class="bi bi-x-circle me-1"></i>Clear filters</a>
             @endif
             <span class="adm-toolbar__spacer"></span>
-            <span class="adm-toolbar__note">@if($ledgerFilters['date_from']){{ $d($ledgerFilters['date_from']) }} – {{ $d($ledgerFilters['date_to']) }}@else All years @endif</span>
+            @if(array_filter($dates))<span class="adm-toolbar__note">Showing {{ $d($ledgerFilters['date_from']) }} – {{ $d($ledgerFilters['date_to']) }}</span>@endif
             <noscript><button type="submit" class="btn btn-primary btn-sm">Apply</button></noscript>
         </form>
 

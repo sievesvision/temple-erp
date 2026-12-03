@@ -69,6 +69,65 @@
 <script src="{{ asset('vendor/datatables/js/jquery.dataTables.min.js') }}"></script>
 <script src="{{ asset('vendor/datatables/js/dataTables.bootstrap5.min.js') }}"></script>
 <script>
+/* Every data table in the admin looks and works the same:
+     search   — first in the page's filter bar when the table has one, else a strip at the top
+     table
+     footer   — "1–25 of 191" · rows per page · pages (paging hides when it all fits)
+   Pages only pass what is different (sort order, empty text). */
+(function ($) {
+    if (!$ || !$.fn.dataTable) return;
+    $.extend(true, $.fn.dataTable.defaults, {
+        dom: "<'adm-dt__top'f>rt<'adm-dt__bottom'ilp>",
+        pageLength: 25,
+        lengthMenu: [10, 25, 50, 100],
+        autoWidth: false,
+        language: {
+            search: '', searchPlaceholder: 'Search…',
+            lengthMenu: 'Rows per page _MENU_',
+            info: '_START_–_END_ of _TOTAL_', infoEmpty: '', infoFiltered: '(filtered from _MAX_)',
+            zeroRecords: 'Nothing matches the search or filters.', emptyTable: 'Nothing here yet.',
+            paginate: { previous: '‹', next: '›' }
+        }
+    });
+    $(document).on('init.dt', function (e, settings) {
+        const wrap = $(settings.nTableWrapper);
+        const filter = wrap.find('.dataTables_filter');
+        const card = wrap.closest('.dash-card, .card');
+        const toolbar = card.length ? card.prevAll('.adm-toolbar').first() : $();
+        if (filter.length && toolbar.length && !toolbar.find('.dataTables_filter').length) {
+            filter.prependTo(toolbar);
+            // Enter in the search must not submit the filter form around it.
+            filter.find('input').on('keydown', ev => { if (ev.key === 'Enter') ev.preventDefault(); });
+        }
+        // Older pages label the box "Search:" with an icon; the box has its own icon and hint.
+        filter.find('label').contents().filter(function () { return this.nodeType === 3 || this.tagName === 'I'; }).remove();
+        if (!filter.find('input').attr('placeholder')) filter.find('input').attr('placeholder', 'Search…');
+        wrap.find('.adm-dt__top').each(function () { if (!this.children.length) this.remove(); });
+    });
+
+    // Older pages put their "Add …" button in the page body; it belongs in the top bar
+    // with every other page action, in the standard primary style.
+    document.addEventListener('DOMContentLoaded', function () {
+        const tools = document.querySelector('.adm-appbar__tools');
+        if (!tools) return;
+        const bell = tools.querySelector(':scope > .dropdown:last-child');
+        document.querySelectorAll('#content .page-header :is(a, button)[class*="btn-add"]').forEach(function (btn) {
+            btn.className = 'btn btn-primary';
+            btn.removeAttribute('style');
+            tools.insertBefore(btn, bell);
+        });
+    });
+    $(document).on('draw.dt', function (e, settings) {
+        const api = new $.fn.dataTable.Api(settings);
+        const info = api.page.info();
+        const wrap = $(settings.nTableWrapper);
+        wrap.find('.dataTables_paginate').toggle(info.pages > 1);
+        wrap.find('.dataTables_length').toggle(info.recordsDisplay > 10);
+        wrap.find('.adm-dt__bottom').toggle(info.recordsDisplay > 0);
+    });
+})(window.jQuery);
+</script>
+<script>
 (function () {
     const root = document.documentElement;
     const desktop = () => window.matchMedia('(min-width: 992px)').matches;
