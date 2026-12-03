@@ -80,7 +80,7 @@
 
     <article class="dash-card dash-card--flush">
         <div class="dash-table-wrap">
-            <table class="dash-table" id="gatewayTable">
+            <table class="dash-table" id="gatewayTable" data-noun="terminal attempts">
                 <thead>
                     <tr><th>Date</th><th>Where</th><th>Provider</th><th>Terminal</th><th>Type</th><th class="num">Amount</th><th>Outcome</th><th>Operator</th></tr>
                 </thead>

@@ -280,21 +280,20 @@ a.dash-kpi:hover { transform: translateY(-2px); border-color: #bfdbfe; box-shado
 /* ── DataTables (layout set once in admin/layouts/app: search · table · footer) ── */
 .adm-body table.dataTable { margin: 0 !important; border-collapse: collapse !important; }
 .adm-body .dataTables_wrapper { display: flex; flex-direction: column; }
-.adm-body .adm-dt__top { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--dash-line); }
-.adm-body .adm-dt__bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px; border-top: 1px solid var(--dash-line); background: #fff; }
-.adm-body .adm-dt__bottom:has(.dataTables_info:empty) { display: none; }
-.adm-body .dataTables_wrapper .dataTables_info { margin-right: auto; padding: 0 !important; font-size: 12.5px; color: var(--dash-muted); white-space: nowrap; }
+.adm-body .adm-dt__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid var(--dash-border); }
+.adm-body .adm-dt__meta { display: flex; align-items: center; gap: 14px; }
+.adm-body .adm-dt__meta .dataTables_info { margin: 0; padding: 0 !important; font-size: 13.5px; font-weight: 700; color: var(--dash-text); white-space: nowrap; }
+.adm-body .adm-dt__bottom { display: flex; justify-content: flex-end; align-items: center; padding: 10px 16px; border-top: 1px solid var(--dash-line); background: #fff; }
 .adm-body .dataTables_wrapper .dataTables_length label,
 .adm-body .dataTables_filter label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12.5px; color: var(--dash-muted); font-weight: 500; }
-.adm-body .dataTables_wrapper .dataTables_length select { height: 32px; width: auto; padding: 0 28px 0 10px !important; border: 1px solid #e2e8f0 !important; border-radius: 8px !important; font-size: 13px; }
+.adm-body .dataTables_wrapper .dataTables_length select { height: 34px; width: auto; padding: 0 28px 0 10px !important; border: 1px solid #e2e8f0 !important; border-radius: 8px !important; font-size: 13px; -webkit-appearance: none; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%2712%27 fill=%27%23475569%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708%27/%3E%3C/svg%3E") no-repeat right 9px center !important; }
 .adm-body .dataTables_filter { margin: 0; }
 .adm-body .dataTables_filter input {
-  width: 260px; height: 36px; margin: 0 !important; padding: 0 12px 0 34px !important;
+  width: 320px !important; max-width: 100%; height: 38px; margin: 0 !important; padding: 0 12px 0 34px !important;
   border: 1px solid #e2e8f0 !important; border-radius: 8px !important; font-size: 13px; color: var(--dash-text);
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398l3.85 3.85a1 1 0 0 0 1.415-1.414zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E") no-repeat 12px center;
 }
 .adm-body .dataTables_filter input:focus { outline: none; border-color: #93c5fd !important; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
-.adm-body .adm-toolbar .dataTables_filter { order: -1; }
 .adm-body .dataTables_paginate .pagination { margin: 0; gap: 4px; }
 .adm-body .dataTables_paginate .page-link { min-width: 32px; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px !important; border: 1px solid #e2e8f0; font-size: 13px; color: #334155; }
 .adm-body .dataTables_paginate .page-item.active .page-link { background: #2563eb; border-color: #2563eb; color: #fff; }
@@ -303,9 +302,8 @@ a.dash-kpi:hover { transform: translateY(-2px); border-color: #bfdbfe; box-shado
 .adm-body table.dataTable > thead > tr > th.sorting, .adm-body table.dataTable > thead > tr > th.sorting_asc, .adm-body table.dataTable > thead > tr > th.sorting_desc { padding-right: 26px; }
 @media (max-width: 767.98px) {
   .adm-body .dataTables_filter, .adm-body .dataTables_filter label, .adm-body .dataTables_filter input { width: 100%; }
-  .adm-body .adm-toolbar .dataTables_filter { flex: 1 1 100%; }
+  .adm-body .dataTables_filter { flex: 1 1 100%; }
   .adm-body .adm-dt__bottom { justify-content: center; }
-  .adm-body .dataTables_wrapper .dataTables_info { margin-right: 0; width: 100%; text-align: center; }
 }
 
 /* Older pages: a Bootstrap .table in a flush card gets the same edge padding. */
@@ -339,3 +337,11 @@ a.dash-kpi:hover { transform: translateY(-2px); border-color: #bfdbfe; box-shado
 .adm-body #content .filter-tab { display: inline-flex; align-items: center; height: 32px; padding: 0 12px !important; border: 1px solid #e2e8f0 !important; border-radius: 6px !important; background: #fff !important; color: #334155 !important; font-size: 13px !important; font-weight: 600 !important; box-shadow: none !important; text-decoration: none; }
 .adm-body #content .filter-tab:hover { border-color: #93c5fd !important; color: #1d4ed8 !important; }
 .adm-body #content .filter-tab.active { background: #2563eb !important; border-color: #2563eb !important; color: #fff !important; }
+
+
+/* Rows that need attention carry a coloured left edge (as on BTS). */
+.dash-table tr[data-status] > td:first-child { box-shadow: inset 3px 0 0 transparent; }
+.dash-table tr[data-status="pending"] > td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+.dash-table tr[data-status="partially paid"] > td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+.dash-table tr[data-status="pledge"] > td:first-child { box-shadow: inset 3px 0 0 #8b5cf6; }
+.dash-table tr:is([data-status="cancelled"], [data-status="failed"]) > td:first-child { box-shadow: inset 3px 0 0 #cbd5e1; }

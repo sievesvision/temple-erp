@@ -377,7 +377,7 @@
 
         <article class="dash-card dash-card--flush">
             <div class="dash-table-wrap">
-                <table class="dash-table" id="ledgerTable">
+                <table class="dash-table" id="ledgerTable" data-noun="{{ $isTickets ? 'orders' : 'transactions' }}">
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -392,7 +392,7 @@
                     </thead>
                     <tbody>
                         @forelse($rows as $row)
-                        <tr>
+                        <tr data-status="{{ strtolower($row->status) }}">
                             <td class="text-nowrap" data-order="{{ $row->created_at->timestamp }}">{{ $row->created_at->format('j M Y') }}<small class="d-block text-muted">{{ $row->created_at->format('g:i a') }}</small></td>
                             <td>{{ $row->donor ?: ($row->is_tickets ? 'Walk-in' : 'Anonymous') }}</td>
                             <td>
@@ -465,7 +465,7 @@
 })();
 $(function () {
     if ($('#ledgerTable tbody tr td').length > 1) {
-        $('#ledgerTable').DataTable({ pageLength: 25, order: [], autoWidth: false, language: { search: '', searchPlaceholder: 'Search name, event, amount…' } });
+        $('#ledgerTable').DataTable({ order: [], language: { searchPlaceholder: 'Search name, event, amount…' } });
     }
 });
 </script>

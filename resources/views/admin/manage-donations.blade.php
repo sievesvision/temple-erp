@@ -483,7 +483,7 @@
             </div>
             <article class="dash-card dash-card--flush">
                 <div class="dash-table-wrap">
-                <table class="dash-table" id="allDonationsTable">
+                <table class="dash-table" id="allDonationsTable" data-noun="donations">
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -524,7 +524,7 @@
                         </div>
                     </header>
                     <div class="dash-table-wrap">
-                        <table class="dash-table" data-event-table>
+                        <table class="dash-table" data-event-table data-noun="donations">
                             <thead>
                                 <tr>
                                     <th>Date</th>
@@ -542,7 +542,7 @@
                             <tbody>
                                 @foreach($eventDonationRows[$ev->event_id] ?? [] as $row)
                                 @php $c = collect([$row->email ?? null, $row->mobile ?? null])->filter()->implode(' · '); @endphp
-                                <tr>
+                                <tr data-status="{{ strtolower($row->payment_status) }}">
                                     <td class="text-nowrap" data-order="{{ $row->donation_date }} {{ $row->created_at }}">{{ date('j M Y', strtotime($row->donation_date)) }}<small class="dash-sub">{{ $row->display_id }}</small></td>
                                     <td><span class="dash-strong">{{ $row->display_name ?: 'Anonymous' }}</span><small class="dash-sub">{{ $row->donation_type === 'devotee' ? 'Devotee' : 'Guest' }}@if($c) · {{ $c }}@endif</small></td>
                                     @foreach($eventOptions as $opt)
@@ -746,7 +746,7 @@
         <div class="adm-pane" id="ehundi-pane" role="tabpanel">
             <article class="dash-card dash-card--flush">
                 <div class="dash-table-wrap">
-                <table class="dash-table" id="ehundiTable">
+                <table class="dash-table" id="ehundiTable" data-noun="offerings">
                     <thead><tr><th>Date</th><th>Donor</th><th class="num">Amount</th><th>Status</th></tr></thead>
                     <tbody>
                         @foreach($ehundiDonations as $eh)

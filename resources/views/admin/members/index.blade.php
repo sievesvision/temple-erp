@@ -59,7 +59,7 @@
         </div>
         <article class="dash-card dash-card--flush">
             <div class="dash-table-wrap">
-                <table class="dash-table" id="membersTable">
+                <table class="dash-table" id="membersTable" data-noun="members">
                     <thead><tr><th>No.</th><th>Name</th><th>Contact</th><th>Type</th><th>Status</th><th>{{ $yearLabel }}</th><th class="text-end">Actions</th></tr></thead>
                     <tbody>
                         @foreach($members as $m)
@@ -95,7 +95,7 @@
         <section class="dash-grid">
             <article class="dash-card dash-span-3 dash-card--flush">
                 <div class="dash-table-wrap">
-                    <table class="dash-table" id="subsTable">
+                    <table class="dash-table" id="subsTable" data-noun="subscriptions">
                         <thead><tr><th>Member</th><th>Type</th><th class="num">Due</th><th class="num">Paid</th><th>Status</th><th>Paid on</th><th>Method</th><th>Reference</th></tr></thead>
                         <tbody>
                             @foreach($billable as $m)

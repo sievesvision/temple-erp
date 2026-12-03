@@ -69,40 +69,60 @@
 <script src="{{ asset('vendor/datatables/js/jquery.dataTables.min.js') }}"></script>
 <script src="{{ asset('vendor/datatables/js/dataTables.bootstrap5.min.js') }}"></script>
 <script>
-/* Every data table in the admin looks and works the same:
-     search   — first in the page's filter bar when the table has one, else a strip at the top
-     table
-     footer   — "1–25 of 191" · rows per page · pages (paging hides when it all fits)
-   Pages only pass what is different (sort order, empty text). */
+/* Every data table in the admin looks and works the same (as on BTS):
+     top     — "Show [50]  1–50 of 191 donations" on the left, search on the right
+     table   — rows; a coloured left edge marks rows that need attention
+     bottom  — pages (hidden when everything fits)
+   The filters for a list sit in a panel above its card. A table can name its rows
+   with data-noun="donations". Pages only pass what is different (sort, empty text). */
 (function ($) {
     if (!$ || !$.fn.dataTable) return;
     $.extend(true, $.fn.dataTable.defaults, {
-        dom: "<'adm-dt__top'f>rt<'adm-dt__bottom'ilp>",
-        pageLength: 25,
-        lengthMenu: [10, 25, 50, 100],
+        dom: "<'adm-dt__top'<'adm-dt__meta'li>f>rt<'adm-dt__bottom'p>",
+        pageLength: 50,
+        lengthMenu: [25, 50, 100, 250],
         autoWidth: false,
         language: {
             search: '', searchPlaceholder: 'Search…',
-            lengthMenu: 'Rows per page _MENU_',
-            info: '_START_–_END_ of _TOTAL_', infoEmpty: '', infoFiltered: '(filtered from _MAX_)',
+            lengthMenu: 'Show _MENU_',
+            info: '_START_–_END_ of _TOTAL_', infoEmpty: '0 records', infoFiltered: '(filtered from _MAX_)',
             zeroRecords: 'Nothing matches the search or filters.', emptyTable: 'Nothing here yet.',
             paginate: { previous: '‹', next: '›' }
         }
     });
-    $(document).on('init.dt', function (e, settings) {
-        const wrap = $(settings.nTableWrapper);
-        const filter = wrap.find('.dataTables_filter');
-        const card = wrap.closest('.dash-card, .card');
-        const toolbar = card.length ? card.prevAll('.adm-toolbar').first() : $();
-        if (filter.length && toolbar.length && !toolbar.find('.dataTables_filter').length) {
-            filter.prependTo(toolbar);
-            // Enter in the search must not submit the filter form around it.
-            filter.find('input').on('keydown', ev => { if (ev.key === 'Enter') ev.preventDefault(); });
+    // Older pages pass their own wording, rows and row-count menu. Strip those before the
+    // table is built so every table reads the same ("Show 50 · 1–50 of 261 devotees"),
+    // keeping the page's own noun. A table can keep its own row count with data-page-length.
+    const build = $.fn.DataTable;
+    $.fn.DataTable = function (opts) {
+        if (opts && typeof opts === 'object') {
+            const L = opts.language || {};
+            const old = /of _TOTAL_ (?:total )?([A-Za-z][A-Za-z -]*)$/.exec(L.info || '');
+            this.each(function () { if (old && !this.dataset.noun) this.dataset.noun = old[1].trim(); });
+            ['lengthMenu', 'info', 'infoEmpty', 'infoFiltered', 'search'].forEach(k => delete L[k]);
+            if (!this.is('[data-page-length]')) { delete opts.pageLength; }
+            delete opts.lengthMenu;
+            delete opts.dom;
         }
+        return build.apply(this, arguments);
+    };
+    $.extend($.fn.DataTable, build);
+    $(document).on('preInit.dt', function (e, settings) {
+        const noun = settings.nTable.dataset.noun;
+        if (noun) {
+            settings.oLanguage.sInfo = '_START_–_END_ of _TOTAL_ ' + noun;
+            settings.oLanguage.sInfoEmpty = '0 ' + noun;
+        }
+    });
+    $(document).on('init.dt', function (e, settings) {
+        const filter = $(settings.nTableWrapper).find('.dataTables_filter');
         // Older pages label the box "Search:" with an icon; the box has its own icon and hint.
         filter.find('label').contents().filter(function () { return this.nodeType === 3 || this.tagName === 'I'; }).remove();
         if (!filter.find('input').attr('placeholder')) filter.find('input').attr('placeholder', 'Search…');
-        wrap.find('.adm-dt__top').each(function () { if (!this.children.length) this.remove(); });
+    });
+    $(document).on('draw.dt', function (e, settings) {
+        const info = new $.fn.dataTable.Api(settings).page.info();
+        $(settings.nTableWrapper).find('.adm-dt__bottom').toggle(info.pages > 1);
     });
 
     // Older pages put their "Add …" button in the page body; it belongs in the top bar
@@ -116,14 +136,6 @@
             btn.removeAttribute('style');
             tools.insertBefore(btn, bell);
         });
-    });
-    $(document).on('draw.dt', function (e, settings) {
-        const api = new $.fn.dataTable.Api(settings);
-        const info = api.page.info();
-        const wrap = $(settings.nTableWrapper);
-        wrap.find('.dataTables_paginate').toggle(info.pages > 1);
-        wrap.find('.dataTables_length').toggle(info.recordsDisplay > 10);
-        wrap.find('.adm-dt__bottom').toggle(info.recordsDisplay > 0);
     });
 })(window.jQuery);
 </script>
