@@ -104,7 +104,7 @@ class PoojaBookingFlexibilityTest extends TestCase
             'booking_status' => 'Pending',
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.bookings.index'));
+        $response = $this->actingAs($admin)->get(route('admin.bookings.index', ['view' => 'list']));
 
         $response->assertOk();
         $response->assertSee('Not yet assigned');

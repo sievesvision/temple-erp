@@ -483,6 +483,12 @@ Route::middleware(['auth', 'role:Admin,Committee'])->group(function () {
     Route::post('/admin/bookings/status/{id}', [BookingController::class, 'updateStatus'])->name('admin.bookings.update-status');
     Route::post('/admin/bookings/confirm-notify/{id}', [BookingController::class, 'confirmAndNotify'])->name('admin.bookings.confirm-notify');
 
+    // Operations › Slots & blocks — the weekly booking pattern and one-off closures.
+    Route::get('/admin/booking-slots', [\App\Http\Controllers\BookingSlotsController::class, 'index'])->name('admin.booking-slots.index');
+    Route::post('/admin/booking-slots/weekly', [\App\Http\Controllers\BookingSlotsController::class, 'saveWeekly'])->name('admin.booking-slots.weekly');
+    Route::post('/admin/booking-slots/blocks', [\App\Http\Controllers\BookingSlotsController::class, 'storeBlock'])->name('admin.booking-slots.blocks.store');
+    Route::delete('/admin/booking-slots/blocks/{id}', [\App\Http\Controllers\BookingSlotsController::class, 'destroyBlock'])->name('admin.booking-slots.blocks.destroy');
+
     // Pooja Catalog Management Routes — what a booking is made *against* (name/fee/
     // category/description), distinct from the booking records above.
     Route::get('/admin/manage-poojas', [\App\Http\Controllers\PoojaController::class, 'manage'])->name('admin.poojas.index');
@@ -907,6 +913,25 @@ Route::middleware(['auth'])->group(function () {
     // Availability AJAX Endpoints
     Route::get('/booking/check-availability', [BookingController::class, 'checkAvailability'])->name('booking.check-availability');
     Route::get('/booking/check-date-status', [BookingController::class, 'checkDateStatus'])->name('booking.check-date-status');
+
+    // "Stay signed in" on the session-expiry warning (public/js/session-timeout.js) — any
+    // authenticated request extends the session; this one just does nothing else.
+    Route::get('/session/keep-alive', fn () => response()->json(['ok' => true]))->name('session.keep-alive');
+
+    // Pooja booking calendars (counter + portal week view) — JSON, gated inline by the
+    // Role Permissions grid's 'bookings' resource (see BookingDeskController::can()).
+    Route::prefix('/admin/booking-desk')->name('admin.booking-desk.')->controller(\App\Http\Controllers\BookingDeskController::class)->group(function () {
+        Route::get('/week', 'week')->name('week');
+        Route::get('/month', 'month')->name('month');
+        Route::get('/day', 'day')->name('day');
+        Route::get('/devotees', 'devotees')->name('devotees');
+        Route::post('/bookings', 'store')->name('store');
+        Route::get('/bookings/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/bookings/{id}/update', 'update')->whereNumber('id')->name('update');
+        Route::post('/bookings/{id}/confirm', 'confirm')->whereNumber('id')->name('confirm');
+        Route::post('/bookings/{id}/cancel', 'cancel')->whereNumber('id')->name('cancel');
+        Route::post('/bookings/{id}/pay', 'pay')->whereNumber('id')->name('pay');
+    });
 
     // Role Switcher Route removed (role switching inside dashboard is deprecated)
 

@@ -975,7 +975,7 @@ class DonationController extends Controller
         } elseif ($recordType === 'pooja_booking') {
             // Same grid resource/action Pooja Portal/Ticket POS's own Create Booking modal
             // already gates on (see BookingController::store()).
-            if (!$user || !RolePermission::can($activeRole, 'bookings', 'add')) {
+            if (!$user || !(RolePermission::can($activeRole, 'bookings', 'add') || RolePermission::can($activeRole, 'bookings', 'edit'))) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
             }
         } elseif (!$user || !$this->canRecordDonation($user, $activeRole, $request->input('event_id'))) {
@@ -1033,7 +1033,19 @@ class DonationController extends Controller
             'devotee_mobile' => 'nullable|string|max:20',
             'devotee_email' => 'nullable|email|max:255',
             'participant_details' => 'nullable|string|max:2000',
+            // Paying a booking that already exists (confirmed, awaiting payment) rather than
+            // creating one on approval — see BookingController::createBookingFromLedgerMeta().
+            'existing_booking_id' => 'nullable|integer|exists:pooja_bookings,booking_id',
         ]);
+
+        // The amount for an existing booking is the booking's own total, never the browser's.
+        if ($recordType === 'pooja_booking' && !empty($validated['existing_booking_id'])) {
+            $existingBooking = \App\Models\Booking::find($validated['existing_booking_id']);
+            if (!$existingBooking || $existingBooking->booking_status !== 'Confirmed' || $existingBooking->payment_status === 'Paid') {
+                return response()->json(['success' => false, 'message' => 'This booking is not waiting for payment.'], 422);
+            }
+            $validated['amount'] = (float) $existingBooking->total_amount;
+        }
 
         $terminal = EftTerminal::resolveOrDefault($validated['terminal_id'] ?? null);
         if (!$terminal) {
@@ -1122,6 +1134,7 @@ class DonationController extends Controller
                     'devotee_mobile' => $validated['devotee_mobile'] ?? null,
                     'devotee_email' => $validated['devotee_email'] ?? null,
                     'participant_details' => $validated['participant_details'] ?? null,
+                    'existing_booking_id' => $validated['existing_booking_id'] ?? null,
                     'created_by_role' => $activeRole,
                     'created_by_user_id' => $user->id,
                 ];

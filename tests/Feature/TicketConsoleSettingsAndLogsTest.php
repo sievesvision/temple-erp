@@ -65,7 +65,10 @@ class TicketConsoleSettingsAndLogsTest extends TestCase
         $pos->assertOk();
         $pos->assertSee('"Cash"', false);
         $pos->assertDontSee('"UPI"', false);
-        $pos->assertDontSee('"Bank Transfer"', false);
+        // The ticket sale's own method list — the booking payment sheet on the same page
+        // offers bank transfer for confirmed bookings independently of this override.
+        $this->assertMatchesRegularExpression('/const PAYMENT_METHODS = \[[^\]]*"Cash"[^\]]*\]/', $pos->getContent());
+        $this->assertDoesNotMatchRegularExpression('/const PAYMENT_METHODS = \[[^\]]*"Bank Transfer"/', $pos->getContent());
     }
 
     public function test_reverting_to_global_payment_methods_clears_the_override(): void

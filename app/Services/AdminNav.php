@@ -44,6 +44,7 @@ class AdminNav
                 'key' => 'operations', 'label' => 'Operations', 'icon' => 'bi-calendar-event',
                 'items' => [
                     self::item('Pooja bookings', 'bi-calendar-check', route('admin.bookings.index'), $can('bookings'), $routeIs('admin.bookings.*')),
+                    self::item('Slots & blocks', 'bi-calendar2-range', self::url('admin.booking-slots.index'), $can('bookings') && in_array($role, ['Admin', 'Committee'], true), $routeIs('admin.booking-slots.*')),
                     self::item('Events', 'bi-stars', route('admin.events.index'), $can('events'), $routeIs('admin.events.*')),
                     self::item('Inventory', 'bi-box-seam', route('admin.inventory.index'), $can('inventory') && $isAdmin, $routeIs('admin.inventory.*')),
                 ],

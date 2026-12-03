@@ -71,6 +71,11 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($e->getStatusCode() !== 419) {
                 return null;
             }
+            // Background requests get a plain 419 so the page's own session timer
+            // (public/js/session-timeout.js) can send the whole page to the login screen.
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => 'Your session has expired — please sign in again.'], 419);
+            }
 
             $posRoutes = ['pos.pin-login', 'pos.pin.update', 'pos.select.choose'];
             $isPos = ($request->route() && in_array($request->route()->getName(), $posRoutes, true))

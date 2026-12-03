@@ -1,9 +1,25 @@
 @extends('admin.layouts.app')
 
-@section('title','Manage Bookings')
+@section('title','Pooja bookings')
 
 @section('page-css')
+<link href="{{ asset('css/booking-desk.css') }}?v={{ @filemtime(public_path('css/booking-desk.css')) }}" rel="stylesheet">
 <style>
+    /* Week view (default) */
+    .pb-switch { display: inline-flex; padding: 3px; background: #f1f5f9; border-radius: 10px; }
+    .pb-switch a { min-height: 34px; padding: 0 14px; border-radius: 8px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: #475569; text-decoration: none; }
+    .pb-switch a.is-active { background: #fff; color: #0f172a; font-weight: 700; box-shadow: 0 1px 2px rgba(15,23,42,.1); }
+    .pb-week { display: flex; gap: 16px; min-height: 640px; }
+    .pb-week__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+    .pb-week__bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pb-week__bar strong { margin: 0 auto 0 8px; font-size: 15px; }
+    .pb-week__bar .btn { min-height: 36px; }
+    .pb-week .bd-week-scroll { flex: 1; max-height: 72vh; }
+    .pb-week .bd-panel { width: 340px; flex: none; }
+    .pb-kpis { display: flex; gap: 18px; font-size: 12.5px; color: #475569; }
+    .pb-kpis strong { font-size: 15px; color: #0f172a; }
+    @media (max-width: 1100px) { .pb-week { flex-direction: column; } .pb-week .bd-panel { width: auto; } }
+
     /* Page Header */
     .page-header {
         background: white;
@@ -236,7 +252,15 @@
 @endsection
 
 @section('appbar-tools')
+    <div class="pb-switch" role="tablist" aria-label="View">
+        <a href="{{ route('admin.bookings.index') }}" class="{{ $view === 'week' ? 'is-active' : '' }}">Week</a>
+        <a href="{{ route('admin.bookings.index', ['view' => 'list']) }}" class="{{ $view === 'list' ? 'is-active' : '' }}">List</a>
+    </div>
+    <a href="{{ route('admin.booking-slots.index') }}" class="btn btn-outline-secondary"><i class="bi bi-calendar2-range me-1"></i>Slots &amp; blocks</a>
     <a href="{{ route('admin.bookings.report') }}" class="btn btn-outline-secondary"><i class="bi bi-bar-chart me-1"></i>Report</a>
+    @if($canAddBookings)
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createBookingModal"><i class="bi bi-plus-lg me-1"></i>New booking</button>
+    @endif
 @endsection
 
 @section('content')
@@ -275,41 +299,47 @@
 
 <div class="container-fluid px-4 py-4">
 
-    <!-- Page Header -->
-    <div class="page-header animate__animated animate__fadeIn">
-        <div>
-            <h1><i class="bi bi-calendar-event-fill"></i> Manage Pooja Bookings</h1>
-            <div class="subtitle">
-                <i class="bi bi-info-circle me-1"></i> Reschedule, override priests, and approve bookings
-            </div>
-        </div>
+    @if($view === 'week')
+    {{-- Week view — every booking for the week by day and slot, the office's own
+         closures shaded. Selecting a booking opens it on the right with everything the
+         office can do to it (confirmed bookings are changed here, not at the counter). --}}
+    <div class="adm-toolbar mb-3">
+        <div class="adm-filter"><label for="pbPriest">Priest</label>
+            <select id="pbPriest" class="form-select"><option value="">All priests</option>
+                @foreach($priests as $priest)<option value="{{ $priest->priest_id }}">{{ $priest->name }}</option>@endforeach
+            </select></div>
+        <div class="adm-filter"><label for="pbPooja">Pooja</label>
+            <select id="pbPooja" class="form-select"><option value="">All poojas</option>
+                @foreach($poojas as $pooja)<option value="{{ $pooja->pooja_id }}">{{ $pooja->pooja_name }}</option>@endforeach
+            </select></div>
+        <div class="adm-filter"><label>Status</label>
+            <div class="bd-filters" id="pbFilters">
+                <button type="button" class="bd-filter is-active" data-filter="all"><i></i>All <span data-count="all"></span></button>
+                <button type="button" class="bd-filter" data-filter="awaiting"><i></i>Awaiting priest <span data-count="awaiting"></span></button>
+                <button type="button" class="bd-filter" data-filter="to_collect"><i></i>To collect <span data-count="to_collect"></span></button>
+                <button type="button" class="bd-filter" data-filter="paid"><i></i>Paid <span data-count="paid"></span></button>
+            </div></div>
     </div>
-
-    <!-- STATS ROW -->
-    <div class="row g-4 mb-4">
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="stat-label">Total Bookings</div>
-                <div class="stat-number">{{ number_format($totalBookings) }}</div>
+    <div class="pb-week">
+        <div class="pb-week__main">
+            <div class="pb-week__bar">
+                <button type="button" class="btn btn-outline-secondary" id="pbPrev" aria-label="Previous week"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" class="btn btn-outline-secondary" id="pbToday">This week</button>
+                <button type="button" class="btn btn-outline-secondary" id="pbNext" aria-label="Next week"><i class="bi bi-chevron-right"></i></button>
+                <strong id="pbTitle">This week</strong>
+                <span class="text-muted small">Greyed slots are closed; striped ones are blocked — see <a href="{{ route('admin.booking-slots.index') }}">Slots &amp; blocks</a>.</span>
             </div>
+            <div class="bd-week-scroll" id="pbWeek"><p class="bd-empty">Loading the week…</p></div>
         </div>
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="stat-label">Total Paid Revenue</div>
-                <div class="stat-number">{{ $temple['currency'] }} {{ number_format($totalRevenue, 2) }}</div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="stat-label">Membership Discounts Given</div>
-                <div class="stat-number">{{ $temple['currency'] }} {{ number_format($totalDiscount, 2) }}</div>
-            </div>
-        </div>
+        <aside class="bd-panel" id="pbPanel" aria-live="polite">
+            <p class="bd-panel__empty">Select a booking to see it here.<br><br>Awaiting priest → confirm &amp; notify the devotee.<br>To collect → take the payment.</p>
+        </aside>
     </div>
-
+    @else
     <!-- FILTER SECTION -->
     <div class="table-card mb-4 p-4 animate__animated animate__fadeIn">
         <form method="GET" action="{{ route('admin.bookings.index') }}">
+            <input type="hidden" name="view" value="list">
             <div class="row g-3 align-items-end">
                 <div class="col-md-3 col-sm-6">
                     <label class="form-label fw-bold">Search Devotee / Priest</label>
@@ -350,11 +380,6 @@
     <div class="table-card animate__animated animate__fadeInUp">
         <div class="card-header">
             <span><i class="bi bi-table me-2" style="color:#2563eb;"></i> Booking Records</span>
-            @if($canAddBookings)
-            <button type="button" class="btn btn-warning rounded-pill fw-bold px-4" data-bs-toggle="modal" data-bs-target="#createBookingModal">
-                <i class="bi bi-plus-circle"></i> Create Booking
-            </button>
-            @endif
         </div>
         <div style="padding: 0 20px 20px 20px; overflow-x: auto;">
             <table class="table table-striped" id="bookingsTable">
@@ -464,6 +489,7 @@
             </table>
         </div>
     </div>
+    @endif
 </div>
 
 <!-- 1. ASSIGN PRIEST OVERRIDE MODAL -->
@@ -533,14 +559,9 @@
                     <div class="mb-3">
                         <label class="form-label fw-bold">New Time Slot</label>
                         <select name="booking_time" id="resched_time" class="form-select" required>
-                            <option value="09:00:00">09:00 AM</option>
-                            <option value="10:00:00">10:00 AM</option>
-                            <option value="11:00:00">11:00 AM</option>
-                            <option value="12:00:00">12:00 PM</option>
-                            <option value="14:00:00">02:00 PM</option>
-                            <option value="15:00:00">03:00 PM</option>
-                            <option value="16:00:00">04:00 PM</option>
-                            <option value="17:00:00">05:00 PM</option>
+                            @foreach(\App\Services\BookingSlots::allTimes() as $t)
+                            <option value="{{ $t }}:00">{{ \App\Services\BookingSlots::label($t) }}</option>
+                            @endforeach
                         </select>
                     </div>
                 </div>
@@ -718,6 +739,109 @@
 @endsection
 
 @section('page-js')
+@if($view === 'week')
+@php
+    $pbUrls = [
+        'week' => route('admin.booking-desk.week'),
+        'booking' => url('/admin/booking-desk/bookings'),
+        'receipt' => url('/devotee/booking/receipt'),
+        'confirm' => url('/admin/bookings/confirm-notify'),
+    ];
+@endphp
+<script src="{{ asset('js/booking-desk.js') }}?v={{ @filemtime(public_path('js/booking-desk.js')) }}"></script>
+<script>
+(function () {
+    const BD = window.BookingDesk, esc = BD.esc;
+    const URLS = @json($pbUrls);
+    const CUR = @json($temple['currency'] ?? '');
+    const CAN_EDIT = @json($canEditBookings);
+    const CSRF = @json(csrf_token());
+    const TODAY = @json(now()->toDateString());
+    const st = { start: null, filter: 'all', selected: null, data: null };
+    const weekEl = document.getElementById('pbWeek');
+    const panel = document.getElementById('pbPanel');
+
+    function addDays(date, n) { const d = new Date(date + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function monday(date) { const d = new Date(date + 'T00:00:00'); return addDays(date, -((d.getDay() + 6) % 7)); }
+
+    function load(start) {
+        st.start = monday(start || st.start || TODAY);
+        const q = new URLSearchParams({ start: st.start });
+        const priest = document.getElementById('pbPriest').value, pooja = document.getElementById('pbPooja').value;
+        if (priest) q.set('priest_id', priest);
+        if (pooja) q.set('pooja_id', pooja);
+        BD.api(URLS.week + '?' + q.toString()).then(function (data) {
+            st.data = data;
+            document.getElementById('pbTitle').textContent = data.title;
+            document.querySelectorAll('#pbFilters [data-count]').forEach(function (el) { el.textContent = data.counts[el.dataset.count] ? '· ' + data.counts[el.dataset.count] : ''; });
+            draw();
+        }).catch(function (e) { weekEl.innerHTML = '<p class="bd-empty">' + esc(e.message) + '</p>'; });
+    }
+    function draw() {
+        BD.renderWeek(weekEl, st.data, { filter: st.filter, selectedId: st.selected, showPriest: true, onSelect: open });
+    }
+    function open(id) {
+        st.selected = String(id);
+        BD.api(URLS.booking + '/' + id).then(function (d) { render(d.booking); })
+            .catch(function (e) { panel.innerHTML = '<p class="bd-panel__empty">' + esc(e.message) + '</p>'; });
+    }
+    function render(b) {
+        const money = function (n) { return BD.money(n, CUR); };
+        const pooja = esc(b.pooja), when = esc(b.date_label) + ' · ' + esc(b.time_label);
+        let html = '<div class="bd-panel__head"><span class="bd-pill bd-pill--' + b.status + '" style="align-self:flex-start">' + esc(b.status_label) + '</span>' +
+            '<h3>' + pooja + '</h3><p>' + when + ' · ' + esc(b.priest || 'No priest yet') + '</p></div>' +
+            '<div class="bd-panel__body">' +
+            '<dl><dt>Devotee</dt><dd><strong>' + esc(b.devotee) + '</strong></dd><dd>' + esc([b.mobile, b.email].filter(Boolean).join(' · ')) + '</dd></dl>' +
+            (b.notes ? '<dl><dt>For the priest</dt><dd>' + esc(b.notes) + '</dd></dl>' : '') +
+            '<dl><dt>Amount</dt><dd><strong>' + money(b.amount) + '</strong> · ' + (b.payment_status === 'Paid' ? 'Paid by ' + esc(b.payment_method) : 'not paid yet') + '</dd></dl>' +
+            '<dl><dt>History</dt><dd><ul class="bd-history">' + (b.history || []).map(function (h) { return '<li>' + esc(h.text) + ' <small>· ' + esc(h.at) + (h.by ? ' · ' + esc(h.by) : '') + '</small></li>'; }).join('') + '</ul></dd></dl>' +
+            '</div><div class="bd-panel__foot">';
+        const data = ' data-id="' + b.id + '" data-pooja-name="' + pooja + '" data-date="' + esc(b.date) + '" data-time="' + esc(b.time) + ':00"';
+        if (CAN_EDIT) {
+            if (b.status === 'awaiting') {
+                html += '<form method="POST" action="' + URLS.confirm + '/' + b.id + '" onsubmit="return confirm(\'Confirm this booking and email the devotee?\');"><input type="hidden" name="_token" value="' + CSRF + '"><button type="submit" class="bd-btn bd-btn--primary w-100">Confirm &amp; notify devotee</button></form>';
+            }
+            if (b.can.pay) {
+                html += '<label class="small fw-bold text-muted mb-0" for="pbPayMethod">Paid by</label><select class="form-select" id="pbPayMethod"><option value="Cash">Cash</option><option value="Bank Transfer">Bank transfer (received)</option></select>' +
+                    '<button type="button" class="bd-btn bd-btn--primary" id="pbPayBtn">Take payment · ' + money(b.amount) + '</button>';
+            }
+            if (b.status !== 'cancelled' && b.status !== 'completed') {
+                html += '<div class="bd-btn-row">' +
+                    '<button type="button" class="bd-btn rescheduleBtn" data-bs-toggle="modal" data-bs-target="#rescheduleModal"' + data + '>Reschedule</button>' +
+                    '<button type="button" class="bd-btn assignBtn" data-bs-toggle="modal" data-bs-target="#assignPriestModal"' + data + ' data-current-priest="' + esc(b.priest || '') + '" data-priest-id="' + esc(b.priest_id || '') + '">Change priest</button></div>';
+            }
+            html += '<div class="bd-btn-row">' +
+                '<button type="button" class="bd-btn statusBtn" data-bs-toggle="modal" data-bs-target="#statusModal" data-id="' + b.id + '" data-booking-status="' + esc(b.booking_status) + '" data-payment-status="' + esc(b.payment_status) + '">Status…</button>' +
+                '<a class="bd-btn" href="' + URLS.receipt + '/' + b.id + '" target="_blank">Receipt</a></div>';
+        } else {
+            html += '<a class="bd-btn" href="' + URLS.receipt + '/' + b.id + '" target="_blank">Receipt</a>';
+        }
+        html += '<div class="text-danger small d-none" id="pbPanelError"></div></div>';
+        panel.innerHTML = html;
+        const payBtn = document.getElementById('pbPayBtn');
+        if (payBtn) payBtn.addEventListener('click', function () {
+            payBtn.disabled = true;
+            BD.api(URLS.booking + '/' + b.id + '/pay', { method: 'POST', body: { payment_method: document.getElementById('pbPayMethod').value } })
+                .then(function () { load(); open(b.id); })
+                .catch(function (e) { payBtn.disabled = false; const er = document.getElementById('pbPanelError'); er.textContent = e.message; er.classList.remove('d-none'); });
+        });
+    }
+
+    document.querySelectorAll('#pbFilters .bd-filter').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('#pbFilters .bd-filter').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+            st.filter = btn.dataset.filter; draw();
+        });
+    });
+    document.getElementById('pbPriest').addEventListener('change', function () { load(); });
+    document.getElementById('pbPooja').addEventListener('change', function () { load(); });
+    document.getElementById('pbPrev').addEventListener('click', function () { load(addDays(st.start, -7)); });
+    document.getElementById('pbNext').addEventListener('click', function () { load(addDays(st.start, 7)); });
+    document.getElementById('pbToday').addEventListener('click', function () { load(TODAY); });
+    load(@json(request('week', now()->toDateString())));
+})();
+</script>
+@endif
 <script>
     $(document).ready(function() {
         // Embed approved leaves
@@ -732,8 +856,8 @@
             });
         });
 
-        // Initialize DataTable
-        $('#bookingsTable').DataTable({
+        // Initialize DataTable (List view only)
+        if ($('#bookingsTable').length) $('#bookingsTable').DataTable({
             pageLength: 10,
             responsive: true,
             order: [[3, 'desc']],
@@ -764,7 +888,7 @@
         });
 
         // Populate Assign modal
-        $('.assignBtn').on('click', function() {
+        $(document).on('click', '.assignBtn', function() {
             const data = $(this).data();
             $('#assign_pooja').val(data.poojaName);
             $('#assign_current').val(data.currentPriest);
@@ -796,7 +920,7 @@
         });
 
         // Populate Reschedule modal
-        $('.rescheduleBtn').on('click', function() {
+        $(document).on('click', '.rescheduleBtn', function() {
             const data = $(this).data();
             $('#resched_pooja').val(data.poojaName);
             $('#resched_date').val(data.date);
@@ -805,7 +929,7 @@
         });
 
         // Populate Status modal
-        $('.statusBtn').on('click', function() {
+        $(document).on('click', '.statusBtn', function() {
             const data = $(this).data();
             $('#stat_booking').val(data.bookingStatus);
             $('#stat_payment').val(data.paymentStatus);

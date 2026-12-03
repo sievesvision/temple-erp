@@ -123,7 +123,23 @@ class BookingService
             $devotee = $this->findOrCreateDevotee($data['devotee_name'], $data['devotee_mobile'], $data['devotee_email']);
         }
 
+        // The office's own closures (Operations › Slots & blocks) apply to every entry point.
+        // The counter's calendar also passes enforce_slots, which adds the weekly pattern,
+        // the notice period and the booking window on top (see BookingSlots::whyNotBookable()).
+        $slotStart = substr((string) $time, 0, 5);
+        if (!empty($data['enforce_slots'])) {
+            $why = BookingSlots::whyNotBookable($date, $slotStart, $pooja, $data['priest_id'] ?? null);
+            if ($why !== null) {
+                throw new \RuntimeException($why);
+            }
+        } elseif ($block = BookingSlots::blockOverlapping($date, $slotStart, \Carbon\Carbon::parse("$date $slotStart")->addMinutes(BookingSlots::durationMinutes($pooja))->format('H:i'))) {
+            throw new \RuntimeException('That time is blocked by the office: ' . $block->reason . '.');
+        }
+
         $assignedPriestId = $this->resolvePriest($data, $pooja->pooja_id, $date, $time);
+        if (!empty($data['priest_id']) && $assignedPriestId === null && !empty($data['require_priest'])) {
+            throw new \RuntimeException('That priest is not free at this time — pick another priest or slot.');
+        }
 
         $customPoojaLabel = trim((string) ($data['custom_pooja_label'] ?? ''));
         $customFee = isset($data['custom_fee']) && $data['custom_fee'] !== '' ? (float) $data['custom_fee'] : null;
@@ -142,7 +158,11 @@ class BookingService
         $shippingCharge = ($bookingType === 'Online') ? 200.00 : 0.00;
         $totalAmount = $amount - $discountAmount + $shippingCharge;
 
-        $bookingStatus = in_array($createdByRole, self::CONFIRMED_ON_CREATE_ROLES, true) ? 'Confirmed' : 'Pending';
+        // The counter decides explicitly: confirmed now (the priest agreed in person or by
+        // phone) or held as Pending until the priest or the office confirms.
+        $bookingStatus = in_array($data['booking_status'] ?? null, ['Pending', 'Confirmed'], true)
+            ? $data['booking_status']
+            : (in_array($createdByRole, self::CONFIRMED_ON_CREATE_ROLES, true) ? 'Confirmed' : 'Pending');
         $paymentMethod = $data['payment_method'] ?? 'Cash';
         $paymentStatus = $data['payment_status'] ?? 'Pending';
 
@@ -202,7 +222,11 @@ class BookingService
             // actually reviews it — a Confirmed one (POS/Portal/Priest, already vetted by
             // whoever created it) skips that entirely and goes straight to the devotee's
             // own confirmation, which already covers paid/due and every other detail.
-            if ($bookingStatus === 'Confirmed') {
+            // defer_confirmation_email: the counter confirmed it and is taking payment right
+            // now — the one email goes out once it's paid (see markPaid()).
+            if ($bookingStatus === 'Confirmed' && !empty($data['defer_confirmation_email'])) {
+                // nothing yet
+            } elseif ($bookingStatus === 'Confirmed') {
                 BookingNotificationService::sendConfirmation($booking);
             } else {
                 BookingNotificationService::notifyCreated($booking, $createdByRole);
@@ -264,6 +288,169 @@ class BookingService
             DB::rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Pending → Confirmed. $priestId (optional) assigns or changes the priest at the same
+     * time; $how is recorded on the status log, e.g. "Confirmed verbally with X at the
+     * counter". Emails the devotee the confirmation, as confirmAndNotify() does.
+     */
+    public function confirm(Booking $booking, ?string $priestId, ?int $userId, string $how): Booking
+    {
+        if ($booking->booking_status !== 'Pending') {
+            throw new \RuntimeException("Booking #{$booking->booking_id} is already {$booking->booking_status}.");
+        }
+
+        if ($priestId && (string) $priestId !== (string) $booking->priest_id) {
+            if (!PriestAvailabilityService::isPriestAvailable($priestId, $booking->pooja_id, $booking->booking_date, $booking->booking_time)) {
+                throw new \RuntimeException('That priest is not free at this time.');
+            }
+            $booking->priest_id = $priestId;
+        }
+
+        DB::transaction(function () use ($booking, $userId, $how) {
+            $booking->booking_status = 'Confirmed';
+            $booking->save();
+
+            BookingStatusLog::create([
+                'booking_id' => $booking->booking_id,
+                'status_from' => 'Pending',
+                'status_to' => 'Confirmed',
+                'changed_by' => $userId,
+                'remarks' => $how,
+            ]);
+
+            AuditLogService::log("Pooja booking #{$booking->booking_id} confirmed: {$how}", $userId);
+        });
+
+        if ($booking->priest_id) {
+            $priestUserId = DB::table('priests')->where('priest_id', $booking->priest_id)->value('user_id');
+            if ($priestUserId) {
+                NotificationService::notify($priestUserId, "Pooja booking #{$booking->booking_id} on {$booking->booking_date} is confirmed with you.");
+            }
+        }
+
+        BookingNotificationService::sendConfirmation($booking->fresh());
+
+        return $booking;
+    }
+
+    /**
+     * Records payment of a booking taken at the counter or on a terminal. Only a confirmed
+     * booking can be paid — the priest agrees first. Safe to call twice for the same
+     * payment (an EFT approval can be seen by both the browser and the server poll).
+     */
+    public function markPaid(Booking $booking, string $method, ?string $reference, ?int $userId): Booking
+    {
+        if ($booking->payment_status === 'Paid') {
+            return $booking;
+        }
+        if ($booking->booking_status !== 'Confirmed' && $booking->booking_status !== 'Completed') {
+            throw new \RuntimeException("Booking #{$booking->booking_id} must be confirmed by the priest before it is paid.");
+        }
+
+        DB::transaction(function () use ($booking, $method, $reference, $userId) {
+            $booking->payment_status = 'Paid';
+            $booking->payment_method = $method;
+            $booking->save();
+
+            $payment = BookingPayment::where('booking_id', $booking->booking_id)->latest('id')->first();
+            $values = [
+                'payment_method' => $method,
+                'amount' => $booking->total_amount,
+                'status' => 'Paid',
+            ];
+            if ($reference) {
+                $values['transaction_id'] = $reference;
+            }
+            if ($payment) {
+                $payment->update($values);
+            } else {
+                BookingPayment::create($values + ['booking_id' => $booking->booking_id, 'transaction_id' => $reference ?: 'OFFLINE-' . strtoupper(uniqid())]);
+            }
+
+            BookingStatusLog::create([
+                'booking_id' => $booking->booking_id,
+                'status_from' => $booking->booking_status,
+                'status_to' => $booking->booking_status,
+                'changed_by' => $userId,
+                'remarks' => "Paid {$booking->total_amount} by {$method}" . ($reference ? " ({$reference})" : '') . '.',
+            ]);
+
+            AuditLogService::log("Pooja booking #{$booking->booking_id} paid by {$method}.", $userId);
+        });
+
+        NotificationService::notifyAdmin("Payment completed for Pooja Booking #{$booking->booking_id}.");
+
+        // The devotee's confirmation now shows it as paid — it doubles as their receipt.
+        BookingNotificationService::sendConfirmation($booking->fresh());
+
+        return $booking;
+    }
+
+    /**
+     * Changes a booking that is still Pending (awaiting the priest): date, time, priest,
+     * and notes for the priest. Confirmed bookings are changed from the main portal.
+     */
+    public function updatePending(Booking $booking, array $data, ?int $userId): Booking
+    {
+        if ($booking->booking_status !== 'Pending') {
+            throw new \RuntimeException('Only bookings awaiting the priest can be changed at the counter. Ask the office to change a confirmed booking.');
+        }
+
+        $pooja = Pooja::where('pooja_id', $booking->pooja_id)->first();
+        $date = $data['booking_date'] ?? $booking->booking_date;
+        $time = $data['booking_time'] ?? $booking->booking_time;
+        $moved = $date !== $booking->booking_date || substr((string) $time, 0, 5) !== substr((string) $booking->booking_time, 0, 5);
+        $priestId = array_key_exists('priest_id', $data) ? ($data['priest_id'] ?: null) : $booking->priest_id;
+
+        if ($moved) {
+            $why = BookingSlots::whyNotBookable($date, substr((string) $time, 0, 5), $pooja, $priestId);
+            if ($why !== null) {
+                throw new \RuntimeException($why);
+            }
+        }
+        if ($priestId && ($moved || (string) $priestId !== (string) $booking->priest_id)) {
+            // The booking's own current slot would otherwise count against its own priest.
+            $originalPriest = $booking->priest_id;
+            DB::table('pooja_bookings')->where('booking_id', $booking->booking_id)->update(['priest_id' => null]);
+            $free = PriestAvailabilityService::isPriestAvailable($priestId, $booking->pooja_id, $date, $time);
+            DB::table('pooja_bookings')->where('booking_id', $booking->booking_id)->update(['priest_id' => $originalPriest]);
+            if (!$free) {
+                throw new \RuntimeException('That priest is not free at this time.');
+            }
+        }
+
+        $changes = [];
+        DB::transaction(function () use ($booking, $data, $date, $time, $priestId, $userId, &$changes) {
+            if ($date !== $booking->booking_date || $time !== $booking->booking_time) {
+                $changes[] = "moved to {$date} " . substr((string) $time, 0, 5);
+            }
+            if ((string) $priestId !== (string) $booking->priest_id) {
+                $changes[] = $priestId ? "priest set to {$priestId}" : 'priest unassigned';
+            }
+            if (array_key_exists('participant_details', $data) && $data['participant_details'] !== $booking->participant_details) {
+                $changes[] = 'notes updated';
+                $booking->participant_details = $data['participant_details'];
+            }
+            $booking->booking_date = $date;
+            $booking->booking_time = $time;
+            $booking->priest_id = $priestId;
+            $booking->save();
+
+            if ($changes) {
+                BookingStatusLog::create([
+                    'booking_id' => $booking->booking_id,
+                    'status_from' => 'Pending',
+                    'status_to' => 'Pending',
+                    'changed_by' => $userId,
+                    'remarks' => 'Changed at the counter: ' . implode(', ', $changes) . '.',
+                ]);
+                AuditLogService::log("Pooja booking #{$booking->booking_id} changed at the counter: " . implode(', ', $changes) . '.', $userId);
+            }
+        });
+
+        return $booking;
     }
 
     /**

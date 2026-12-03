@@ -8,26 +8,22 @@
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
     <link href="{{ asset('vendor/fonts/inter/inter.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/fonts/dm-sans-playfair/dm-sans-playfair.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/booking-desk.css') }}?v={{ @filemtime(public_path('css/booking-desk.css')) }}" rel="stylesheet">
     <style>
         :root {
-            --maroon: #6B0F1A; --maroon-dark: #4A0A12; --gold: #C89B3C; --gold-hover: #A67C2B;
-            --cream: #F9F3E7; --white: #FFFFFF;
-            /* Firmer than the old #F0E5D6 — a POS is read at a glance and worked fast, so
-               every border needs to actually register against the white/cream around it. */
-            --border: #D9CBB0; --shade: #F2ECE0; --text-primary: #1F2A37;
-            --text-secondary: #6B7280; --success: #10B981; --error: #EF4444;
-            /* A cooler accent for the Archana/Poojas toggle, deliberately not maroon/gold —
-               those are already spoken for by the ticket tiles and payment buttons, and a
-               third, blocking maroon panel at the very top of the screen read as too heavy. */
-            --accent-blue: #2563EB; --accent-blue-tint: #EFF4FF;
-            /* One shared radius scale, deliberately tighter than the old 12-22px range — a
-               terminal/POS screen reads as more purposeful with crisp, moderate corners than
-               with soft app-style bubbles. */
-            --radius-sm: 8px; --radius-md: 10px; --radius-lg: 14px;
-            /* Collapsed width of the right-docked side nav (see .pos-side-nav) — a single
-               source so .pos-body's own reserved space and the mobile cart sheet's right
-               offset can never drift out of sync with the nav's own CSS. */
-            --nav-w: 64px;
+            /* Counter palette (approved Dec 2026 redesign): navy top bar, one blue for every
+               primary action. The variable names predate it — --maroon is still "the primary
+               action colour" and --gold "the selected/active accent" everywhere below. */
+            --maroon: #2563EB; --maroon-dark: #0F1F3D; --gold: #2563EB; --gold-hover: #1D4ED8;
+            --cream: #F1F5F9; --white: #FFFFFF;
+            --border: #E2E8F0; --shade: #F8FAFC; --text-primary: #0F172A;
+            --text-secondary: #64748B; --success: #16A34A; --error: #DC2626;
+            --accent-blue: #2563EB; --accent-blue-tint: #EFF6FF;
+            --radius-sm: 10px; --radius-md: 12px; --radius-lg: 16px;
+            /* The mobile cart sheet used to leave room for a right-hand rail; the nav is a
+               top bar now, so nothing is reserved. */
+            --nav-w: 0px;
+            --topbar-h: 68px;
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { overflow-x: hidden; height: 100%; }
@@ -37,45 +33,49 @@
            and no 300ms ghost-click delay on older mobile Safari/Chrome. */
         button, .pos-item-tile, .pos-method-btn { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 
-        /* Right-docked icon rail — replaces the old horizontal topbar entirely. Fixed, not
-           part of flex flow, so it never reflows the item grid/cart as it expands; expanding
-           draws it open as an overlay drawer (wider, shadowed) over the content instead of
-           pushing that content left, which is what keeps the grid's own column count stable
-           regardless of nav state. */
+        /* Top bar — one switch between the counter's jobs (Archana & tickets / Bookings /
+           New booking), with Till, Terminal and Account on the right. Kept as the same
+           #posSideNav/.pos-nav-item[data-view] elements the view-switching script drives. */
         .pos-side-nav {
-            position: fixed; top: 0; right: 0; bottom: 0; width: var(--nav-w); z-index: 50;
-            background: linear-gradient(180deg, var(--maroon), var(--maroon-dark));
-            display: flex; flex-direction: column; box-shadow: -4px 0 18px rgba(74,10,18,0.25);
-            padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+            position: relative; flex-shrink: 0; height: var(--topbar-h); z-index: 50;
+            display: flex; align-items: center; gap: 16px; padding: 0 16px;
+            background: var(--maroon-dark); color: #fff;
+            padding-top: env(safe-area-inset-top, 0px);
         }
-        .pos-side-nav.expanded { width: 220px; }
-        .pos-side-nav-toggle { background: rgba(255,255,255,0.12); border: none; color: white; height: 46px; flex-shrink: 0; font-size: 1.05rem; display: flex; align-items: center; justify-content: center; }
-        .pos-side-nav-toggle:hover { background: rgba(255,255,255,0.22); }
-        .pos-side-nav.expanded .pos-side-nav-toggle i { transform: rotate(180deg); }
-        .pos-side-nav-items { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 6px 0; }
-        .pos-nav-divider { height: 1px; background: rgba(255,255,255,0.15); margin: 6px 14px; flex-shrink: 0; }
+        .pos-brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 0; }
+        .pos-brand-mark { width: 36px; height: 36px; border-radius: 10px; background: #FBBF24; color: var(--maroon-dark); font-weight: 800; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .pos-brand-mark img { width: 100%; height: 100%; object-fit: cover; }
+        .pos-brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+        .pos-brand-text strong { font-size: 15px; }
+        .pos-brand-text span { font-size: 12px; color: #94A3B8; }
+        .pos-side-nav-items { display: flex; gap: 4px; padding: 4px; margin: 0 auto; background: rgba(255,255,255,0.08); border-radius: 12px; min-width: 0; overflow-x: auto; }
         .pos-nav-item {
-            position: relative; display: flex; align-items: center; gap: 12px; justify-content: center;
-            padding: 13px 0; background: transparent; border: none; color: rgba(255,255,255,0.75);
-            width: 100%; text-decoration: none; flex-shrink: 0;
+            position: relative; display: flex; align-items: center; gap: 8px; justify-content: center; flex-shrink: 0;
+            height: 44px; padding: 0 18px; border-radius: 9px; background: transparent; border: none;
+            color: #E2E8F0; font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap;
         }
-        .pos-side-nav.expanded .pos-nav-item { justify-content: flex-start; padding-left: 20px; padding-right: 14px; }
-        .pos-nav-item:hover { color: white; background: rgba(255,255,255,0.08); }
-        .pos-nav-item i { font-size: 1.2rem; width: 22px; text-align: center; flex-shrink: 0; }
-        .pos-nav-item-icon-img { width: 22px; height: auto; display: block; flex-shrink: 0; }
-        .pos-nav-label { display: none; font-weight: 700; font-size: 0.85rem; white-space: nowrap; overflow: hidden; }
-        .pos-side-nav.expanded .pos-nav-label { display: inline; }
-        .pos-nav-item.active { color: var(--gold); background: rgba(255,255,255,0.1); }
-        .pos-nav-item.active::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--gold); border-radius: 0 3px 3px 0; }
+        .pos-nav-item:hover { color: #fff; background: rgba(255,255,255,0.08); }
+        .pos-nav-item i { font-size: 1.05rem; }
+        .pos-nav-item.active { background: #fff; color: var(--maroon-dark); font-weight: 700; }
+        .pos-nav-badge { font-size: 12px; font-weight: 700; background: #22C55E; color: #052E16; border-radius: 99px; padding: 1px 8px; }
+        .pos-nav-badge:empty { display: none; }
+        .pos-nav-tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+        .pos-nav-tools .pos-nav-item { padding: 0 12px; color: #CBD5E1; }
+        .pos-nav-tools .pos-nav-item.active { background: rgba(255,255,255,0.14); color: #fff; }
+        .pos-nav-label { font-size: 13px; }
         /* Flags that EFT setup is incomplete — only ever shown when no terminal is paired yet. */
-        .pos-nav-item-setup::after { content: ''; position: absolute; top: 9px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); border: 1.5px solid var(--maroon-dark); }
+        .pos-nav-item-setup::after { content: ''; position: absolute; top: 8px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #FBBF24; border: 1.5px solid var(--maroon-dark); }
+        @media (max-width: 1180px) { .pos-nav-tools .pos-nav-label, .pos-brand-text { display: none; } }
+        @media (max-width: 700px) {
+            .pos-side-nav { height: auto; flex-wrap: wrap; padding: 10px 12px; gap: 10px; }
+            .pos-side-nav-items { order: 3; width: 100%; margin: 0; }
+            .pos-side-nav-items .pos-nav-item { flex: 1; padding: 0 10px; }
+            .pos-nav-tools { margin-left: auto; }
+        }
 
-        {{-- User account item's flyout — anchored flush to the rail's own left edge via
-             right:100% on its relatively-positioned wrapper, so it lands in the same place
-             regardless of whether the rail is collapsed or expanded (no width math needed). --}}
         .pos-nav-user-wrap { position: relative; flex-shrink: 0; }
         .pos-user-flyout {
-            position: absolute; right: 100%; bottom: 0; margin-right: 8px; z-index: 60;
+            position: absolute; right: 0; top: 100%; margin-top: 8px; z-index: 60;
             background: var(--white); color: var(--text-primary); border-radius: var(--radius-md);
             box-shadow: 0 8px 24px rgba(0,0,0,0.25); min-width: 210px; padding: 6px; display: none;
         }
@@ -87,23 +87,21 @@
         }
         .pos-user-flyout a:hover, .pos-user-flyout button:hover { background: var(--shade); }
 
-        {{-- Reserve the rail's own (collapsed) width so the item grid/cart never render
-             underneath it — the rail itself overlays rather than pushes when expanded, so
-             this stays fixed at the collapsed width regardless of nav state. Must itself be
-             a flex column filling body's own height (not just a plain block) — otherwise
-             .pos-body's "flex:1" below has no real height to grow into, and everything
-             downstream that depends on actually reaching full viewport height (the cart
-             pane's payment controls pinned to the bottom, the EFT Settings iframe filling
-             its pane instead of collapsing to a tiny default size) silently breaks. --}}
-        .pos-app-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-right: var(--nav-w); }
+        {{-- Fills the height under the top bar — must itself be a flex column (not a plain
+             block) so .pos-body's "flex:1" and the panes below have a real height to grow
+             into (the cart's payment controls pinned to the bottom, the EFT Settings iframe
+             filling its pane). --}}
+        .pos-app-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
         {{-- Which view is on screen — one shared heading style for every view (Archana/
              Poojas share the one #posViewHeaderTitle element, text swapped by JS; Till and
              EFT Settings each have their own static one). The grid/table toggle (Poojas
              only) sits on the same row, right next to the title. --}}
-        .pos-view-header { margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-        .pos-view-header h2 { margin: 0; font-size: 1.15rem; font-weight: 800; color: var(--text-primary); display: flex; align-items: center; }
+        .pos-view-header { margin-bottom: 18px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .pos-view-header h2 { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--text-primary); display: flex; align-items: center; }
         .pos-view-header h2 i { color: var(--gold-hover); }
+        .pos-view-header .pos-view-hint { font-size: 13px; color: var(--text-secondary); margin-right: auto; }
+        .pos-view-header .pos-items-search { flex: 0 1 300px; }
 
         {{-- Till — the Settle Till figures as their own full view (no popup), swapped in by
              the side nav exactly like Archana/Poojas. --}}
@@ -151,7 +149,7 @@
         .pos-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         @media (min-width: 900px) { .pos-body { flex-direction: row; } }
 
-        .pos-items-pane { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; }
+        .pos-items-pane { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 28px; }
 
         {{-- Grid/table view toggle — Poojas-only (the Archana grid has no table equivalent),
              a compact segmented control using the same light-blue accent the old in-page
@@ -222,49 +220,26 @@
              height (see .pos-item-tile below) and reads left-to-right rather than
              top-to-bottom, so a wider column gives the description line real room instead
              of forcing the grid to grow taller to fit it. --}}
-        .pos-category-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
-        .tile-description {
-            font-size: 0.72rem; line-height: 1.3; color: var(--text-secondary); font-weight: 500;
-            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-            text-transform: none; width: 100%;
-        }
-
-        /* Every tile is now a fixed, uniform, landscape-oriented card (image left, text
-           right) rather than the old auto-height portrait layout — same reasoning the
-           Donations/System Users tables already apply: a consistent row height reads far
-           faster at a glance than cards that grow/shrink with how much description text
-           happens to be on each one, and the extra width gives the description room to
-           actually show instead of being squeezed under a tall, narrow name. */
+        {{-- Archana & tickets: a handful of tickets, so all of them at once as big touch
+             tiles — colour bar on top, name, what's included, price, and a ×n badge once
+             it's in the order. --}}
+        .pos-category-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
         .pos-item-tile {
-            position: relative; border-radius: var(--radius-md); padding: 0; border: none; cursor: pointer;
-            background: color-mix(in srgb, var(--tile-accent) 12%, white); height: 112px;
-            box-shadow: 0 2px 8px rgba(31,42,55,0.08); transition: transform 0.1s;
+            position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+            min-height: 176px; padding: 18px; text-align: left; cursor: pointer; overflow: hidden;
+            background: var(--white); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 16px 16px;
+            box-shadow: 0 1px 2px rgba(15,23,42,0.05); transition: transform 0.1s; color: var(--text-primary);
         }
+        .pos-item-tile::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--tile-accent); }
         .pos-item-tile:active { transform: scale(0.97); }
-        .pos-item-tile.in-cart { box-shadow: 0 0 0 3px var(--tile-accent), 0 4px 14px rgba(31,42,55,0.16); }
-        .tile-frame {
-            position: relative; height: 100%; box-sizing: border-box;
-            border: 1.5px solid color-mix(in srgb, var(--tile-accent) 55%, white);
-            border-radius: var(--radius-sm); padding: 10px 14px; background: color-mix(in srgb, var(--tile-accent) 4%, white);
-            display: flex; align-items: center; gap: 12px; text-align: left;
-        }
-        .tile-corner { position: absolute; width: 14px; height: 14px; border: var(--tile-accent) solid; opacity: 0.6; }
-        .tile-corner.tl { top: 4px; left: 4px; border-width: 2px 0 0 2px; }
-        .tile-corner.tr { top: 4px; right: 4px; border-width: 2px 2px 0 0; }
-        .tile-corner.bl { bottom: 4px; left: 4px; border-width: 0 0 2px 2px; }
-        .tile-corner.br { bottom: 4px; right: 4px; border-width: 0 2px 2px 0; }
-        .tile-image-wrap {
-            width: 60px; height: 60px; border-radius: 50%; flex-shrink: 0;
-            background: color-mix(in srgb, var(--tile-accent) 16%, white);
-            border: 2px solid color-mix(in srgb, var(--tile-accent) 50%, white);
-            display: flex; align-items: center; justify-content: center; overflow: hidden;
-        }
-        .tile-image-wrap img { width: 100%; height: 100%; object-fit: cover; }
-        .tile-image-wrap i { font-size: 1.5rem; color: var(--tile-accent); }
-        .tile-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-        .tile-name { font-family: 'Playfair Display', Georgia, serif; font-weight: 800; font-size: 0.92rem; line-height: 1.2; color: var(--tile-accent); text-transform: uppercase; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .tile-price-badge { background: var(--tile-accent); color: #fff; border-radius: 8px; padding: 4px 12px; font-family: 'Inter', sans-serif; font-weight: 700; font-size: 0.84rem; margin-top: auto; }
-        .tile-qty-badge { position: absolute; top: -8px; right: -8px; background: var(--tile-accent); color: #fff; font-weight: 800; font-size: 0.85rem; min-width: 28px; height: 28px; border-radius: 50%; display: none; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.3); border: 2px solid #fff; z-index: 1; }
+        .pos-item-tile.in-cart { border: 2px solid var(--accent-blue); }
+        .tile-icon { width: 44px; height: 44px; margin-top: 6px; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: color-mix(in srgb, var(--tile-accent) 14%, white); color: var(--tile-accent); font-size: 1.3rem; }
+        .tile-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .tile-name { font-weight: 800; font-size: 17px; line-height: 1.25; }
+        .tile-description { font-size: 13px; line-height: 1.35; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .tile-price-badge { margin-top: auto; font-size: 20px; font-weight: 800; }
+        .tile-qty-badge { position: absolute; top: 20px; right: 14px; min-width: 34px; height: 34px; padding: 0 9px; border-radius: 99px; background: var(--accent-blue); color: #fff; font-weight: 800; font-size: 15px; display: none; align-items: center; justify-content: center; }
+        .tile-qty-badge::before { content: '×'; }
         .pos-item-tile.in-cart .tile-qty-badge { display: flex; }
 
         {{-- Search bar above the grid, same bordered-field look as the rest of the page. --}}
@@ -273,14 +248,6 @@
         .pos-items-search input { padding-left: 38px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); }
         .pos-items-empty { display: none; }
 
-        {{-- Pooja booking tiles share the exact tile frame tickets use, with the
-             --tile-accent kept gold on the icon circle/price badge (still visibly "a
-             pooja, not a ticket") but the name itself in plain black, normal case —
-             easier to read at a glance than an all-caps coloured title. --}}
-        .pos-item-tile-pooja { --tile-accent: var(--gold-hover); }
-        .pos-item-tile-pooja .tile-name { color: #1a1a1a; text-transform: none; }
-        .pos-item-tile-custom { border-style: dashed; }
-        .pos-item-tile-custom .tile-image-wrap i { color: var(--gold-hover); }
 
         /* Desktop/landscape-tablet: a normal full-height sidebar, exactly as before. Below
            900px this same element becomes a collapsible bottom sheet instead (see the mobile
@@ -292,13 +259,17 @@
            the entire viewport — leaving the items grid squeezed into whatever sliver was left,
            sometimes nothing at all. That's the exact "order button hides the items" bug. */
         .pos-cart-pane { width: 100%; flex-shrink: 0; background: var(--white); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
-        @media (min-width: 900px) { .pos-cart-pane { width: 400px; } }
+        @media (min-width: 900px) { .pos-cart-pane { width: 420px; } }
         {{-- The cart only ever renders once an item has been added (see renderCart()'s own
              .has-items toggle) — an empty "Order" panel sitting on screen all day was chrome
              the operator had to look past on every sale, and the items grid now reclaims
              its full width/height until there's actually an order in progress. --}}
-        .pos-cart-pane:not(.has-items) { display: none; }
-        .pos-body:has(.pos-cart-pane:not(.has-items)) .pos-items-pane { padding-bottom: 18px; }
+        {{-- Desktop keeps the order panel on screen (an empty order says "Tap a ticket");
+             on a phone the bottom sheet only appears once there's something in it. --}}
+        @media (max-width: 899px) {
+            .pos-cart-pane:not(.has-items) { display: none; }
+            .pos-body:has(.pos-cart-pane:not(.has-items)) .pos-items-pane { padding-bottom: 18px; }
+        }
         .pos-cart-header { padding: 16px 18px; font-weight: 800; font-size: 1.05rem; flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
         .pos-cart-header-summary { display: none; margin-left: auto; align-items: center; gap: 10px; font-weight: 700; font-size: 0.92rem; color: var(--gold-hover); }
         .pos-cart-header-chevron { display: none; transition: transform 0.2s; color: var(--text-secondary); }
@@ -519,267 +490,238 @@
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-title-error, .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-icon-error { display: none; }
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-title-default, .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-icon-default { display: inline-block; }
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-status-box, .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-decline-hint { display: none; }
+        /* ---------- Bookings + New booking views ---------- */
+        .pos-booking-pane { display: none; flex: 1; min-height: 0; gap: 16px; padding: 16px; }
+        .pos-booking-pane.active { display: flex; }
+        .bk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+        .bk-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .bk-title { margin: 0 auto 0 8px; font-size: 17px; }
+        .bk-nav-btn { min-width: 44px; height: 44px; padding: 0; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--text-primary); font-size: 16px; display: inline-flex; align-items: center; justify-content: center; }
+        .bk-nav-btn--text { padding: 0 14px; font-size: 14px; font-weight: 700; }
+        .bk-main .bd-week-scroll { flex: 1; }
+        .bk-panel { width: 360px; flex-shrink: 0; }
+        @media (max-width: 1100px) {
+            .pos-booking-pane.active { flex-direction: column; overflow-y: auto; }
+            .bk-panel { width: auto; }
+            .bk-main .bd-week-scroll { min-height: 420px; }
+        }
+
+        .nb-col { background: #fff; border: 1px solid var(--border); border-radius: 16px; display: flex; flex-direction: column; min-height: 0; }
+        .nb-col--pooja { width: 340px; flex-shrink: 0; padding: 16px; gap: 12px; }
+        .nb-col--when { flex: 1; min-width: 0; padding: 16px; gap: 14px; overflow-y: auto; }
+        .nb-col--who { width: 400px; flex-shrink: 0; overflow: hidden; }
+        .nb-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .nb-head h3 { margin: 0; font-size: 16px; font-weight: 800; }
+        .nb-head small { font-size: 12.5px; color: var(--text-secondary); }
+        .nb-step { width: 26px; height: 26px; border-radius: 99px; background: #E2E8F0; color: #334155; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+        .nb-step.is-current { background: var(--accent-blue); color: #fff; }
+        .nb-step.is-done { background: var(--success); color: #fff; }
+        .nb-step.is-done::after { content: '✓'; }
+        .nb-step.is-done { font-size: 0; }
+        .nb-step.is-done::after { font-size: 13px; }
+        .nb-search { flex: none !important; }
+        .nb-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+        .nb-cat { min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+        .nb-cat.is-active { border-color: var(--accent-blue); background: var(--accent-blue); color: #fff; font-weight: 700; }
+        .nb-pooja-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 0 -6px; padding: 0 6px; }
+        .nb-pooja { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; text-align: left; border-radius: 10px; border: 1px solid transparent; background: #fff; color: var(--text-primary); }
+        .nb-pooja:hover { background: var(--shade); }
+        .nb-pooja span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .nb-pooja strong { font-size: 14px; line-height: 1.3; }
+        .nb-pooja small { font-size: 12px; color: var(--text-secondary); }
+        .nb-pooja b { font-size: 14.5px; white-space: nowrap; }
+        .nb-pooja.is-selected { border: 2px solid var(--accent-blue); background: var(--accent-blue-tint); }
+        .nb-pooja--custom { border: 1px dashed #CBD5E1; }
+        .nb-pooja.d-none { display: none; }
+        .nb-custom { display: grid; grid-template-columns: 1fr 120px; gap: 8px; }
+        .nb-custom label, .nb-new-devotee label, .nb-notes { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #334155; }
+        .nb-month-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .nb-month-bar strong { min-width: 140px; text-align: center; font-size: 16px; }
+        .nb-month-bar .bd-legend { margin-left: auto; }
+        .nb-day-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+        .nb-day-head strong { font-size: 15px; }
+        .nb-day-head small { font-size: 12.5px; color: var(--text-secondary); }
+        .nb-who-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+        .nb-block { display: flex; flex-direction: column; gap: 10px; }
+        .nb-priests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .nb-priest { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--border); background: #fff; color: var(--text-primary); text-align: left; }
+        .nb-priest--any { grid-column: 1 / -1; }
+        .nb-priest i { width: 32px; height: 32px; flex: none; border-radius: 99px; background: #7C3AED; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+        .nb-priest span { display: flex; flex-direction: column; min-width: 0; }
+        .nb-priest strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .nb-priest small { font-size: 11.5px; color: var(--text-secondary); }
+        .nb-priest.is-selected { border: 2px solid var(--accent-blue); background: var(--accent-blue-tint); }
+        .nb-priest[disabled] { background: var(--shade); color: #94A3B8; cursor: not-allowed; }
+        .nb-priest[disabled] i { background: #94A3B8; }
+        .nb-devotee-results { display: flex; flex-direction: column; gap: 4px; }
+        .nb-devotee-results:empty { display: none; }
+        .nb-devotee-hit, .nb-devotee-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: #fff; text-align: left; color: var(--text-primary); }
+        .nb-devotee-card { border-color: #BFDBFE; background: #F8FBFF; }
+        .nb-devotee-hit span, .nb-devotee-card span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .nb-devotee-hit small, .nb-devotee-card small { font-size: 12px; color: var(--text-secondary); }
+        .nb-link { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--accent-blue); font-size: 13px; font-weight: 700; }
+        .nb-new-devotee { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .nb-new-devotee .nb-wide { grid-column: 1 / -1; }
+        .nb-foot { padding: 14px 16px 16px; border-top: 1px solid var(--border); background: var(--shade); display: flex; flex-direction: column; gap: 8px; }
+        .nb-summary { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; color: #475569; }
+        .nb-summary div { display: flex; justify-content: space-between; gap: 10px; }
+        .nb-summary strong { color: var(--text-primary); }
+        .nb-label { font-size: 12px; font-weight: 700; color: #475569; }
+        .nb-choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #CBD5E1; background: #fff; cursor: pointer; margin: 0; }
+        .nb-choice input { margin-top: 3px; accent-color: var(--accent-blue); width: 18px; height: 18px; flex: none; }
+        .nb-choice span { display: flex; flex-direction: column; gap: 2px; }
+        .nb-choice strong { font-size: 13.5px; }
+        .nb-choice small { font-size: 12px; color: #475569; }
+        .nb-choice.is-active { border: 2px solid var(--accent-blue); background: var(--accent-blue-tint); }
+        .nb-error { padding: 10px 12px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; font-size: 13px; font-weight: 600; }
+        /* Tablet / narrow: the three steps stack, top to bottom, and the pane scrolls. */
+        @media (max-width: 1240px) {
+            .pos-booking-pane.nb.active { flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+            .nb-col { width: auto !important; flex: none !important; min-width: 0; }
+            .nb-col--pooja { max-height: 380px; }
+            .nb-col--when, .nb-col--who, .nb-who-body { overflow: visible; }
+        }
+
+        /* Payment / edit sheets */
+        .bk-sheet-overlay { position: fixed; inset: 0; z-index: 990; background: rgba(15,23,42,0.55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .bk-sheet-overlay[hidden] { display: none; }
+        .bk-sheet { width: min(1080px, 100%); max-height: calc(100vh - 40px); display: flex; background: #fff; border-radius: 20px; box-shadow: 0 30px 80px rgba(15,23,42,0.35); overflow: hidden; }
+        .bk-sheet--edit { width: min(860px, 100%); }
+        .bk-sheet__order { width: 340px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 24px; background: var(--shade); border-right: 1px solid var(--border); overflow-y: auto; }
+        .bk-sheet__order h2 { margin: 8px 0 0; font-size: 20px; font-weight: 800; }
+        .bk-sheet__order p { margin: 0; font-size: 13px; color: var(--text-secondary); }
+        .bk-sheet__lines { margin: 14px 0 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
+        .bk-sheet__lines div { display: flex; justify-content: space-between; gap: 12px; }
+        .bk-sheet__lines dt { font-weight: 500; color: var(--text-secondary); }
+        .bk-sheet__lines dd { margin: 0; font-weight: 600; text-align: right; }
+        .bk-sheet__total { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; }
+        .bk-sheet__total span { font-weight: 800; }
+        .bk-sheet__total strong { font-size: 30px; font-weight: 800; }
+        .bk-sheet__note { margin-top: auto !important; padding-top: 14px; }
+        .bk-sheet__pay { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 28px; overflow-y: auto; }
+        .bk-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .bk-sheet__head h2 { margin: 0; font-size: 20px; font-weight: 800; }
+        .bk-terminal { font-size: 12.5px; font-weight: 600; color: #166534; }
+        .bk-methods { display: flex; gap: 8px; }
+        .bk-method { flex: 1; min-height: 64px; border-radius: 14px; border: 1px solid #CBD5E1; background: #fff; color: var(--text-primary); font-size: 15px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+        .bk-method i { font-size: 1.15rem; }
+        .bk-method.is-active { border: 2px solid var(--accent-blue); background: var(--accent-blue-tint); color: #1D4ED8; font-weight: 800; }
+        .bk-method[disabled] { opacity: .45; cursor: not-allowed; }
+        .bk-cash { display: flex; gap: 24px; }
+        .bk-cash__left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+        .bk-cash__received { height: 64px; padding: 0 16px; border: 2px solid var(--accent-blue); border-radius: 12px; display: flex; align-items: center; font-size: 30px; font-weight: 800; }
+        .bk-quick { display: flex; gap: 8px; }
+        .bk-quick button { flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid #CBD5E1; background: #fff; font-weight: 700; color: var(--text-primary); }
+        .bk-change { padding: 18px; border-radius: 14px; background: #F0FDF4; border: 1px solid #BBF7D0; display: flex; justify-content: space-between; align-items: baseline; color: #166534; }
+        .bk-change span { font-weight: 800; font-size: 15px; }
+        .bk-change strong { font-size: 32px; font-weight: 800; }
+        .bk-change.is-short { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+        .bk-keypad { width: 270px; flex: none; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 64px; gap: 8px; }
+        .bk-keypad button { border-radius: 14px; border: 1px solid var(--border); background: var(--shade); font-size: 24px; font-weight: 700; color: var(--text-primary); }
+        .bk-info { margin: 0; padding: 14px; border-radius: 12px; background: var(--shade); border: 1px solid var(--border); font-size: 14px; line-height: 1.5; color: #334155; }
+        .bk-sheet__actions { display: flex; gap: 10px; margin-top: auto; }
+        .bk-sheet__actions .bd-btn { width: 160px; min-height: 60px; }
+        .bk-complete { flex: 1; background: var(--success) !important; box-shadow: none; }
+        .bk-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 860px) {
+            .bk-sheet { flex-direction: column; overflow-y: auto; }
+            .bk-sheet__order { width: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+            .bk-cash { flex-direction: column; }
+            .bk-keypad { width: 100%; }
+            .bk-edit-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
     @include('partials.test-banner')
 
-    {{-- Right-docked icon nav — replaces the old horizontal topbar. Archana/Poojas/Till/
-         EFT Terminal Settings are each their own full view (swapped by setActiveView()
-         below); the User flyout (Manage PIN / Logout) keeps its old behaviour, just
-         relocated. No Pooja Portal link — a POS operator never needed it from here, it
-         was just another way off the page. --}}
-    <nav class="pos-side-nav" id="posSideNav">
-        <div class="pos-side-nav-items">
-            <button type="button" class="pos-nav-item active" data-view="archana"><i class="bi bi-flower1"></i><span class="pos-nav-label">Archana</span></button>
-            @if($canCreateBookings)
-            <button type="button" class="pos-nav-item" data-view="poojas"><i class="bi bi-journal-bookmark-fill"></i><span class="pos-nav-label">Poojas</span></button>
-            @endif
-            @if($canSettleCash)
-            <button type="button" class="pos-nav-item" data-view="till"><i class="bi bi-cash-stack"></i><span class="pos-nav-label">Till</span></button>
-            @endif
-            <div class="pos-nav-divider"></div>
-            <!-- Always visible, regardless of whether a terminal is currently paired — the
-                 Switch control near Pay only ever shows up while "EFT Terminal" is the
-                 selected payment method (and that method stays disabled with nothing
-                 paired to pick), so it's not a reliable way in. This is the one entry point
-                 to terminal settings/pairing a pos-level user can always reach — see
-                 EftTerminalAccess's own docblock on why this tier is trusted to pair a
-                 terminal from here. The gold dot flags that setup still needs attention
-                 (nothing paired yet); it clears once a terminal is paired, but the item
-                 itself never disappears. -->
-            <button type="button" class="pos-nav-item" id="posEftSettingsTopbarBtn" data-view="eft-settings" title="EFT Terminal Settings"><i class="bi bi-credit-card-2-front-fill"></i><span class="pos-nav-label">EFT Terminal</span></button>
+    {{-- Top bar: one switch between the counter's jobs. Till / Terminal / Account sit on
+         the right. Every switchable view is a .pos-nav-item[data-view] driven by
+         setActiveView() below. --}}
+    <nav class="pos-side-nav" id="posSideNav" aria-label="Counter">
+        <div class="pos-brand">
+            <span class="pos-brand-mark">
+                @if($temple['logo'] ?? null)<img src="{{ $temple['logo'] }}" alt="">@else{{ mb_substr($temple['name'] ?? 'S', 0, 1) }}@endif
+            </span>
+            <span class="pos-brand-text"><strong>{{ $temple['admin_logo_text'] ?? 'Counter' }} Counter</strong><span>{{ auth()->user()->name }}</span></span>
         </div>
-        <div class="pos-nav-user-wrap">
-            <button type="button" class="pos-nav-item" id="posNavUserBtn" title="Account"><i class="bi bi-person-fill"></i><span class="pos-nav-label">Account</span></button>
-            <div class="pos-user-flyout" id="posUserFlyout">
-                @if($canManagePosPin)
-                <a href="{{ route('pos.pin.edit') }}"><i class="bi bi-grid-3x3-gap-fill"></i>Manage POS PIN</a>
-                @endif
-                <a href="{{ route('logout', ['from' => 'pos']) }}" id="posLogoutLink"><i class="bi bi-box-arrow-right"></i>Logout</a>
+        <div class="pos-side-nav-items">
+            <button type="button" class="pos-nav-item active" data-view="archana"><i class="bi bi-flower1"></i>Archana &amp; tickets</button>
+            @if($canViewBookings)
+            <button type="button" class="pos-nav-item" data-view="bookings"><i class="bi bi-calendar-week"></i>Bookings <span class="pos-nav-badge" id="posToCollectBadge"></span></button>
+            @endif
+            @if($canCreateBookings)
+            <button type="button" class="pos-nav-item" data-view="new-booking"><i class="bi bi-plus-lg"></i>New booking</button>
+            @endif
+        </div>
+        <div class="pos-nav-tools">
+            @if($canSettleCash)
+            <button type="button" class="pos-nav-item" data-view="till" title="Till"><i class="bi bi-cash-stack"></i><span class="pos-nav-label">Till</span></button>
+            @endif
+            {{-- Always visible, paired or not — the one way into terminal pairing a counter
+                 user can always reach (see EftTerminalAccess). The dot flags that nothing is
+                 paired yet. --}}
+            <button type="button" class="pos-nav-item" id="posEftSettingsTopbarBtn" data-view="eft-settings" title="EFT Terminal Settings"><i class="bi bi-credit-card-2-front-fill"></i><span class="pos-nav-label">Terminal</span></button>
+            <div class="pos-nav-user-wrap">
+                <button type="button" class="pos-nav-item" id="posNavUserBtn" title="Account"><i class="bi bi-person-fill"></i><span class="pos-nav-label">Account</span></button>
+                <div class="pos-user-flyout" id="posUserFlyout">
+                    @if($canManagePosPin)
+                    <a href="{{ route('pos.pin.edit') }}"><i class="bi bi-grid-3x3-gap-fill"></i>Manage POS PIN</a>
+                    @endif
+                    <a href="{{ route('logout', ['from' => 'pos']) }}" id="posLogoutLink"><i class="bi bi-box-arrow-right"></i>Logout</a>
+                </div>
             </div>
         </div>
-        {{-- The expand/collapse control sits at the bottom of the rail, out of the way of
-             the actual navigation items above it. --}}
-        <button type="button" class="pos-side-nav-toggle" id="posSideNavToggle" title="Expand menu"><i class="bi bi-chevron-left"></i></button>
     </nav>
 
     <div class="pos-app-shell">
     <div class="pos-body">
         <div class="pos-items-pane">
-            @php
-                $ticketsByCategory = $tickets->groupBy(fn($t) => $t->category ?: 'Archana');
-                $poojasByCategory = ($bookingPoojas ?? collect())->groupBy(fn($p) => $p->category ?: 'General');
-                // Preserves $recentPoojaIds' own most-recent-first order (a plain ->whereIn()
-                // would sort by pooja_id instead).
-                $recentPoojas = collect($recentPoojaIds ?? [])
-                    ->map(fn($id) => ($bookingPoojas ?? collect())->firstWhere('pooja_id', $id))
-                    ->filter();
-            @endphp
-
-            {{-- Which view is on screen — text updated by setActiveView() below, same
-                 element for both Archana and Poojas since they share this pane. The grid/
-                 table toggle lives here too (Poojas only — see setActiveView()'s own
-                 visibility toggle for it), right next to the title rather than buried
-                 inside the item grid below. --}}
             <div class="pos-view-header">
-                <h2 id="posViewHeaderTitle"><i class="bi bi-flower1 me-2"></i>Archana Tickets</h2>
-                @if($canCreateBookings)
-                <div class="pos-view-toggle d-none" id="posPoojaViewToggle">
-                    <button type="button" class="pos-view-toggle-btn active" data-view="grid"><i class="bi bi-grid-3x3-gap-fill"></i> Grid</button>
-                    <button type="button" class="pos-view-toggle-btn" data-view="table"><i class="bi bi-table"></i> Table</button>
-                </div>
-                @endif
-            </div>
-
-            {{-- Category filter chips and search share one row — the search box pinned to
-                 the right of whichever tab bar is active (or alone, flush right, when
-                 neither renders). --}}
-            <div class="pos-filter-row">
+                <h2 id="posViewHeaderTitle">Archana &amp; tickets</h2>
+                <span class="pos-view-hint">Tap a ticket to add it · tap again for more</span>
                 <div class="pos-items-search">
                     <i class="bi bi-search"></i>
-                    <input type="text" id="posItemsSearch" class="form-control" placeholder="Search...">
+                    <input type="text" id="posItemsSearch" class="form-control" placeholder="Find a ticket">
                 </div>
-
-                @if($ticketsByCategory->keys()->count() > 1)
-                <div class="pos-category-tabs" data-menu="archana">
-                    <button type="button" class="pos-category-tab active" data-category="">All</button>
-                    @foreach($ticketsByCategory->keys()->sort() as $cat)
-                    <button type="button" class="pos-category-tab" data-category="{{ $cat }}">{{ $cat }}</button>
-                    @endforeach
-                </div>
-                @endif
-                @if($canCreateBookings && ($poojasByCategory->keys()->count() > 1 || $recentPoojas->isNotEmpty()))
-                <div class="pos-category-tabs d-none" data-menu="poojas">
-                    @if($recentPoojas->isNotEmpty())
-                    <button type="button" class="pos-category-tab active" data-category="__recent__"><i class="bi bi-clock-history"></i> Recent</button>
-                    <button type="button" class="pos-category-tab" data-category="">All</button>
-                    @else
-                    <button type="button" class="pos-category-tab active" data-category="">All</button>
-                    @endif
-                    @foreach($poojasByCategory->keys()->sort() as $cat)
-                    <button type="button" class="pos-category-tab" data-category="{{ $cat }}">{{ $cat }}</button>
-                    @endforeach
-                </div>
-                @endif
             </div>
 
+            {{-- Only a handful of tickets, so no categories — every ticket on one screen. --}}
             <div id="itemsGrid">
-                {{-- ARCHANA MENU --}}
                 <div class="pos-menu-panel" data-menu="archana">
-                    @forelse($ticketsByCategory as $category => $categoryTickets)
-                    <div class="pos-category-section" data-category="{{ $category }}">
-                        <h6 class="pos-category-heading">{{ $category }}</h6>
+                    <div class="pos-category-section" data-category="">
                         <div class="pos-category-tiles">
-                            @foreach($categoryTickets as $ticket)
-                            @php $accent = $ticket->background_color ?: '#6B0F1A'; @endphp
+                            @forelse($tickets as $ticket)
+                            @php $accent = $ticket->background_color ?: '#1B3A6B'; @endphp
                             <button type="button" class="pos-item-tile" data-type="ticket" data-id="{{ $ticket->id }}" data-name="{{ $ticket->name }}" data-price="{{ $ticket->price }}"
                                 style="--tile-accent: {{ $accent }};">
                                 <span class="tile-qty-badge">0</span>
-                                <span class="tile-frame">
-                                    <span class="tile-corner tl"></span>
-                                    <span class="tile-corner tr"></span>
-                                    <span class="tile-corner bl"></span>
-                                    <span class="tile-corner br"></span>
-                                    <span class="tile-image-wrap">
-                                        @if($ticket->image)
-                                        <img src="{{ $ticket->image }}" alt="">
-                                        @elseif($temple['logo'] ?? null)
-                                        <img src="{{ $temple['logo'] }}" alt="">
-                                        @else
-                                        <i class="bi bi-flower1"></i>
-                                        @endif
-                                    </span>
-                                    <span class="tile-text">
-                                        <span class="tile-name">{{ $ticket->name }}</span>
-                                        @if($ticket->description)
-                                        <span class="tile-description">{{ $ticket->description }}</span>
-                                        @endif
-                                        <span class="tile-price-badge">{{ $temple['currency'] ?? '' }} {{ number_format($ticket->price, 2) }}</span>
-                                    </span>
+                                <span class="tile-icon">
+                                    @if($ticket->image)
+                                    <img src="{{ $ticket->image }}" alt="">
+                                    @else
+                                    <i class="bi bi-flower1"></i>
+                                    @endif
                                 </span>
+                                <span class="tile-name">{{ $ticket->name }}</span>
+                                @if($ticket->description)
+                                <span class="tile-description">{{ $ticket->description }}</span>
+                                @endif
+                                <span class="tile-price-badge">{{ $temple['currency'] ?? '' }} {{ number_format($ticket->price, 2) }}</span>
                             </button>
-                            @endforeach
+                            @empty
+                            <p class="text-muted text-center py-4">No active ticket types — add one in the Ticket Console.</p>
+                            @endforelse
                         </div>
                     </div>
-                    @empty
-                    <p class="text-muted text-center py-4">No active ticket types — add one in the Pooja Portal.</p>
-                    @endforelse
                 </div>
-
-                {{-- POOJAS MENU --}}
-                @if($canCreateBookings)
-                <div class="pos-menu-panel d-none" data-menu="poojas">
-                    <div class="pos-category-section" data-category="">
-                        <div class="pos-category-tiles">
-                            <button type="button" class="pos-item-tile pos-item-tile-pooja pos-item-tile-custom" data-type="pooja" data-is-custom="1" data-id="" data-name="Custom Pooja" data-price="">
-                                <span class="tile-frame">
-                                    <span class="tile-corner tl"></span>
-                                    <span class="tile-corner tr"></span>
-                                    <span class="tile-corner bl"></span>
-                                    <span class="tile-corner br"></span>
-                                    <span class="tile-image-wrap"><i class="bi bi-plus-circle"></i></span>
-                                    <span class="tile-text">
-                                        <span class="tile-name">Custom Pooja</span>
-                                        <span class="tile-description">Not in the list — describe it and set your own fee</span>
-                                    </span>
-                                </span>
-                            </button>
-                        </div>
-                        <table class="pos-category-table">
-                            <tbody>
-                                <tr class="pos-table-row" data-type="pooja" data-is-custom="1" data-id="" data-name="Custom Pooja" data-price="">
-                                    <td class="pos-table-name">Custom Pooja</td>
-                                    <td class="pos-table-desc">Not in the list — describe it and set your own fee</td>
-                                    <td class="pos-table-price">&nbsp;</td>
-                                    <td class="pos-table-action"><button type="button" class="pos-table-book-btn">Book</button></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    @if($recentPoojas->isNotEmpty())
-                    <div class="pos-category-section" data-category="__recent__">
-                        <h6 class="pos-category-heading"><i class="bi bi-clock-history me-1"></i>Recently Booked</h6>
-                        <div class="pos-category-tiles">
-                            @foreach($recentPoojas as $pooja)
-                            <button type="button" class="pos-item-tile pos-item-tile-pooja" data-type="pooja" data-is-custom="0" data-id="{{ $pooja->pooja_id }}" data-name="{{ $pooja->pooja_name }}" data-price="{{ $pooja->pooja_fee }}">
-                                <span class="tile-frame">
-                                    <span class="tile-corner tl"></span>
-                                    <span class="tile-corner tr"></span>
-                                    <span class="tile-corner bl"></span>
-                                    <span class="tile-corner br"></span>
-                                    <span class="tile-image-wrap"><i class="bi bi-journal-bookmark-fill"></i></span>
-                                    <span class="tile-text">
-                                        <span class="tile-name">{{ $pooja->pooja_name }}</span>
-                                        @if($pooja->description)
-                                        <span class="tile-description">{{ $pooja->description }}</span>
-                                        @endif
-                                        <span class="tile-price-badge">{{ $temple['currency'] ?? '' }} {{ number_format($pooja->pooja_fee, 2) }}</span>
-                                    </span>
-                                </span>
-                            </button>
-                            @endforeach
-                        </div>
-                        <table class="pos-category-table">
-                            <tbody>
-                                @foreach($recentPoojas as $pooja)
-                                <tr class="pos-table-row" data-type="pooja" data-is-custom="0" data-id="{{ $pooja->pooja_id }}" data-name="{{ $pooja->pooja_name }}" data-price="{{ $pooja->pooja_fee }}">
-                                    <td class="pos-table-name">{{ $pooja->pooja_name }}</td>
-                                    <td class="pos-table-desc">{{ $pooja->description }}</td>
-                                    <td class="pos-table-price">{{ $temple['currency'] ?? '' }} {{ number_format($pooja->pooja_fee, 2) }}</td>
-                                    <td class="pos-table-action"><button type="button" class="pos-table-book-btn">Book</button></td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @endif
-                    @foreach($poojasByCategory as $category => $categoryPoojas)
-                    <div class="pos-category-section" data-category="{{ $category }}">
-                        <h6 class="pos-category-heading">{{ $category }}</h6>
-                        <div class="pos-category-tiles">
-                            @foreach($categoryPoojas as $pooja)
-                            <button type="button" class="pos-item-tile pos-item-tile-pooja" data-type="pooja" data-is-custom="0" data-id="{{ $pooja->pooja_id }}" data-name="{{ $pooja->pooja_name }}" data-price="{{ $pooja->pooja_fee }}">
-                                <span class="tile-frame">
-                                    <span class="tile-corner tl"></span>
-                                    <span class="tile-corner tr"></span>
-                                    <span class="tile-corner bl"></span>
-                                    <span class="tile-corner br"></span>
-                                    <span class="tile-image-wrap"><i class="bi bi-journal-bookmark-fill"></i></span>
-                                    <span class="tile-text">
-                                        <span class="tile-name">{{ $pooja->pooja_name }}</span>
-                                        @if($pooja->description)
-                                        <span class="tile-description">{{ $pooja->description }}</span>
-                                        @endif
-                                        <span class="tile-price-badge">{{ $temple['currency'] ?? '' }} {{ number_format($pooja->pooja_fee, 2) }}</span>
-                                    </span>
-                                </span>
-                            </button>
-                            @endforeach
-                        </div>
-                        <table class="pos-category-table">
-                            <tbody>
-                                @foreach($categoryPoojas as $pooja)
-                                <tr class="pos-table-row" data-type="pooja" data-is-custom="0" data-id="{{ $pooja->pooja_id }}" data-name="{{ $pooja->pooja_name }}" data-price="{{ $pooja->pooja_fee }}">
-                                    <td class="pos-table-name">{{ $pooja->pooja_name }}</td>
-                                    <td class="pos-table-desc">{{ $pooja->description }}</td>
-                                    <td class="pos-table-price">{{ $temple['currency'] ?? '' }} {{ number_format($pooja->pooja_fee, 2) }}</td>
-                                    <td class="pos-table-action"><button type="button" class="pos-table-book-btn">Book</button></td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @endforeach
-                </div>
-                @endif
             </div>
             <p class="pos-items-empty text-muted text-center py-4 d-none" id="posItemsEmpty">Nothing matches your search.</p>
         </div>
 
         <div class="pos-cart-pane">
             <div class="pos-cart-header" id="cartHeaderToggle">
-                <i class="bi bi-cart-fill me-2"></i>Order
+                <i class="bi bi-receipt me-2"></i>Current order
                 <span class="pos-cart-header-summary" id="cartHeaderSummary"></span>
                 <i class="bi bi-chevron-up pos-cart-header-chevron"></i>
             </div>
@@ -800,7 +742,7 @@
                     </div>
                 </div>
 
-                <div class="pos-method-row" id="posMethodRow"></div>
+                <div class="pos-method-row pos-method-row-equal" id="posMethodRow"></div>
 
                 <div class="pos-actions-main-row">
                     {{-- Which terminal a sale charges to is now set once from the EFT Terminal
@@ -829,6 +771,111 @@
         <div id="posTillPaneBody">
             @include('admin.partials.cash-settlement-pane', ['context' => 'pos', 'scope' => 'tickets', 'eventId' => null, 'cashPreview' => $cashPreview, 'cashBankings' => $cashBankings, 'cashSettlements' => $cashSettlements, 'canViewCashHistory' => $canViewCashHistory, 'temple' => $temple])
         </div>
+    </div>
+    @endif
+
+    {{-- Bookings — the week's pooja bookings for the counter. What the counter can do
+         depends on the status: awaiting the priest → change, cancel or confirm (the priest
+         agreed); confirmed → take payment. Changing a confirmed booking is done by the
+         office in the main portal. --}}
+    @if($canViewBookings)
+    <div class="pos-booking-pane" id="posBookingsPane">
+        <div class="bk-main">
+            <div class="bk-toolbar">
+                <button type="button" class="bk-nav-btn" id="bkPrevWeek" aria-label="Previous week"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" class="bk-nav-btn bk-nav-btn--text" id="bkThisWeek">This week</button>
+                <button type="button" class="bk-nav-btn" id="bkNextWeek" aria-label="Next week"><i class="bi bi-chevron-right"></i></button>
+                <strong class="bk-title" id="bkWeekTitle">This week</strong>
+                <div class="bd-filters" id="bkFilters">
+                    <button type="button" class="bd-filter is-active" data-filter="all"><i></i>All <span data-count="all"></span></button>
+                    <button type="button" class="bd-filter" data-filter="awaiting"><i></i>Awaiting priest <span data-count="awaiting"></span></button>
+                    <button type="button" class="bd-filter" data-filter="to_collect"><i></i>To collect <span data-count="to_collect"></span></button>
+                    <button type="button" class="bd-filter" data-filter="paid"><i></i>Paid <span data-count="paid"></span></button>
+                </div>
+            </div>
+            <div class="bd-week-scroll" id="bkWeek"><p class="bd-empty">Loading the week…</p></div>
+        </div>
+        <aside class="bd-panel bk-panel" id="bkPanel" aria-live="polite">
+            <p class="bd-panel__empty">Tap a booking to see it here.<br><br><strong>Awaiting priest</strong> — change it, cancel it, or confirm it once the priest agrees.<br><strong>To collect</strong> — confirmed; take the payment.</p>
+        </aside>
+    </div>
+    @endif
+
+    {{-- New booking — three steps side by side instead of one long form: the pooja, then
+         the date and an open slot (live availability), then the priest and devotee. Ends
+         with either "priest agreed — confirm & take payment" or "ask the priest later". --}}
+    @if($canCreateBookings)
+    <div class="pos-booking-pane nb" id="posNewBookingPane">
+        <section class="nb-col nb-col--pooja" aria-label="Choose the pooja">
+            <header class="nb-head"><span class="nb-step" data-step="pooja">1</span><h3>Pooja</h3></header>
+            <div class="pos-items-search nb-search"><i class="bi bi-search"></i><input type="text" id="nbPoojaSearch" class="form-control" placeholder="Find a pooja" autocomplete="off"></div>
+            <div class="nb-cats" id="nbPoojaCats">
+                <button type="button" class="nb-cat is-active" data-cat="">All</button>
+                @foreach($bookingPoojas->pluck('category')->filter()->unique()->sort() as $cat)
+                <button type="button" class="nb-cat" data-cat="{{ $cat }}">{{ $cat }}</button>
+                @endforeach
+            </div>
+            <div class="nb-pooja-list" id="nbPoojaList">
+                @foreach($bookingPoojas as $pooja)
+                <button type="button" class="nb-pooja" data-id="{{ $pooja->pooja_id }}" data-name="{{ $pooja->pooja_name }}" data-fee="{{ $pooja->pooja_fee }}" data-minutes="{{ \App\Services\BookingSlots::durationMinutes($pooja) }}" data-cat="{{ $pooja->category }}">
+                    <span><strong>{{ $pooja->pooja_name }}</strong><small>{{ \App\Services\BookingSlots::durationMinutes($pooja) }} min</small></span>
+                    <b>{{ $temple['currency'] ?? '' }} {{ number_format($pooja->pooja_fee, 2) }}</b>
+                </button>
+                @endforeach
+                <button type="button" class="nb-pooja nb-pooja--custom" data-custom="1" data-name="Custom pooja" data-fee="0" data-minutes="{{ \App\Services\BookingSlots::slotMinutes() }}" data-cat="">
+                    <span><strong>Custom pooja</strong><small>Not in the list — describe it and set the fee</small></span>
+                    <b><i class="bi bi-plus-lg"></i></b>
+                </button>
+                <p class="bd-empty d-none" id="nbPoojaEmpty">No pooja matches.</p>
+            </div>
+            <div class="nb-custom d-none" id="nbCustomFields">
+                <label>What is it?<input type="text" id="nbCustomLabel" class="pos-input" maxlength="255" placeholder="e.g. House blessing"></label>
+                <label>Fee ({{ $temple['currency'] ?? '' }})<input type="number" id="nbCustomFee" class="pos-input" min="0" step="0.01" placeholder="0.00"></label>
+            </div>
+        </section>
+
+        <section class="nb-col nb-col--when" aria-label="Choose the date and time">
+            <header class="nb-head"><span class="nb-step" data-step="when">2</span><h3>Date &amp; time</h3><small id="nbWhenHint">Pick a pooja first</small></header>
+            <div class="nb-month-bar">
+                <button type="button" class="bk-nav-btn" id="nbPrevMonth" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+                <strong id="nbMonthTitle"></strong>
+                <button type="button" class="bk-nav-btn" id="nbNextMonth" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+                <div class="bd-legend"><span><i></i>Open</span><span><i class="few"></i>Few left</span><span><i class="full"></i>Full / closed</span></div>
+            </div>
+            <div id="nbMonth"></div>
+            <div class="nb-day-head"><strong id="nbDayLabel">Choose a day</strong><small id="nbDaySummary"></small></div>
+            <div id="nbSlots"><p class="bd-empty">Pick a day to see its open slots.</p></div>
+        </section>
+
+        <aside class="nb-col nb-col--who" aria-label="Priest, devotee and confirmation">
+            <div class="nb-who-body">
+                <div class="nb-block">
+                    <header class="nb-head"><span class="nb-step" data-step="priest">3</span><h3>Priest</h3><small id="nbPriestHint"></small></header>
+                    <div class="nb-priests" id="nbPriests"><p class="bd-empty">Pick a time to see who is free.</p></div>
+                </div>
+                <div class="nb-block">
+                    <header class="nb-head"><span class="nb-step" data-step="devotee">4</span><h3>Devotee</h3></header>
+                    <div class="pos-items-search nb-search"><i class="bi bi-search"></i><input type="text" id="nbDevoteeSearch" class="form-control" placeholder="Name or phone" autocomplete="off"></div>
+                    <div class="nb-devotee-results" id="nbDevoteeResults"></div>
+                    <div class="nb-devotee-card d-none" id="nbDevoteeSelected"></div>
+                    <button type="button" class="nb-link" id="nbNewDevoteeBtn">+ New devotee</button>
+                    <div class="nb-new-devotee d-none" id="nbNewDevotee">
+                        <label>Name<input type="text" id="nbDevName" class="pos-input" maxlength="255" autocomplete="off"></label>
+                        <label>Mobile<input type="tel" id="nbDevMobile" class="pos-input" inputmode="numeric" maxlength="10" placeholder="10 digits" autocomplete="off"></label>
+                        <label class="nb-wide">Email<input type="email" id="nbDevEmail" class="pos-input" maxlength="255" placeholder="For their confirmation" autocomplete="off"></label>
+                    </div>
+                    <label class="nb-notes">Names, gothram, nakshatram for the priest<textarea id="nbNotes" class="pos-input" rows="2" maxlength="2000" placeholder="Optional"></textarea></label>
+                </div>
+            </div>
+            <footer class="nb-foot">
+                <div class="nb-summary" id="nbSummary"><span>Choose a pooja, a time and the devotee.</span></div>
+                <span class="nb-label">How is the priest confirming?</span>
+                <label class="nb-choice is-active"><input type="radio" name="nbConfirm" value="now" checked><span><strong>Priest agreed just now</strong><small>In person or by phone · confirm and take the payment</small></span></label>
+                <label class="nb-choice"><input type="radio" name="nbConfirm" value="later"><span><strong>Ask the priest later</strong><small>Held as Awaiting priest · payment once confirmed</small></span></label>
+                <div class="nb-error d-none" id="nbError" role="alert"></div>
+                <button type="button" class="pos-save-btn" id="nbSubmit" disabled>Confirm &amp; take payment</button>
+            </footer>
+        </aside>
     </div>
     @endif
 
@@ -952,135 +999,115 @@
         </div>
     </div>
 
-    {{-- "Book Pooja" (Pooja Bookings plan Phase E) — same form/fields as the Pooja
-         Portal's Create Booking modal (Phase D), posting to the same admin.bookings.store
-         route; submitted via AJAX here since that's this page's own convention
-         (storeOrder etc.), rather than a plain form post. --}}
-    @if($canCreateBookings)
-    <div class="modal fade" id="bookPoojaModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content" style="border-radius:20px; border:1px solid rgba(184,134,58,0.15);">
-                <form id="bookPoojaForm">
-                    <div class="modal-header">
-                        <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus-fill me-2"></i>Book Pooja</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div id="bookPoojaError" class="alert alert-danger d-none" role="alert"></div>
-
-                        {{-- The pooja itself is picked by tapping its tile in the main grid
-                             (see openBookingPopup()) — this just confirms the choice and,
-                             for Custom Pooja, collects the description and fee. --}}
-                        <div class="mb-3 p-3" style="background:var(--shade); border-radius:10px;">
-                            <div class="small text-muted fw-bold text-uppercase" style="letter-spacing:.04em; font-size:.7rem;">Booking</div>
-                            <div class="fw-bold fs-5" id="bp_selected_name" style="color:var(--maroon);"></div>
-                            <div class="small text-muted" id="bp_selected_fee"></div>
+    {{-- Take payment for a confirmed pooja booking — the counter stays dimmed behind it.
+         Cash (with change), Card (sent straight to this station's terminal) or Bank
+         transfer. --}}
+    @if($canViewBookings)
+    <div class="bk-sheet-overlay" id="bkPaySheet" hidden>
+        <div class="bk-sheet" role="dialog" aria-modal="true" aria-labelledby="bkPayHeading">
+            <section class="bk-sheet__order">
+                <button type="button" class="nb-link" id="bkPayBack">‹ Back</button>
+                <h2 id="bkPayTitle">Pooja</h2>
+                <p id="bkPayMeta"></p>
+                <dl class="bk-sheet__lines" id="bkPayLines"></dl>
+                <div class="bk-sheet__total"><span>To pay</span><strong id="bkPayAmount"></strong></div>
+                <p class="bk-sheet__note">The devotee is emailed their confirmation and receipt once it's paid.</p>
+            </section>
+            <section class="bk-sheet__pay">
+                <div class="bk-sheet__head">
+                    <h2 id="bkPayHeading">Take payment</h2>
+                    <span class="bk-terminal" id="bkPayTerminal"></span>
+                </div>
+                <div class="bk-methods" id="bkPayMethods">
+                    <button type="button" class="bk-method is-active" data-method="Cash"><i class="bi bi-cash-coin"></i>Cash</button>
+                    <button type="button" class="bk-method" data-method="EFT Terminal"><i class="bi bi-credit-card-2-front-fill"></i>Card</button>
+                    <button type="button" class="bk-method" data-method="Bank Transfer"><i class="bi bi-bank2"></i>Bank transfer</button>
+                </div>
+                <div class="bk-pay-body" data-panel="Cash">
+                    <div class="bk-cash">
+                        <div class="bk-cash__left">
+                            <span class="nb-label">Cash received</span>
+                            <div class="bk-cash__received" id="bkCashReceived">0.00</div>
+                            <div class="bk-quick" id="bkQuick"></div>
+                            <div class="bk-change" id="bkChangeBox"><span>Change to give</span><strong id="bkChange">0.00</strong></div>
                         </div>
-                        <input type="hidden" name="pooja_id" id="pp_pooja_id" required>
-                        <input type="hidden" name="custom_pooja" id="pp_is_custom" value="0">
-                        <div id="pp_custom_fields" class="d-none mb-3">
-                            <label class="form-label fw-bold">Describe the Pooja</label>
-                            <input type="text" name="custom_pooja_label" id="pp_custom_label" class="form-control mb-2" placeholder="Describe the pooja...">
-                            <label class="form-label fw-bold">Fee ({{ $temple['currency'] }})</label>
-                            <input type="number" name="custom_fee" id="pp_custom_fee" class="form-control" placeholder="0.00" step="0.01" min="0">
-                        </div>
-
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Booking Date</label>
-                                <input type="date" name="booking_date" class="form-control" min="{{ date('Y-m-d') }}" max="{{ date('Y-m-d', strtotime('+10 days')) }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Time Slot</label>
-                                <select name="booking_time" class="form-select" required>
-                                    <option value="" selected disabled>Select</option>
-                                    <option value="06:00:00">06:00 AM</option>
-                                    <option value="07:00:00">07:00 AM</option>
-                                    <option value="08:00:00">08:00 AM</option>
-                                    <option value="09:00:00">09:00 AM</option>
-                                    <option value="10:00:00">10:00 AM</option>
-                                    <option value="11:00:00">11:00 AM</option>
-                                    <option value="12:00:00">12:00 PM</option>
-                                    <option value="14:00:00">02:00 PM</option>
-                                    <option value="15:00:00">03:00 PM</option>
-                                    <option value="16:00:00">04:00 PM</option>
-                                    <option value="17:00:00">05:00 PM</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Priest <span class="text-muted fw-normal">(optional)</span></label>
-                            <select name="priest_option" id="posbp_priest_option" class="form-select">
-                                <option value="auto" selected>Auto-assign (workload balanced)</option>
-                                <option value="preferred">Choose a specific priest</option>
-                            </select>
-                        </div>
-                        <div class="mb-3 d-none" id="posbp_preferred_priest_wrapper">
-                            <label class="form-label fw-bold">Preferred Priest</label>
-                            <select name="preferred_priest_id" class="form-select">
-                                <option value="">Select priest</option>
-                                @foreach($bookingPriests as $priest)
-                                    <option value="{{ $priest->priest_id }}">{{ $priest->name }} ({{ $priest->specialization }})</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <hr>
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Devotee Name</label>
-                                <input type="text" name="devotee_name" class="form-control" required>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-bold">Mobile</label>
-                                <input type="text" name="devotee_mobile" class="form-control" pattern="[0-9]{10}" placeholder="10 digits" required>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-bold">Email</label>
-                                <input type="email" name="devotee_email" class="form-control" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Participant Details <span class="text-muted fw-normal">(optional)</span></label>
-                            <textarea name="participant_details" class="form-control" rows="2" maxlength="2000" placeholder="Names, gothram, nakshatram for everyone this booking covers, and anything else the priest should know"></textarea>
-                        </div>
-                        <div class="mb-0">
-                            <label class="form-label fw-bold">Payment Method</label>
-                            <div class="pos-method-row" id="bpMethodRow"></div>
-                            <input type="hidden" name="payment_method" id="bp_payment_method" value="Cash">
+                        <div class="bk-keypad" id="bkKeypad">
+                            @foreach(['1','2','3','4','5','6','7','8','9','.','0','⌫'] as $k)
+                            <button type="button" data-key="{{ $k }}">{{ $k }}</button>
+                            @endforeach
                         </div>
                     </div>
-                    <div class="modal-footer flex-column align-items-stretch gap-2">
-                        {{-- Same style as the ticket cart's own PAY button (solid maroon,
-                             moderate radius — not a pill) — and when Card is selected,
-                             names which physical terminal it'll charge, exactly like that
-                             button already does (see setMethodAndButtonLabel() below). --}}
-                        <button type="submit" class="pos-save-btn" id="bookPoojaSubmitBtn">Create Booking</button>
-                        <button type="button" class="btn btn-link text-secondary text-decoration-none" data-bs-dismiss="modal">Cancel</button>
-                    </div>
-                </form>
-            </div>
+                </div>
+                <div class="bk-pay-body" data-panel="EFT Terminal" hidden>
+                    <p class="bk-info" id="bkCardInfo"></p>
+                </div>
+                <div class="bk-pay-body" data-panel="Bank Transfer" hidden>
+                    <label class="nb-notes">Transfer reference (optional)<input type="text" id="bkBankRef" class="pos-input" maxlength="100" placeholder="e.g. the bank's receipt number"></label>
+                    <p class="bk-info">Only complete this once the transfer has reached the temple's account.</p>
+                </div>
+                <div class="nb-error d-none" id="bkPayError" role="alert"></div>
+                <div class="bk-sheet__actions">
+                    <button type="button" class="bd-btn" id="bkPayCancel">Not now</button>
+                    <button type="button" class="pos-save-btn bk-complete" id="bkPayComplete">Complete</button>
+                </div>
+            </section>
         </div>
     </div>
 
-    {{-- Booking success — a real popup instead of the corner toast, so it reads as a
-         deliberate confirmation rather than something easy to miss while mid-sale. Default
-         Bootstrap backdrop behaviour (click outside, or OK) both dismiss it; no
-         data-bs-backdrop="static" here since there's nothing left to lose by closing it. --}}
+    {{-- Change a booking that's still awaiting the priest: day, time, priest, notes. --}}
+    <div class="bk-sheet-overlay" id="bkEditSheet" hidden>
+        <div class="bk-sheet bk-sheet--edit" role="dialog" aria-modal="true" aria-labelledby="bkEditHeading">
+            <section class="bk-sheet__pay">
+                <div class="bk-sheet__head"><h2 id="bkEditHeading">Change booking</h2><span id="bkEditPooja"></span></div>
+                <div class="bk-edit-grid">
+                    <div>
+                        <div class="nb-month-bar">
+                            <button type="button" class="bk-nav-btn" id="bkEditPrevMonth" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+                            <strong id="bkEditMonthTitle"></strong>
+                            <button type="button" class="bk-nav-btn" id="bkEditNextMonth" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+                        </div>
+                        <div id="bkEditMonth"></div>
+                    </div>
+                    <div>
+                        <div class="nb-day-head"><strong id="bkEditDayLabel"></strong></div>
+                        <div id="bkEditSlots"></div>
+                        <label class="nb-notes">Priest
+                            <select id="bkEditPriest" class="pos-input"><option value="">No priest yet</option>
+                                @foreach($bookingPriests as $priest)<option value="{{ $priest->priest_id }}">{{ $priest->name }}</option>@endforeach
+                            </select>
+                        </label>
+                        <label class="nb-notes">Notes for the priest<textarea id="bkEditNotes" class="pos-input" rows="3" maxlength="2000"></textarea></label>
+                    </div>
+                </div>
+                <div class="nb-error d-none" id="bkEditError" role="alert"></div>
+                <div class="bk-sheet__actions">
+                    <button type="button" class="bd-btn" id="bkEditCancel">Close</button>
+                    <button type="button" class="pos-save-btn bk-complete" id="bkEditSave">Save changes</button>
+                </div>
+            </section>
+        </div>
+    </div>
+    @endif
+
+    {{-- A real popup (not the corner toast) for a finished booking or payment, so it reads
+         as a deliberate confirmation. --}}
     <div class="modal fade" id="bookingSuccessModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content" style="border-radius: 18px; border: none; text-align: center;">
                 <div class="modal-body px-4 py-5">
-                    <div style="width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%; background: #e7f6ee; display: flex; align-items: center; justify-content: center;">
-                        <i class="bi bi-check-lg" style="font-size: 2.2rem; color: #1f9d6a;"></i>
+                    <div style="width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%; background: #dcfce7; display: flex; align-items: center; justify-content: center;">
+                        <i class="bi bi-check-lg" style="font-size: 2.2rem; color: #16a34a;"></i>
                     </div>
-                    <h5 class="fw-bold mb-2">Booking Confirmed</h5>
+                    <h5 class="fw-bold mb-2" id="bookingSuccessTitle">Booking Confirmed</h5>
                     <p class="text-muted mb-4" id="bookingSuccessMessage"></p>
-                    <button type="button" class="pos-save-btn" data-bs-dismiss="modal">OK</button>
+                    <div class="d-flex gap-2">
+                        <a href="#" target="_blank" class="bd-btn flex-fill d-none" id="bookingSuccessReceipt">Print receipt</a>
+                        <button type="button" class="pos-save-btn flex-fill" data-bs-dismiss="modal">OK</button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-    @endif
 
     <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     {{-- ?v= busts the browser's (and any CDN's) 7-day Cache-Control on this static file --
@@ -1292,13 +1319,9 @@
             qtyModalOverlay.classList.add('active');
         }
         document.getElementById('itemsGrid').addEventListener('click', function (e) {
-            const tile = e.target.closest('.pos-item-tile, .pos-table-row');
+            const tile = e.target.closest('.pos-item-tile');
             if (!tile) { return; }
-            if (tile.dataset.type === 'pooja') {
-                if (typeof openBookingPopup === 'function') { openBookingPopup(tile); }
-            } else {
-                openQtyModal(tile);
-            }
+            openQtyModal(tile);
         });
 
         // Side nav (Archana / Poojas / Till) + per-menu category tabs + search — plain
@@ -1322,15 +1345,12 @@
             const cartPane = document.querySelector('.pos-cart-pane');
             const tillPane = document.getElementById('posTillPane');
             const headerTitle = document.getElementById('posViewHeaderTitle');
-            const poojaViewToggle = document.getElementById('posPoojaViewToggle');
             const eftSettingsPane = document.getElementById('posEftSettingsPane');
             const eftSettingsFrame = document.getElementById('posEftSettingsFrame');
             const eftSettingsLoading = document.getElementById('posEftSettingsLoading');
             const EFT_SETTINGS_URL = @json(route('admin.eft-terminals.index') . '?embedded=1');
-            const VIEW_TITLES = {
-                archana: '<i class="bi bi-flower1 me-2"></i>Archana Tickets',
-                poojas: '<i class="bi bi-journal-bookmark-fill me-2"></i>Pooja Bookings',
-            };
+            const bookingsPane = document.getElementById('posBookingsPane');
+            const newBookingPane = document.getElementById('posNewBookingPane');
             // A full page reload once the operator leaves this view is the simplest reliable
             // way to reflect whatever changed in the embedded settings page (a new terminal,
             // a fresh pairing) in this page's own terminal list/picker — same reasoning the
@@ -1384,13 +1404,6 @@
                     return;
                 }
 
-                // Switching to Poojas clears and closes any in-progress ticket order — the
-                // two are different transaction types entirely (a till sale vs. a booking),
-                // so carrying a half-built ticket cart across into booking mode would just
-                // be confusing state sitting behind the scenes.
-                if (view === 'poojas' && typeof resetCart === 'function' && Object.keys(cart).length) {
-                    resetCart();
-                }
                 cartPane?.classList.remove('expanded');
 
                 navItems.forEach(function (btn) {
@@ -1399,6 +1412,17 @@
                 currentView = view;
                 tillPane?.classList.remove('active');
                 eftSettingsPane?.classList.remove('active');
+                bookingsPane?.classList.remove('active');
+                newBookingPane?.classList.remove('active');
+
+                // The booking views are their own full panes (see the booking desk script
+                // further down, which loads their data when they open).
+                if (view === 'bookings' || view === 'new-booking') {
+                    bodyPane?.classList.add('d-none');
+                    (view === 'bookings' ? bookingsPane : newBookingPane)?.classList.add('active');
+                    document.dispatchEvent(new CustomEvent('pos:view', { detail: view }));
+                    return;
+                }
 
                 if (view === 'till') {
                     // Hiding .pos-body itself (not just its two children) matters here — it's
@@ -1424,8 +1448,6 @@
 
                 activeMenu = view;
                 activeCategory = '';
-                if (headerTitle && VIEW_TITLES[view]) { headerTitle.innerHTML = VIEW_TITLES[view]; }
-                poojaViewToggle?.classList.toggle('d-none', view !== 'poojas');
                 panels.forEach(function (panel) {
                     panel.classList.toggle('d-none', panel.dataset.menu !== view);
                 });
@@ -1450,6 +1472,7 @@
             navItems.forEach(function (btn) {
                 btn.addEventListener('click', function () { setActiveView(btn.dataset.view); });
             });
+            window.posSetView = setActiveView;
 
             tabBars.forEach(function (bar) {
                 bar.addEventListener('click', function (e) {
@@ -1467,32 +1490,6 @@
             }
 
             applyFilters();
-        })();
-
-        // Grid/table view toggle — Poojas only. Both layouts share the same underlying
-        // data-* attributes and filtering (see applyFilters() above), so this only ever
-        // needs to flip a class on the Poojas panel itself.
-        (function () {
-            const poojaPanel = document.querySelector('.pos-menu-panel[data-menu="poojas"]');
-            const toggle = document.querySelector('.pos-view-toggle');
-            if (!poojaPanel || !toggle) { return; }
-            toggle.addEventListener('click', function (e) {
-                const btn = e.target.closest('.pos-view-toggle-btn');
-                if (!btn) { return; }
-                toggle.querySelectorAll('.pos-view-toggle-btn').forEach(function (b) { b.classList.remove('active'); });
-                btn.classList.add('active');
-                poojaPanel.classList.toggle('table-view', btn.dataset.view === 'table');
-            });
-        })();
-
-        // Side nav expand/collapse — an explicit tap, not hover, so it works reliably on a
-        // touchscreen till. The rail overlays rather than pushes content when expanded (see
-        // .pos-side-nav.expanded in the CSS), so nothing else needs to react to this.
-        (function () {
-            const nav = document.getElementById('posSideNav');
-            const toggleBtn = document.getElementById('posSideNavToggle');
-            if (!nav || !toggleBtn) { return; }
-            toggleBtn.addEventListener('click', function () { nav.classList.toggle('expanded'); });
         })();
 
         // User account flyout (Manage PIN / Logout) + a confirmation before logout actually
@@ -2175,398 +2172,9 @@
     </script>
     @endif
 
-    @if($canCreateBookings)
-    <script>
-        (function () {
-            const form = document.getElementById('bookPoojaForm');
-            if (!form) { return; }
-            const errorBox = document.getElementById('bookPoojaError');
-            const submitBtn = document.getElementById('bookPoojaSubmitBtn');
-            const priestOption = document.getElementById('posbp_priest_option');
-            const preferredWrapper = document.getElementById('posbp_preferred_priest_wrapper');
-            const modalEl = document.getElementById('bookPoojaModal');
-            const STORE_BOOKING_URL = @json(route('admin.bookings.store'));
-
-            priestOption.addEventListener('change', function () {
-                preferredWrapper.classList.toggle('d-none', this.value !== 'preferred');
-            });
-
-            // The pooja itself is picked by tapping its tile in the main item grid (see
-            // #itemsGrid's click handler, which calls window.openBookingPopup for any
-            // data-type="pooja" tile) — this just confirms the choice and, for Custom
-            // Pooja, collects the description/fee. See BookingService::create()'s
-            // custom_pooja_label/custom_fee support.
-            const poojaIdField = document.getElementById('pp_pooja_id');
-            const isCustomField = document.getElementById('pp_is_custom');
-            const customFields = document.getElementById('pp_custom_fields');
-            const customLabel = document.getElementById('pp_custom_label');
-            const customFee = document.getElementById('pp_custom_fee');
-            const selectedName = document.getElementById('bp_selected_name');
-            const selectedFee = document.getElementById('bp_selected_fee');
-            let selectedTileFee = 0;
-            let selectedTileName = '';
-
-            window.openBookingPopup = function (tile) {
-                // No CAN_SELL gate here deliberately — that flag is about selling tickets,
-                // a separate permission from 'bookings'->'add', which is what gated this
-                // tile even existing in the DOM (see the canCreateBookings check around it).
-                const isCustom = tile.dataset.isCustom === '1';
-
-                if (isCustom) {
-                    isCustomField.value = '1';
-                    poojaIdField.value = '';
-                    poojaIdField.required = false;
-                    customFields.classList.remove('d-none');
-                    customLabel.required = true;
-                    customFee.required = true;
-                    customLabel.value = '';
-                    customFee.value = '';
-                    selectedName.textContent = 'Custom Pooja';
-                    selectedFee.textContent = 'Describe it and set a fee below';
-                    selectedTileFee = 0;
-                    selectedTileName = 'Custom Pooja';
-                } else {
-                    isCustomField.value = '0';
-                    poojaIdField.value = tile.dataset.id;
-                    poojaIdField.required = true;
-                    customFields.classList.add('d-none');
-                    customLabel.required = false;
-                    customFee.required = false;
-                    selectedName.textContent = tile.dataset.name;
-                    selectedTileFee = parseFloat(tile.dataset.price) || 0;
-                    selectedTileName = tile.dataset.name;
-                    selectedFee.textContent = CURRENCY_CODE + ' ' + selectedTileFee.toFixed(2);
-                }
-
-                errorBox.classList.add('d-none');
-                bootstrap.Modal.getOrCreateInstance(modalEl).show();
-            };
-
-            function resetPoojaPicker() {
-                poojaIdField.value = '';
-                poojaIdField.required = true;
-                isCustomField.value = '0';
-                customFields.classList.add('d-none');
-                customLabel.required = false;
-                customFee.required = false;
-                selectedName.textContent = '';
-                selectedFee.textContent = '';
-                selectedTileFee = 0;
-                selectedTileName = '';
-            }
-
-            // Payment method row — Cash / Bank / Card (Card = EFT Terminal under the hood;
-            // "pos-method-row-equal" forces exactly 3 equal-width buttons in one row
-            // instead of the ticket cart's own 2-per-row wrap, since this row always has
-            // exactly these three). "Office Counter" isn't offered here — just the three
-            // real-world ways a booking actually gets paid at this counter.
-            const bpMethodRow = document.getElementById('bpMethodRow');
-            bpMethodRow.classList.add('pos-method-row-equal');
-            const bpPaymentMethodField = document.getElementById('bp_payment_method');
-            const bpMethods = [
-                { value: 'Cash', label: 'Cash', icon: 'bi-cash-coin' },
-                { value: 'Bank', label: 'Bank', icon: 'bi-bank2' },
-                { value: 'EFT Terminal', label: 'Card', icon: 'bi-credit-card-2-front-fill' },
-            ];
-            // The submit button's own label follows the selected method — "Pay on
-            // Terminal" for Card, "Create Booking" otherwise — set here (not just once at
-            // load) so it's never stale, and read back out by startBookingEftPurchase()
-            // via btn.dataset.originalText for pollEftTransaction's own restore-on-
-            // decline logic (that function lives outside this IIFE's scope).
-            let submitBtnOriginalText = submitBtn.innerHTML;
-            function setMethodAndButtonLabel(value) {
-                bpPaymentMethodField.value = value;
-                submitBtnOriginalText = value === 'EFT Terminal'
-                    ? '<i class="bi bi-credit-card-2-front-fill me-2"></i>Pay on Terminal<span class="pos-save-btn-terminal">on ' + currentTerminalLabel() + ' Terminal</span>'
-                    : '<i class="bi bi-check-circle-fill me-2"></i>Create Booking';
-                submitBtn.innerHTML = submitBtnOriginalText;
-            }
-            bpMethods.forEach(function (m) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                const disabled = m.value === 'EFT Terminal' && !eftTerminalAvailable();
-                btn.className = 'pos-method-btn' + (m.value === 'Cash' ? ' active' : '') + (disabled ? ' disabled' : '');
-                btn.innerHTML = '<i class="bi ' + m.icon + '"></i>' + m.label;
-                btn.dataset.method = m.value;
-                if (disabled) { btn.title = 'No EFT terminal is currently paired.'; }
-                btn.addEventListener('click', function () {
-                    if (btn.classList.contains('disabled')) { return; }
-                    bpMethodRow.querySelectorAll('.pos-method-btn').forEach(function (b) { b.classList.remove('active'); });
-                    btn.classList.add('active');
-                    setMethodAndButtonLabel(m.value);
-                });
-                bpMethodRow.appendChild(btn);
-            });
-
-            // Called once the booking popup's own form-reset path runs (Cash/Bank success,
-            // or an EFT Terminal booking's approval — see pollEftTransaction's
-            // 'pooja_booking' branch below) — the one place that closes the modal and clears
-            // its state, so both payment paths end up in the same place.
-            const bookingSuccessModalEl = document.getElementById('bookingSuccessModal');
-            const bookingSuccessMessageEl = document.getElementById('bookingSuccessMessage');
-
-            window.finishBookingPopup = function (message) {
-                form.reset();
-                preferredWrapper.classList.add('d-none');
-                resetPoojaPicker();
-                bpMethodRow.querySelectorAll('.pos-method-btn').forEach(function (b, i) { b.classList.toggle('active', i === 0); });
-                setMethodAndButtonLabel('Cash');
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = submitBtnOriginalText;
-
-                // A real popup (dismiss by OK or clicking outside, Bootstrap's own default
-                // backdrop behaviour) instead of the corner toast — easy to miss mid-sale,
-                // this is a deliberate confirmation the operator should actually see. Shown
-                // only once the booking form modal has actually finished closing (not
-                // fired immediately alongside hide()), so the two modals' fade/backdrop
-                // transitions never overlap.
-                const bookingModalInstance = bootstrap.Modal.getInstance(modalEl);
-                function showSuccess() {
-                    if (bookingSuccessModalEl && bookingSuccessMessageEl) {
-                        bookingSuccessMessageEl.textContent = message || 'Booking created.';
-                        bootstrap.Modal.getOrCreateInstance(bookingSuccessModalEl).show();
-                    } else {
-                        showToast(message || 'Booking created.', false);
-                    }
-                }
-                if (bookingModalInstance) {
-                    modalEl.addEventListener('hidden.bs.modal', showSuccess, { once: true });
-                    bookingModalInstance.hide();
-                } else {
-                    showSuccess();
-                }
-            };
-
-            form.addEventListener('submit', function (e) {
-                e.preventDefault();
-                errorBox.classList.add('d-none');
-
-                if (!poojaIdField.value && isCustomField.value !== '1') {
-                    errorBox.textContent = 'Please select a pooja, or choose Custom Pooja.';
-                    errorBox.classList.remove('d-none');
-                    return;
-                }
-                if (isCustomField.value === '1' && (!customLabel.value.trim() || customFee.value === '' || Number(customFee.value) < 0)) {
-                    errorBox.textContent = 'Please describe the custom pooja and enter a fee.';
-                    errorBox.classList.remove('d-none');
-                    return;
-                }
-
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Creating…';
-
-                if (bpPaymentMethodField.value === 'EFT Terminal') {
-                    startBookingEftPurchase(submitBtn);
-                    return;
-                }
-
-                fetch(STORE_BOOKING_URL, {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': CSRF_TOKEN, 'Accept': 'application/json' },
-                    body: new FormData(form),
-                })
-                    .then(function (res) { return res.json(); })
-                    .then(function (data) {
-                        if (data.success) {
-                            window.finishBookingPopup(data.message);
-                        } else {
-                            submitBtn.disabled = false;
-                            submitBtn.innerHTML = submitBtnOriginalText;
-                            errorBox.textContent = data.message || 'Could not create the booking.';
-                            errorBox.classList.remove('d-none');
-                        }
-                    })
-                    .catch(function () {
-                        submitBtn.disabled = false;
-                        submitBtn.innerHTML = submitBtnOriginalText;
-                        errorBox.textContent = 'Could not reach the server — please try again.';
-                        errorBox.classList.remove('d-none');
-                    });
-            });
-
-            // CBA Smart Terminal (mx51 SCI) flow for bookings — its own SciActionFramework
-            // instance (not the ticket cart's sciPaymentFlow higher up this page), reusing
-            // the same #eftModalOverlay DOM since only one purchase is ever in flight at a
-            // time. buildStartBody reads straight off the attempt object start() is called
-            // with below; onApproved/onDeclined/onUnresolved/onLocalCancel only ever need
-            // to touch this popup's own submit button (no cross-scope stash like the
-            // Linkly path needs for pollEftTransaction).
-            const sciBookingPaymentFlow = SciActionFramework.createFlow({
-                startUrl: CBA_SCI_CHARGE_START_URL,
-                statusUrlBase: CBA_SCI_CHARGE_STATUS_URL_BASE,
-                actionUrlBase: CBA_SCI_CHARGE_ACTION_URL_BASE,
-                cancelUrlBase: CBA_SCI_CHARGE_CANCEL_URL_BASE,
-                overrideUrlBase: CBA_SCI_CHARGE_OVERRIDE_URL_BASE,
-                thermalPrintUrl: THERMAL_PRINT_RECEIPT_URL,
-                csrfToken: CSRF_TOKEN,
-                currencyCode: CURRENCY_CODE,
-                attemptStorageKey: 'sciBookingAttempt',
-                el: {
-                    overlay: eftModalOverlay,
-                    amount: eftModalAmount,
-                    statusBox: eftModalStatusBox,
-                    statusLine1: eftModalStatusLine1,
-                    statusLine2: eftModalStatusLine2,
-                    actionContainer: document.getElementById('eftModalActionFramework'),
-                    cancelBtn: document.getElementById('eftModalCancelBtn'),
-                    overrideBox: document.getElementById('eftModalOverride'),
-                    overrideYesBtn: document.getElementById('eftModalOverrideYes'),
-                    overrideNoBtn: document.getElementById('eftModalOverrideNo'),
-                    overrideKeepWaitingBtn: document.getElementById('eftModalOverrideKeepWaiting'),
-                    overrideQuestion: document.getElementById('eftModalOverrideQuestion'),
-                    overrideSaving: document.getElementById('eftModalOverrideSaving'),
-                    countdown: document.getElementById('eftModalCountdown'),
-                    headerTitleError: document.getElementById('eftModalHeaderTitleError'),
-                },
-                buildStartBody: function (attempt) {
-                    return {
-                        record_type: 'pooja_booking',
-                        pooja_id: attempt.poojaId,
-                        custom_pooja: attempt.isCustom,
-                        custom_pooja_label: attempt.customLabel,
-                        custom_fee: attempt.customFee,
-                        booking_date: attempt.bookingDate,
-                        booking_time: attempt.bookingTime,
-                        priest_option: attempt.priestOption,
-                        preferred_priest_id: attempt.preferredPriestId,
-                        devotee_name: attempt.devoteeName,
-                        devotee_mobile: attempt.devoteeMobile,
-                        devotee_email: attempt.devoteeEmail,
-                        participant_details: attempt.participantDetails,
-                    };
-                },
-                onToast: function (message, isError) { showToast(message, isError); },
-                onApproved: function (bookingId) {
-                    activeEftProvider = null;
-                    if (typeof window.finishBookingPopup === 'function') {
-                        window.finishBookingPopup('Booking #' + bookingId + ' made successfully and paid on the terminal — a confirmation email has been sent.');
-                    }
-                },
-                onDeclined: function () {
-                    activeEftProvider = null;
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = submitBtn.dataset.originalText || submitBtnOriginalText;
-                },
-                onUnresolved: function () {
-                    activeEftProvider = null;
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = submitBtn.dataset.originalText || submitBtnOriginalText;
-                },
-                onLocalCancel: function () {
-                    activeEftProvider = null;
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = submitBtn.dataset.originalText || submitBtnOriginalText;
-                    showToast('Payment cancelled.', true);
-                },
-            });
-
-            // ---------- Pay the booking on the EFT terminal ----------
-            // Reuses the exact same charge-start/poll/modal machinery the ticket cart's own
-            // EFT Terminal option already drives — Linkly via startEftCharge/
-            // pollEftTransaction/#eftModalOverlay (see pollEftTransaction's eftPurchaseKind
-            // branch for how the shared success handler tells a booking apart from a ticket
-            // order), CBA Smart Terminal via its own sciBookingPaymentFlow instance below
-            // (a separate SciActionFramework flow rather than retrofitting the ticket
-            // cart's own sciPaymentFlow, since buildStartBody/onApproved are fixed per
-            // instance and the two purchases need different fields/completion handling).
-            function startBookingEftPurchase(btn) {
-                // pollEftTransaction lives outside this IIFE's scope, so it can't see
-                // submitBtnOriginalText directly — stash it on the button itself instead.
-                btn.dataset.originalText = submitBtnOriginalText;
-                if (!eftTerminalAvailable()) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = submitBtnOriginalText;
-                    errorBox.textContent = 'No EFT terminal is currently paired.';
-                    errorBox.classList.remove('d-none');
-                    return;
-                }
-                const selectedTerminal = EFT_TERMINALS.find(function (t) { return String(t.id) === String(selectedTerminalId); });
-
-                const amount = isCustomField.value === '1' ? (parseFloat(customFee.value) || 0) : selectedTileFee;
-                if (amount <= 0) {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = submitBtnOriginalText;
-                    errorBox.textContent = 'Enter a fee greater than zero before charging the terminal.';
-                    errorBox.classList.remove('d-none');
-                    return;
-                }
-
-                if (selectedTerminal && selectedTerminal.provider === 'cba_sci') {
-                    activeEftProvider = 'cba_sci';
-                    sciBookingPaymentFlow.start(btn, {
-                        clientRef: newClientRef(),
-                        amount: amount,
-                        terminalId: selectedTerminalId,
-                        poojaId: poojaIdField.value || '',
-                        isCustom: isCustomField.value,
-                        customLabel: customLabel.value || '',
-                        customFee: customFee.value || '',
-                        bookingDate: form.querySelector('[name="booking_date"]').value,
-                        bookingTime: form.querySelector('[name="booking_time"]').value,
-                        priestOption: priestOption.value,
-                        preferredPriestId: form.querySelector('[name="preferred_priest_id"]')?.value || '',
-                        devoteeName: form.querySelector('[name="devotee_name"]').value,
-                        devoteeMobile: form.querySelector('[name="devotee_mobile"]').value,
-                        devoteeEmail: form.querySelector('[name="devotee_email"]').value,
-                        participantDetails: form.querySelector('[name="participant_details"]')?.value || '',
-                    });
-                    return;
-                }
-
-                eftPurchaseKind = 'pooja_booking';
-                activeEftProvider = 'linkly';
-                activeEftButton = btn;
-                eftPollCancelled = false;
-                eftCurrentSessionId = null;
-                eftConsecutiveTransientErrors = 0;
-                showEftModal(amount);
-
-                const startBody = new URLSearchParams();
-                startBody.set('record_type', 'pooja_booking');
-                startBody.set('amount', amount.toFixed(2));
-                startBody.set('client_ref', newClientRef());
-                startBody.set('pooja_id', poojaIdField.value || '');
-                startBody.set('custom_pooja', isCustomField.value);
-                startBody.set('custom_pooja_label', customLabel.value || '');
-                startBody.set('custom_fee', customFee.value || '');
-                startBody.set('booking_date', form.querySelector('[name="booking_date"]').value);
-                startBody.set('booking_time', form.querySelector('[name="booking_time"]').value);
-                startBody.set('priest_option', priestOption.value);
-                startBody.set('preferred_priest_id', form.querySelector('[name="preferred_priest_id"]')?.value || '');
-                startBody.set('devotee_name', form.querySelector('[name="devotee_name"]').value);
-                startBody.set('devotee_mobile', form.querySelector('[name="devotee_mobile"]').value);
-                startBody.set('devotee_email', form.querySelector('[name="devotee_email"]').value);
-                startBody.set('participant_details', form.querySelector('[name="participant_details"]')?.value || '');
-                if (selectedTerminalId) { startBody.set('terminal_id', selectedTerminalId); }
-
-                fetch(EFT_CHARGE_START_URL, {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': CSRF_TOKEN, 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: startBody.toString(),
-                })
-                    .then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); })
-                    .then(function (result) {
-                        if (!(result.status >= 200 && result.status < 300 && result.data.success)) {
-                            submitBtn.disabled = false;
-                            submitBtn.innerHTML = submitBtnOriginalText;
-                            hideEftModal();
-                            errorBox.textContent = result.data.message || 'Could not start the terminal transaction.';
-                            errorBox.classList.remove('d-none');
-                            return;
-                        }
-                        eftCurrentSessionId = result.data.session_id;
-                        pollEftTransaction(result.data.session_id, btn, amount, Date.now());
-                    })
-                    .catch(function () {
-                        submitBtn.disabled = false;
-                        submitBtn.innerHTML = submitBtnOriginalText;
-                        hideEftModal();
-                        errorBox.textContent = 'Could not reach the EFT terminal — please try again.';
-                        errorBox.classList.remove('d-none');
-                    });
-            }
-        })();
-    </script>
+    @if($canViewBookings)
+    @include('admin.partials.counter-booking-desk-script')
     @endif
+@include('partials.session-timeout')
 </body>
 </html>
