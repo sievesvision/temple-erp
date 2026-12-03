@@ -39,12 +39,18 @@ class DonationController extends Controller
         $canEditDonation = RolePermission::can(session('active_role', $user->role), 'donations', 'edit');
         $canDeleteDonation = RolePermission::can(session('active_role', $user->role), 'donations', 'delete');
 
+        // The financial year selected at the top of the page (default: the current one).
+        $fy = \App\Services\FinancialYear::fromRequest($request);
+        $fyRange = $fy === 'all' ? null : \App\Services\FinancialYear::range($fy);
+        $inYear = fn ($q, string $col) => $fyRange ? $q->whereBetween($col, [$fyRange[0], $fyRange[1] . ' 23:59:59']) : $q;
+
         // Fetch Devotee Donations
         $devoteeDonations = DB::table('donations')
             ->join('devotees', 'donations.devotee_id', '=', 'devotees.devotee_id')
             ->join('users', 'devotees.user_id', '=', 'users.id')
             ->leftJoin('events', 'donations.event_id', '=', 'events.event_id')
             ->select('donations.*', 'users.name as devotee_name', 'users.email', 'users.mobile', 'events.event_name')
+            ->tap(fn ($q) => $inYear($q, 'donations.donation_date'))
             ->orderBy('donation_date', 'desc')
             ->orderBy('donations.created_at', 'desc')
             ->get();
@@ -53,6 +59,7 @@ class DonationController extends Controller
         $guestDonations = DB::table('donations_without_logins')
             ->leftJoin('events', 'donations_without_logins.event_id', '=', 'events.event_id')
             ->select('donations_without_logins.*', 'events.event_name')
+            ->tap(fn ($q) => $inYear($q, 'donations_without_logins.donation_date'))
             ->orderBy('donation_date', 'desc')
             ->orderBy('donations_without_logins.created_at', 'desc')
             ->get();
@@ -67,7 +74,7 @@ class DonationController extends Controller
         \App\Services\DonationTotals::annotate($guestDonations, 'guest');
         $devoteeTotal = $devoteeDonations->sum(fn ($r) => \App\Services\DonationTotals::received($r));
         $guestTotal = $guestDonations->sum(fn ($r) => \App\Services\DonationTotals::received($r));
-        $ehundiTotal = DB::table('ehundis')->sum('amount') ?: 0;
+        $ehundiTotal = $inYear(DB::table('ehundis'), 'ehundis.created_at')->sum('amount') ?: 0;
         $grandTotal = $devoteeTotal + $guestTotal + $ehundiTotal;
 
         // Normalize both donation sources into one shape so the admin panel can list them
@@ -141,6 +148,7 @@ class DonationController extends Controller
             ->leftJoin('devotees', 'ehundis.devotee_id', '=', 'devotees.devotee_id')
             ->leftJoin('users', 'devotees.user_id', '=', 'users.id')
             ->select('ehundis.*', 'users.name as devotee_name', 'users.email', 'users.mobile')
+            ->tap(fn ($q) => $inYear($q, 'ehundis.created_at'))
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -207,6 +215,7 @@ class DonationController extends Controller
         });
 
         return view('admin.manage-donations', compact(
+            'fy',
             'devoteeDonations',
             'guestDonations',
             'allDonations',
@@ -250,11 +259,17 @@ class DonationController extends Controller
             return $this->exportEventDonations($eventId);
         }
 
+        // The year the Donations page was showing (no ?fy = every year, as before).
+        $fy = $request->has('fy') ? \App\Services\FinancialYear::fromRequest($request) : 'all';
+        $fyRange = $fy === 'all' ? null : \App\Services\FinancialYear::range($fy);
+        $inYear = fn ($q, string $col) => $fyRange ? $q->whereBetween($col, [$fyRange[0], $fyRange[1] . ' 23:59:59']) : $q;
+
         $devoteeDonations = DB::table('donations')
             ->join('devotees', 'donations.devotee_id', '=', 'devotees.devotee_id')
             ->join('users', 'devotees.user_id', '=', 'users.id')
             ->leftJoin('events', 'donations.event_id', '=', 'events.event_id')
             ->select('donations.*', 'users.name as devotee_name', 'users.email', 'users.mobile', 'events.event_name')
+            ->tap(fn ($q) => $inYear($q, 'donations.donation_date'))
             ->orderBy('donation_date', 'desc')
             ->get()
             ->map(function ($d) {
@@ -268,6 +283,7 @@ class DonationController extends Controller
         $guestDonations = DB::table('donations_without_logins')
             ->leftJoin('events', 'donations_without_logins.event_id', '=', 'events.event_id')
             ->select('donations_without_logins.*', 'events.event_name')
+            ->tap(fn ($q) => $inYear($q, 'donations_without_logins.donation_date'))
             ->orderBy('donation_date', 'desc')
             ->get()
             ->map(function ($g) {

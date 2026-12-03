@@ -1,8 +1,9 @@
 @extends('admin.layouts.app')
 
 {{-- Transactions › Overview (scope 'all') and Transactions › Tickets (scope 'tickets').
-     One period (top bar), two views: Insights (nothing to run — figures, charts and the
-     period table) and All transactions (the records, with instant filters). Data:
+     One financial year (top bar), two views: Insights (nothing to run — figures, charts
+     and the period table) and All transactions (the records, with instant filters,
+     including Month and From / To inside the year). Data:
      OrganisationReportController::show() → App\Services\TransactionReport. --}}
 
 @section('title', $scope === 'tickets' ? 'Tickets' : 'Transactions')
@@ -12,11 +13,14 @@
     $route = $isTickets ? 'admin.transactions.tickets' : 'admin.transactions.index';
     $money = fn ($v, $dp = 0) => \App\Services\AdminDashboard::money((float) $v, $dp);
     $n = fn ($v) => number_format((float) $v);
-    $periodQ = $preset === 'all' ? ['period' => 'all'] : ($preset ? ['period' => $preset] : ['period' => 'custom', 'from' => $from, 'to' => $to]);
-    $listQ = array_filter(['type' => $isTickets ? null : $list['type'], 'method' => $list['method'], 'status' => $list['status'], 'channel' => $list['channel']]);
-    $url = fn (array $q = []) => route($route, array_filter(array_merge($periodQ, $q), fn ($v) => $v !== null && $v !== ''));
+    $fyQ = ['fy' => $fy];
+    $filterQ = array_filter(['type' => $isTickets ? null : $list['type'], 'method' => $list['method'], 'status' => $list['status'], 'channel' => $list['channel']]);
+    $listQ = $filterQ + array_filter($dates);
+    $url = fn (array $q = []) => route($route, array_filter(array_merge($fyQ, $q), fn ($v) => $v !== null && $v !== ''));
+    $terminalQ = $fy === 'all' ? ['period' => 'all'] : ['period' => 'custom', 'from' => $from, 'to' => $to];
+    $d = fn ($v) => \Carbon\Carbon::parse($v)->format('j M Y');
     $exportQ = array_filter([
-        'date_from' => $from, 'date_to' => $to, 'grain' => $grain,
+        'date_from' => $ledgerFilters['date_from'], 'date_to' => $ledgerFilters['date_to'], 'grain' => $grain,
         'event_id' => $isTickets ? 'tickets' : ($list['type'] ?: null),
         'payment_method' => $list['method'] ?: null, 'status' => $list['status'] ?: null, 'channel' => $list['channel'] ?: null,
     ]);
@@ -36,7 +40,7 @@
 @endphp
 
 @section('appbar-tools')
-    @include('admin.partials.period-picker', ['action' => route($route), 'keep' => ['tab' => $tab] + $listQ, 'allowAll' => true])
+    @include('admin.partials.fy-picker', ['action' => route($route), 'keep' => ['tab' => $tab, 'grain' => request('grain')] + $filterQ])
     <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download me-1"></i>Export</button>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -61,16 +65,16 @@
 
     {{-- ═════════════ Insights ═════════════ --}}
     <div class="adm-pane {{ $tab === 'insights' ? 'is-active' : '' }}" data-pane="insights" id="insightsBody">
-        <p class="dash-card__hint mb-0">{{ $isTickets ? 'Ticket sales' : 'Every donation, pledge and ticket order' }} for <strong>{{ $label }}</strong>@if($from) ({{ \Carbon\Carbon::parse($from)->format('j M Y') }} – {{ \Carbon\Carbon::parse($to)->format('j M Y') }})@endif.</p>
+        <p class="dash-card__hint mb-0">{{ $isTickets ? 'Ticket sales' : 'Every donation, pledge and ticket order' }} for <strong>{{ $label }}</strong>@if($from) ({{ $d($from) }} – {{ $d($to) }})@endif.</p>
 
         <section class="dash-kpis" aria-label="Key figures">
             <div class="dash-kpi">
                 <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
                 <span class="dash-kpi__label">Received</span>
                 <span class="dash-kpi__value">{{ $money($stats['total_paid']) }}
-                    @if($delta !== null && $preset !== 'all')<span class="dash-delta dash-delta--{{ $delta > 0 ? 'up' : ($delta < 0 ? 'down' : 'flat') }}" title="Compared with {{ \Carbon\Carbon::parse($stats['prev_from'])->format('j M') }} – {{ \Carbon\Carbon::parse($stats['prev_to'])->format('j M Y') }}"><i class="bi bi-arrow-{{ $delta >= 0 ? 'up' : 'down' }}-right"></i>{{ $delta > 0 ? '+' : '' }}{{ $delta }}%</span>@endif
+                    @if($delta !== null && $fy !== 'all')<span class="dash-delta dash-delta--{{ $delta > 0 ? 'up' : ($delta < 0 ? 'down' : 'flat') }}" title="Compared with the same dates last year, {{ $d($stats['prev_from']) }} – {{ $d($stats['prev_to']) }}"><i class="bi bi-arrow-{{ $delta >= 0 ? 'up' : 'down' }}-right"></i>{{ $delta > 0 ? '+' : '' }}{{ $delta }}%</span>@endif
                 </span>
-                <span class="dash-kpi__sub">@if($preset !== 'all')Previous period {{ $money($stats['prev_period_paid']) }}@else Since the first record @endif</span>
+                <span class="dash-kpi__sub">@if($fy !== 'all')Same dates last year {{ $money($stats['prev_period_paid']) }}@else Since the first record @endif</span>
             </div>
             <div class="dash-kpi">
                 <span class="dash-kpi__icon tone-blue"><i class="bi bi-receipt"></i></span>
@@ -92,7 +96,7 @@
                 <span class="dash-kpi__sub">{{ $ticketSales->count() }} {{ $ticketSales->count() === 1 ? 'ticket type' : 'ticket types' }}@if($ticketSales->isNotEmpty()) · best seller {{ $ticketSales->sortByDesc('quantity')->first()->name }}@endif</span>
             </div>
             @else
-            <a class="dash-kpi" href="{{ route('admin.transactions.terminals', $periodQ) }}" title="Open the card terminal log">
+            <a class="dash-kpi" href="{{ route('admin.transactions.terminals', $terminalQ) }}" title="Open the card terminal log">
                 <span class="dash-kpi__icon tone-blue"><i class="bi bi-credit-card-2-front"></i></span>
                 <span class="dash-kpi__label">Card approvals</span>
                 @if($terminal && $terminal['rate'] !== null)
@@ -271,7 +275,7 @@
                     <tbody>
                         @foreach($periodTable['rows'] as $b)
                         <tr>
-                            <td><a href="{{ route($route, ['period' => 'custom', 'from' => $b['from'], 'to' => $b['to'], 'tab' => 'list']) }}" title="See these transactions">{{ $b['label'] }}</a></td>
+                            <td><a href="{{ $url(['tab' => 'list', 'from' => $b['from'], 'to' => $b['to']]) }}" title="See these transactions">{{ $b['label'] }}</a></td>
                             <td class="num">{{ $n($b['count']) }}</td>
                             <td class="num"><strong>{{ $money($b['received'], 2) }}</strong></td>
                             @foreach($periodTable['columns'] as $m)
@@ -303,8 +307,23 @@
     {{-- ═════════════ All transactions ═════════════ --}}
     <div class="adm-pane {{ $tab === 'list' ? 'is-active' : '' }}" data-pane="list">
         <form class="adm-toolbar" method="get" action="{{ route($route) }}" data-autosubmit>
-            @foreach($periodQ as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+            <input type="hidden" name="fy" value="{{ $fy }}">
             <input type="hidden" name="tab" value="list">
+            @if($months)
+            <label class="adm-filter {{ $dates['month'] ? 'is-set' : '' }}"><span>Month</span>
+                <select name="month" aria-label="Month" data-month>
+                    <option value="">Whole year</option>
+                    @foreach(array_reverse($months, true) as $k => $v)
+                        <option value="{{ $k }}" @selected($dates['month'] === $k)>{{ $v }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @endif
+            <label class="adm-filter {{ $dates['from'] || $dates['to'] ? 'is-set' : '' }}"><span>Dates</span>
+                <input type="date" name="from" value="{{ $dates['from'] }}" aria-label="From date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
+                <span class="adm-filter__to">to</span>
+                <input type="date" name="to" value="{{ $dates['to'] }}" aria-label="To date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
+            </label>
             @unless($isTickets)
             <label class="adm-filter {{ $list['type'] ? 'is-set' : '' }}"><span>Type</span>
                 <select name="type" aria-label="Type">
@@ -352,6 +371,7 @@
                 <a class="adm-clear" href="{{ $url(['tab' => 'list']) }}"><i class="bi bi-x-circle me-1"></i>Clear filters</a>
             @endif
             <span class="adm-toolbar__spacer"></span>
+            <span class="adm-toolbar__note">@if($ledgerFilters['date_from']){{ $d($ledgerFilters['date_from']) }} – {{ $d($ledgerFilters['date_to']) }}@else All years @endif</span>
             <noscript><button type="submit" class="btn btn-primary btn-sm">Apply</button></noscript>
         </form>
 
@@ -389,7 +409,7 @@
                             @if($isTickets)<td class="muted">{{ $row->operator_name ?? '—' }}</td>@endif
                         </tr>
                         @empty
-                        <tr><td colspan="{{ $isTickets ? 8 : 7 }}" class="dash-empty">Nothing matches this period and these filters.</td></tr>
+                        <tr><td colspan="{{ $isTickets ? 8 : 7 }}" class="dash-empty">Nothing matches these dates and filters.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -424,14 +444,24 @@
             const tab = link.dataset.tab;
             document.querySelectorAll('.adm-tabs [data-tab]').forEach(l => { l.classList.toggle('is-active', l === link); l.setAttribute('aria-selected', l === link ? 'true' : 'false'); });
             document.querySelectorAll('.adm-pane').forEach(p => p.classList.toggle('is-active', p.dataset.pane === tab));
-            document.querySelectorAll('[data-period-form] input[name="tab"]').forEach(i => i.value = tab);
+            document.querySelectorAll('[data-fy-form] input[name="tab"]').forEach(i => i.value = tab);
             history.replaceState(null, '', link.href);
             if (window.jQuery && $.fn.dataTable) $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
         });
     });
 
-    // Filters apply as soon as one changes — no Apply button to find.
-    document.querySelectorAll('form[data-autosubmit] select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+    // Filters apply as soon as one changes — no Apply button to find. A month and a date
+    // range are the same filter, so choosing one clears the other.
+    document.querySelectorAll('form[data-autosubmit] select').forEach(s => s.addEventListener('change', () => {
+        if (s.matches('[data-month]')) s.form.querySelectorAll('[data-date]').forEach(i => i.value = '');
+        s.form.submit();
+    }));
+    document.querySelectorAll('form[data-autosubmit] [data-date]').forEach(i => i.addEventListener('change', () => {
+        const month = i.form.querySelector('[data-month]');
+        if (month) month.value = '';
+        const [a, b] = i.form.querySelectorAll('[data-date]');
+        if (a.value && b.value) i.form.submit();
+    }));
 })();
 $(function () {
     if ($('#ledgerTable tbody tr td').length > 1) {

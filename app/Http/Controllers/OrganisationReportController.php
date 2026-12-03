@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LinklyTransaction;
 use App\Models\SciTransaction;
 use App\Models\Setting;
+use App\Services\FinancialYear;
 use App\Services\TransactionChannel;
 use App\Services\TransactionReport;
 use Illuminate\Http\Request;
@@ -91,6 +92,60 @@ class OrganisationReportController extends Controller
         return \App\Services\AdminDashboard::resolvePeriod($period ?: null, $request->get('from'), $request->get('to'));
     }
 
+    /**
+     * The financial year the page is for (the top-bar selector) and the narrower dates the
+     * All transactions list is filtered to (Month, or From / To — always inside the year).
+     * Links from before the year selector (?period=, ?preset=, ?date_from/to, ?status=open)
+     * still land on the right records: their dates become the list's date filter.
+     *
+     * @return array{fy: int|string, from: ?string, to: ?string, listFrom: ?string, listTo: ?string, month: ?string}
+     */
+    private function year(Request $request): array
+    {
+        $legacy = !$request->has('fy') && ($request->filled('period') || $request->filled('preset')
+            || $request->filled('date_from') || $request->filled('date_to') || $request->get('status') === 'open');
+        if ($legacy) {
+            [$p, $f, $t] = $this->period($request);
+            if ($p === 'all') {
+                return ['fy' => 'all', 'from' => null, 'to' => null, 'listFrom' => null, 'listTo' => null, 'month' => null];
+            }
+            $fy = FinancialYear::of($f);
+            if (FinancialYear::of($t) !== $fy) {
+                return ['fy' => 'all', 'from' => null, 'to' => null, 'listFrom' => $f, 'listTo' => $t, 'month' => null];
+            }
+            [$yf, $yt] = FinancialYear::range($fy);
+            $whole = $f === $yf && $t >= $yt;
+            return ['fy' => $fy, 'from' => $yf, 'to' => $yt, 'listFrom' => $whole ? null : $f, 'listTo' => $whole ? null : $t, 'month' => null];
+        }
+
+        $fy = FinancialYear::fromRequest($request);
+        [$yf, $yt] = $fy === 'all' ? [null, null] : FinancialYear::range($fy);
+        $valid = fn ($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d);
+
+        $month = (string) $request->get('month', '');
+        $listFrom = $listTo = null;
+        if (preg_match('/^\d{4}-\d{2}$/', $month)) {
+            $listFrom = \Carbon\Carbon::parse($month . '-01')->toDateString();
+            $listTo = \Carbon\Carbon::parse($month . '-01')->endOfMonth()->toDateString();
+        } else {
+            $month = null;
+            $listFrom = $valid($request->get('from')) ? $request->get('from') : null;
+            $listTo = $valid($request->get('to')) ? $request->get('to') : null;
+            if ($listFrom && $listTo && $listFrom > $listTo) {
+                [$listFrom, $listTo] = [$listTo, $listFrom];
+            }
+        }
+        // Keep the list inside the selected year.
+        if ($yf) {
+            if ($listFrom) { $listFrom = max($listFrom, $yf); }
+            if ($listTo) { $listTo = min($listTo, $yt); }
+            if (($listFrom || $listTo) && !$listFrom) { $listFrom = $yf; }
+            if (($listFrom || $listTo) && !$listTo) { $listTo = $yt; }
+        }
+
+        return ['fy' => $fy, 'from' => $yf, 'to' => $yt, 'listFrom' => $listFrom, 'listTo' => $listTo, 'month' => $month];
+    }
+
     /** Transactions › Overview (every type) — see show(). */
     public function transactions(Request $request)
     {
@@ -114,20 +169,22 @@ class OrganisationReportController extends Controller
             abort(403, 'Unauthorized access.');
         }
 
-        [$preset, $from, $to] = $this->period($request);
+        $y = $this->year($request);
+        ['fy' => $fy, 'from' => $from, 'to' => $to] = $y;
         $base = ['date_from' => $from, 'date_to' => $to];
         if ($scope === 'tickets') {
             $base['event_id'] = 'tickets';
         }
 
-        // Insights — always the whole scope for the period.
-        $stats = TransactionReport::computeStats($base);
+        // Insights — always the whole scope for the year, compared with the same dates last year.
+        $stats = TransactionReport::computeStats($base + ['compare' => 'last_year']);
         $charts = TransactionReport::buildCharts($base);
-        $insights = TransactionReport::generateInsights($stats, $charts, $base);
+        $insights = TransactionReport::generateInsights($stats, $charts, $base + ['compare' => 'last_year']);
         $chartFrom = $from ?: (TransactionReport::firstDate($base) ?: now()->toDateString());
         $chartTo = $to ?: now()->toDateString();
-        $trend = \App\Services\AdminDashboard::trend($base, $chartFrom, $chartTo);
-        $grain = in_array($request->get('grain'), ['day', 'week', 'month'], true) ? $request->get('grain') : $trend['grain'];
+        $grain = in_array($request->get('grain'), ['day', 'week', 'month'], true) ? $request->get('grain') : 'month';
+        // The chart follows the table, but never draws a bar per day for a whole year.
+        $trend = \App\Services\AdminDashboard::trend($base, $chartFrom, $chartTo, $fy === 'all' ? 'month' : ($grain === 'day' ? 'week' : $grain));
         $periodTable = TransactionReport::periodBreakdown($base, $grain);
         $terminal = $scope === 'all' ? TransactionReport::terminalHealth($chartFrom, $chartTo) : null;
         $ticketSales = $scope === 'tickets' ? TransactionReport::ticketSales($base) : collect();
@@ -139,8 +196,11 @@ class OrganisationReportController extends Controller
             'status' => (string) $request->get('status', ''),
             'channel' => (string) $request->get('channel', ''),
         ];
-        $ledgerFilters = $base + [
-            'event_id' => $list['type'] ?: null,
+        $dates = ['month' => $y['month'], 'from' => $y['month'] ? null : $y['listFrom'], 'to' => $y['month'] ? null : $y['listTo']];
+        $ledgerFilters = [
+            'date_from' => $y['listFrom'] ?? $from,
+            'date_to' => $y['listTo'] ?? $to,
+            'event_id' => $list['type'] ?: ($scope === 'tickets' ? 'tickets' : null),
             'payment_method' => $list['method'] ?: null,
             'status' => $list['status'] ?: null,
             'channel' => $list['channel'] ?: null,
@@ -149,18 +209,18 @@ class OrganisationReportController extends Controller
 
         $tab = $request->get('tab');
         $tab = in_array($tab, ['insights', 'list'], true) ? $tab
-            : (in_array($tab, ['ledger', 'terminals'], true) || array_filter(array_diff_key($list, $scope === 'tickets' ? ['type' => 1] : [])) ? 'list' : 'insights');
+            : (in_array($tab, ['ledger', 'terminals'], true) || array_filter(array_diff_key($list, $scope === 'tickets' ? ['type' => 1] : [])) || array_filter($dates) ? 'list' : 'insights');
 
         $events = $scope === 'all'
             ? DB::table('events')->orderByDesc('event_date')->select('event_id', 'event_name')->get()
             : collect();
 
-        $label = $preset === 'all' ? 'All time'
-            : ($preset ? TransactionReport::PRESETS[$preset] : \Carbon\Carbon::parse($from)->format('j M Y') . ' – ' . \Carbon\Carbon::parse($to)->format('j M Y'));
+        $label = $fy === 'all' ? 'All years' : FinancialYear::label($fy);
+        $months = $fy === 'all' ? [] : FinancialYear::months($fy);
 
         return view('admin.organisation-transactions', compact(
-            'scope', 'preset', 'from', 'to', 'label', 'stats', 'charts', 'insights', 'trend', 'grain',
-            'periodTable', 'terminal', 'ticketSales', 'list', 'rows', 'tab', 'events'
+            'scope', 'fy', 'from', 'to', 'label', 'stats', 'charts', 'insights', 'trend', 'grain',
+            'periodTable', 'terminal', 'ticketSales', 'list', 'dates', 'months', 'ledgerFilters', 'rows', 'tab', 'events'
         ));
     }
 

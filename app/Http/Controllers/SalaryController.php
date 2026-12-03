@@ -370,7 +370,8 @@ class SalaryController extends Controller
         // 8. Transactions report — money received per day / week / month for one type
         //    (events, general donations, tickets, one event) over the chosen period. The
         //    same numbers as Transactions › Overview (App\Services\TransactionReport).
-        [$txPreset, $txFrom, $txTo] = \App\Services\AdminDashboard::resolvePeriod($request->get('period'), $request->get('from'), $request->get('to'));
+        $txFy = \App\Services\FinancialYear::fromRequest($request);
+        [$txFrom, $txTo] = $txFy === 'all' ? [null, null] : \App\Services\FinancialYear::range($txFy);
         $txType = (string) $request->get('type', '');
         $txGrain = in_array($request->get('grain'), ['day', 'week', 'month'], true) ? $request->get('grain') : 'month';
         $txFilters = ['date_from' => $txFrom, 'date_to' => $txTo, 'event_id' => $txType !== '' ? $txType : null];
@@ -391,7 +392,7 @@ class SalaryController extends Controller
             'recentEventsList',
             'inventoryLowStockList',
             'inventoryTransactionsList',
-            'txPreset', 'txFrom', 'txTo', 'txType', 'txGrain', 'txReport', 'txByType', 'txEvents', 'tab'
+            'txFy', 'txFrom', 'txTo', 'txType', 'txGrain', 'txReport', 'txByType', 'txEvents', 'tab'
         ));
     }
 }

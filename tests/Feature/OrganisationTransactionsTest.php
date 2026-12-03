@@ -149,14 +149,15 @@ class OrganisationTransactionsTest extends TestCase
      * One period picker in the top bar, and two views: Insights and All transactions.
      * Card terminal attempts live on their own log page (Settings › Card terminals).
      */
-    public function test_the_page_has_the_period_picker_insights_and_list_views(): void
+    public function test_the_page_has_the_year_picker_insights_and_list_views(): void
     {
         $admin = $this->admin();
 
         $response = $this->actingAs($admin)->get(route('admin.transactions.index'));
 
         $response->assertOk();
-        $response->assertSee('data-period-form', false);
+        $response->assertSee('data-fy-form', false);
+        $response->assertSee('name="month"', false);
         $response->assertSee('id="insightsBody"', false);
         $response->assertSee('id="ledgerTable"', false);
         $response->assertDontSee('adm-subtabs', false);

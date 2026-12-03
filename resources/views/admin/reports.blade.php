@@ -14,7 +14,7 @@
     $n = fn ($v) => number_format((float) $v);
     $grainNames = ['day' => 'Daily', 'week' => 'Weekly', 'month' => 'Monthly'];
     $periodUnit = ['day' => 'Day', 'week' => 'Week', 'month' => 'Month'][$txGrain];
-    $periodQ = $txPreset ? ['period' => $txPreset] : ['period' => 'custom', 'from' => $txFrom, 'to' => $txTo];
+    $periodQ = ['fy' => $txFy];
     $typeLabel = $txType === '' ? 'Everything'
         : (\App\Services\TransactionReport::TYPES[$txType] ?? optional($txEvents->firstWhere('event_id', (int) $txType))->event_name ?? 'Event');
     $exportQ = array_filter(['date_from' => $txFrom, 'date_to' => $txTo, 'grain' => $txGrain, 'event_id' => $txType ?: null]);
@@ -30,7 +30,7 @@
 @endphp
 
 @section('appbar-tools')
-    @include('admin.partials.period-picker', ['preset' => $txPreset, 'from' => $txFrom, 'to' => $txTo, 'action' => route('admin.reports.index'), 'keep' => array_filter(['tab' => 'transactions', 'type' => $txType, 'grain' => $txGrain])])
+    @include('admin.partials.fy-picker', ['fy' => $txFy, 'action' => route('admin.reports.index'), 'keep' => array_filter(['tab' => $tab, 'type' => $txType, 'grain' => $txGrain])])
 @endsection
 
 @section('content')
@@ -78,21 +78,21 @@
                 <span class="dash-kpi__icon tone-{{ ['blue', 'green', 'violet'][$i] ?? 'slate' }}"><i class="bi {{ ['events' => 'bi-stars', 'general' => 'bi-bank', 'tickets' => 'bi-ticket-perforated'][$t['key']] }}"></i></span>
                 <span class="dash-kpi__label">{{ $t['label'] }}</span>
                 <span class="dash-kpi__value">{{ $money($t['total'], 0) }}</span>
-                <span class="dash-kpi__sub">Received in this period</span>
+                <span class="dash-kpi__sub">Received in this year</span>
             </a>
             @endforeach
             <div class="dash-kpi">
                 <span class="dash-kpi__icon tone-slate"><i class="bi bi-hourglass-split"></i></span>
                 <span class="dash-kpi__label">Still owed</span>
                 <span class="dash-kpi__value">{{ $money($txReport['totals']['owed'], 0) }}</span>
-                <span class="dash-kpi__sub">On {{ strtolower($typeLabel) }} made in this period</span>
+                <span class="dash-kpi__sub">On {{ strtolower($typeLabel) }} made in this year</span>
             </div>
         </section>
 
         <article class="dash-card" id="periodReport">
             <header class="dash-card__head">
                 <h2><i class="bi bi-table"></i> {{ $grainNames[$txGrain] }} report · {{ $typeLabel }}</h2>
-                <span class="dash-card__hint">{{ \Carbon\Carbon::parse($txFrom)->format('j M Y') }} – {{ \Carbon\Carbon::parse($txTo)->format('j M Y') }}</span>
+                <span class="dash-card__hint">@if($txFrom){{ \App\Services\FinancialYear::label($txFy) }} · {{ \Carbon\Carbon::parse($txFrom)->format('j M Y') }} – {{ \Carbon\Carbon::parse($txTo)->format('j M Y') }}@else All years @endif</span>
             </header>
             @if(count($txReport['rows']))
             <div class="dash-table-wrap">
@@ -111,7 +111,7 @@
                     <tbody>
                         @foreach($txReport['rows'] as $b)
                         <tr>
-                            <td><a href="{{ route('admin.transactions.index', array_filter(['period' => 'custom', 'from' => $b['from'], 'to' => $b['to'], 'tab' => 'list', 'type' => in_array($txType, ['donations'], true) ? null : ($txType ?: null)])) }}" title="See these transactions">{{ $b['label'] }}</a></td>
+                            <td><a href="{{ route('admin.transactions.index', array_filter(['fy' => \App\Services\FinancialYear::of($b['from']), 'from' => $b['from'], 'to' => $b['to'], 'tab' => 'list', 'type' => in_array($txType, ['donations'], true) ? null : ($txType ?: null)])) }}" title="See these transactions">{{ $b['label'] }}</a></td>
                             <td class="num">{{ $n($b['count']) }}</td>
                             <td class="num"><strong>{{ $money($b['received']) }}</strong></td>
                             @foreach($txReport['columns'] as $m)
@@ -135,7 +135,7 @@
                 </table>
             </div>
             @else
-                <p class="dash-empty"><i class="bi bi-inbox"></i> Nothing received or owed for {{ strtolower($typeLabel) }} in this period.</p>
+                <p class="dash-empty"><i class="bi bi-inbox"></i> Nothing received or owed for {{ strtolower($typeLabel) }} in this year.</p>
             @endif
         </article>
     </div>
@@ -324,6 +324,7 @@
             const tab = link.dataset.tab;
             document.querySelectorAll('.adm-tabs [data-tab]').forEach(l => { l.classList.toggle('is-active', l === link); l.setAttribute('aria-selected', l === link ? 'true' : 'false'); });
             document.querySelectorAll('.adm-pane').forEach(p => p.classList.toggle('is-active', p.dataset.pane === tab));
+            document.querySelectorAll('[data-fy-form] input[name="tab"]').forEach(i => i.value = tab);
             history.replaceState(null, '', link.href);
         });
     });

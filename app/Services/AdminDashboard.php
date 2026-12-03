@@ -72,10 +72,10 @@ class AdminDashboard
      * the period length: days up to ~a month, weeks up to ~6 months, months beyond. Empty
      * buckets are filled in so the axis reads continuously.
      */
-    public static function trend(array $filters, string $from, string $to): array
+    public static function trend(array $filters, string $from, string $to, ?string $grain = null): array
     {
         $days = Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1;
-        $grain = $days <= 31 ? 'day' : ($days <= 190 ? 'week' : 'month');
+        $grain = $grain ?: ($days <= 31 ? 'day' : ($days <= 190 ? 'week' : 'month'));
         $report = TransactionReport::periodBreakdown($filters, $grain);
         $byKey = collect($report['rows'])->keyBy('key');
 
@@ -344,7 +344,7 @@ class AdminDashboard
     {
         $can = fn (string $resource) => $role === 'Admin' || RolePermission::can($role, $resource, 'view');
         $actions = [
-            ['label' => 'Monthly report', 'icon' => 'bi-calendar3', 'tone' => 'gold', 'url' => route('admin.reports.index', ['period' => 'this_month', 'grain' => 'day']), 'show' => $role === 'Admin'],
+            ['label' => 'Year report', 'icon' => 'bi-calendar3', 'tone' => 'gold', 'url' => route('admin.reports.index', ['grain' => 'month']), 'show' => $role === 'Admin'],
             ['label' => 'Transactions', 'icon' => 'bi-receipt', 'tone' => 'blue', 'url' => route('admin.transactions.index'), 'show' => $role === 'Admin'],
             ['label' => 'Events', 'icon' => 'bi-stars', 'tone' => 'rose', 'url' => route('admin.events.index'), 'show' => $can('events')],
             ['label' => 'Donations', 'icon' => 'bi-wallet2', 'tone' => 'green', 'url' => route('admin.donations.index'), 'show' => $can('donations')],

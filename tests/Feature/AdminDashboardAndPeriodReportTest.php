@@ -157,23 +157,41 @@ class AdminDashboardAndPeriodReportTest extends TestCase
         $this->assertEqualsWithDelta(75.0, $h['rate'], 0.001);
     }
 
-    public function test_transactions_page_has_period_report_tab_and_preset_filters(): void
+    public function test_transactions_page_is_for_a_financial_year_with_month_and_date_filters(): void
     {
         $this->travelTo(Carbon::parse('2026-11-25 10:00'));
         $this->seedLedger();
         $admin = $this->admin();
 
-        $response = $this->actingAs($admin)->get(route('admin.transactions.index', ['period' => 'this_month', 'grain' => 'week']));
+        // Default: the current financial year, to date, by month.
+        $response = $this->actingAs($admin)->get(route('admin.transactions.index'));
         $response->assertOk();
-        $response->assertViewHas('from', '2026-11-01');
+        $response->assertViewHas('fy', 2026);
+        $response->assertViewHas('from', '2026-07-01');
         $response->assertViewHas('to', '2026-11-25');
-        $response->assertViewHas('preset', 'this_month');
+        $response->assertViewHas('grain', 'month');
+        $response->assertSee('FY 2026–27 (current)');
+        $response->assertSee('FY 2025–26');
         $response->assertSee('id="periodTable"', false);
-        $response->assertSee('Weekly breakdown');
 
-        // Older links (?preset=) still resolve to the same period.
-        $this->actingAs($admin)->get(route('admin.transactions.index', ['preset' => 'this_month']))
-            ->assertViewHas('preset', 'this_month');
+        // A past year runs to 30 June; grain can still be changed.
+        $past = $this->actingAs($admin)->get(route('admin.transactions.index', ['fy' => 2025, 'grain' => 'week']));
+        $past->assertViewHas('from', '2025-07-01');
+        $past->assertViewHas('to', '2026-06-30');
+        $past->assertSee('Weekly breakdown');
+
+        // Month and dates narrow only the list, inside the year.
+        $month = $this->actingAs($admin)->get(route('admin.transactions.index', ['fy' => 2026, 'month' => '2026-11']));
+        $month->assertViewHas('tab', 'list');
+        $month->assertViewHas('from', '2026-07-01');
+        $this->assertSame(['date_from' => '2026-11-01', 'date_to' => '2026-11-25'], array_intersect_key($month->viewData('ledgerFilters'), ['date_from' => 1, 'date_to' => 1]));
+        $dates = $this->actingAs($admin)->get(route('admin.transactions.index', ['fy' => 2026, 'from' => '2026-01-01', 'to' => '2026-08-10']));
+        $this->assertSame('2026-07-01', $dates->viewData('ledgerFilters')['date_from']);
+
+        // Older links (?period= / ?preset=) land in the right year with their dates on the list.
+        $old = $this->actingAs($admin)->get(route('admin.transactions.index', ['preset' => 'this_month']));
+        $old->assertViewHas('fy', 2026);
+        $this->assertSame('2026-11-01', $old->viewData('ledgerFilters')['date_from']);
 
         $excel = $this->actingAs($admin)->get(route('admin.transactions.export.excel', ['preset' => 'this_month', 'grain' => 'week']));
         $excel->assertOk();

@@ -224,9 +224,15 @@ class TransactionReport
 
         // Previous-period comparison: the same number of days immediately before the
         // selected range (or the last 30 days when no range was chosen).
+        // With compare=last_year (a financial year), the same dates one year earlier.
         [$from, $to, $days] = self::window($filters);
-        $prevTo = $from->copy()->subDay();
-        $prevFrom = $prevTo->copy()->subDays($days - 1);
+        if (($filters['compare'] ?? null) === 'last_year') {
+            $prevFrom = $from->copy()->subYearNoOverflow();
+            $prevTo = $to->copy()->subYearNoOverflow();
+        } else {
+            $prevTo = $from->copy()->subDay();
+            $prevFrom = $prevTo->copy()->subDays($days - 1);
+        }
 
         $prevFilters = $filters;
         $prevFilters['date_from'] = $prevFrom->toDateString();
@@ -496,9 +502,9 @@ class TransactionReport
                 'tone' => $up ? 'positive' : 'warning',
                 'icon' => $up ? 'bi-graph-up-arrow' : 'bi-graph-down-arrow',
                 'title' => ($up ? 'Revenue is up ' : 'Revenue is down ') . abs($stats['change_pct']) . '%',
-                'body' => 'Compared to the previous ' . $stats['window_days'] . '-day period ('
+                'body' => (($filters['compare'] ?? null) === 'last_year' ? 'Compared to the same dates last year (' : 'Compared to the previous ' . $stats['window_days'] . '-day period (')
                     . Carbon::parse($stats['prev_from'])->format('d M')
-                    . ' – ' . Carbon::parse($stats['prev_to'])->format('d M') . ').',
+                    . ' – ' . Carbon::parse($stats['prev_to'])->format('d M Y') . ').',
             ];
         }
 

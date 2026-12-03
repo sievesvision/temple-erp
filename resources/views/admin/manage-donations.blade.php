@@ -275,7 +275,8 @@
 @endsection
 
 @section('appbar-tools')
-    <a href="{{ route('admin.donations.export') }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Export</a>
+    @include('admin.partials.fy-picker', ['fy' => $fy, 'action' => route('admin.donations.index')])
+    <a href="{{ route('admin.donations.export', ['fy' => $fy]) }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Export</a>
     @if($canAddDonation)
     <div class="dropdown">
         <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-plus-lg me-1"></i>Record donation</button>
@@ -323,7 +324,7 @@
 <section class="dash-kpis" aria-label="Donation totals">
     <div class="dash-kpi">
         <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
-        <span class="dash-kpi__label">Received (all time)</span>
+        <span class="dash-kpi__label">Received · {{ $fy === 'all' ? 'all years' : \App\Services\FinancialYear::label($fy) }}</span>
         <span class="dash-kpi__value">{{ $dMoney($grandTotal) }}</span>
         <span class="dash-kpi__sub">Devotees {{ $dMoney($devoteeTotal) }} · guests {{ $dMoney($guestTotal) }}@if($ehundiTotal > 0) · e-Hundi {{ $dMoney($ehundiTotal) }}@endif</span>
     </div>
@@ -343,7 +344,7 @@
         <span class="dash-kpi__icon tone-blue"><i class="bi bi-stars"></i></span>
         <span class="dash-kpi__label">Events with donations</span>
         <span class="dash-kpi__value">{{ number_format($eventSummary->count()) }}</span>
-        <span class="dash-kpi__sub">{{ number_format($allDonations->count()) }} donation records in total</span>
+        <span class="dash-kpi__sub">{{ number_format($allDonations->count()) }} donation records {{ $fy === 'all' ? 'in total' : 'this year' }}</span>
     </div>
 </section>
 
@@ -395,8 +396,21 @@
                         @endforeach
                     </select>
                 </label>
-                <label class="adm-filter"><span>From</span><input type="date" data-filter="from" aria-label="From date"></label>
-                <label class="adm-filter"><span>To</span><input type="date" data-filter="to" aria-label="To date"></label>
+                @if($fy !== 'all')
+                <label class="adm-filter"><span>Month</span>
+                    <select data-filter="month" aria-label="Month">
+                        <option value="">Whole year</option>
+                        @foreach(array_reverse(\App\Services\FinancialYear::months($fy), true) as $k => $v)
+                            <option value="{{ $k }}">{{ $v }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @endif
+                <label class="adm-filter" data-dates><span>Dates</span>
+                    <input type="date" data-filter="from" aria-label="From date">
+                    <span class="adm-filter__to">to</span>
+                    <input type="date" data-filter="to" aria-label="To date">
+                </label>
                 <a href="#" class="adm-clear" data-clear-filters hidden><i class="bi bi-x-circle me-1"></i>Clear filters</a>
             </div>
             <div class="dash-card dash-card--flush"><div class="table-responsive">
@@ -1028,7 +1042,7 @@
     $(function () {
         // One filter state for the donations table: the view tab (all / general) plus the
         // toolbar selects. Everything is already on the page, so filtering is instant.
-        const state = { view: 'all', type: '', event: '', status: '', method: '', from: '', to: '' };
+        const state = { view: 'all', type: '', event: '', status: '', method: '', month: '', from: '', to: '' };
 
         $.fn.dataTable.ext.search.push(function (settings, searchData, index) {
             if (settings.nTable.id !== 'allDonationsTable') return true;
@@ -1042,6 +1056,7 @@
                 if (method !== 'stripe' || !['pending', 'cancelled', 'failed'].includes(status)) return false;
             } else if (state.status && status !== state.status) return false;
             if (state.method && method !== state.method) return false;
+            if (state.month && String(row.date || '').slice(0, 7) !== state.month) return false;
             if (state.from && row.date < state.from) return false;
             if (state.to && row.date > state.to) return false;
             return true;
@@ -1056,11 +1071,17 @@
 
         const $filters = $('#donationFilters [data-filter]');
         const refresh = function () {
-            $filters.each(function () { state[this.dataset.filter] = this.value; $(this).closest('.adm-filter').toggleClass('is-set', !!this.value); });
+            $filters.each(function () { state[this.dataset.filter] = this.value; });
+            $('#donationFilters .adm-filter').each(function () { $(this).toggleClass('is-set', $(this).find('[data-filter]').toArray().some(f => f.value)); });
             $('[data-clear-filters]').prop('hidden', !$filters.toArray().some(f => f.value));
             donationsTable.draw();
         };
-        $filters.on('change', refresh);
+        // A month and a date range are the same filter: choosing one clears the other.
+        $filters.on('change', function () {
+            if (this.dataset.filter === 'month') $('#donationFilters [data-filter="from"], #donationFilters [data-filter="to"]').val('');
+            if (this.dataset.filter === 'from' || this.dataset.filter === 'to') $('#donationFilters [data-filter="month"]').val('');
+            refresh();
+        });
         $('[data-clear-filters]').on('click', function (e) { e.preventDefault(); $filters.val(''); refresh(); });
 
         // KPI shortcut: "Awaiting approval" filters the list.
