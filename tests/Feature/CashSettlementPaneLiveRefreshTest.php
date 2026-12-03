@@ -126,7 +126,7 @@ class CashSettlementPaneLiveRefreshTest extends TestCase
         $this->assertTrue(strpos($content, 'Settlement') < strpos($content, 'Current Period Transactions'));
     }
 
-    public function test_the_ticket_pos_pane_still_shows_transactions_before_settlement(): void
+    public function test_the_ticket_pos_pane_is_the_till_workspace(): void
     {
         $admin = $this->admin();
 
@@ -135,7 +135,8 @@ class CashSettlementPaneLiveRefreshTest extends TestCase
         ]));
 
         $response->assertOk();
-        $content = $response->getContent();
-        $this->assertTrue(strpos($content, 'Current Period Transactions') < strpos($content, 'Settlement'));
+        $response->assertSee('data-tw', false);
+        $response->assertSee('Cash drawer');
+        $response->assertDontSee('Current Period Transactions');
     }
 }

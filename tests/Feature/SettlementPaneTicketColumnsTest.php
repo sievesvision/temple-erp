@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * The Settle Till pane's "Current Period Transactions" table already showed Payment
+ * The consoles' cash-settlement widget (the counter's Till has its own workspace — see
+ * TillWorkspaceTest). The Settle Till pane's "Current Period Transactions" table already showed Payment
  * Method/Status for the event (donations) scope — the tickets scope was missing a
  * Method column and had no way to reprint a receipt/stub without leaving the pane.
  */
@@ -28,7 +29,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -53,7 +54,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -70,7 +71,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         $admin = $this->admin();
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -91,7 +92,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -106,7 +107,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         $admin = $this->admin();
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -120,7 +121,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         $admin = $this->admin();
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -145,7 +146,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -171,7 +172,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -192,7 +193,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -208,7 +209,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         $admin = $this->admin();
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();
@@ -225,7 +226,7 @@ class SettlementPaneTicketColumnsTest extends TestCase
         $admin = $this->admin();
 
         $response = $this->actingAs($admin)->get(route('admin.cash-settlement.pane', [
-            'scope' => 'tickets', 'context' => 'pos',
+            'scope' => 'tickets', 'context' => 'console',
         ]));
 
         $response->assertOk();

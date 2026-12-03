@@ -105,8 +105,9 @@
 
         {{-- Till — the Settle Till figures as their own full view (no popup), swapped in by
              the side nav exactly like Archana/Poojas. --}}
-        .pos-till-pane { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 18px; }
-        .pos-till-pane.active { display: block; }
+        .pos-till-pane { display: none; flex: 1; min-height: 0; }
+        .pos-till-pane.active { display: flex; flex-direction: column; }
+        #posTillPaneBody { flex: 1; min-height: 0; display: flex; flex-direction: column; transition: opacity .15s; }
 
         {{-- EFT Terminal Settings — the same pairing page as before, now its own full view
              (iframe) instead of a popup over the rest of the page. --}}
@@ -232,13 +233,20 @@
         }
         .pos-item-tile::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--tile-accent); }
         .pos-item-tile:active { transform: scale(0.97); }
-        .pos-item-tile.in-cart { border: 2px solid var(--accent-blue); }
+        {{-- In the order: a soft wash and hairline ring in the ticket's own colour, and the
+             count badge in that colour too — no heavy outline, and no layout shift. --}}
+        .pos-item-tile { transition: transform 0.1s, background-color .15s, box-shadow .15s; }
+        .pos-item-tile.in-cart {
+            background: color-mix(in srgb, var(--tile-accent) 5%, white);
+            border-color: color-mix(in srgb, var(--tile-accent) 22%, white);
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--tile-accent) 22%, white), 0 6px 16px -8px color-mix(in srgb, var(--tile-accent) 45%, transparent);
+        }
         .tile-icon { width: 44px; height: 44px; margin-top: 6px; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: color-mix(in srgb, var(--tile-accent) 14%, white); color: var(--tile-accent); font-size: 1.3rem; }
         .tile-icon img { width: 100%; height: 100%; object-fit: cover; }
         .tile-name { font-weight: 800; font-size: 17px; line-height: 1.25; }
         .tile-description { font-size: 13px; line-height: 1.35; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .tile-price-badge { margin-top: auto; font-size: 20px; font-weight: 800; }
-        .tile-qty-badge { position: absolute; top: 20px; right: 14px; min-width: 34px; height: 34px; padding: 0 9px; border-radius: 99px; background: var(--accent-blue); color: #fff; font-weight: 800; font-size: 15px; display: none; align-items: center; justify-content: center; }
+        .tile-qty-badge { position: absolute; top: 20px; right: 14px; min-width: 34px; height: 34px; padding: 0 9px; border-radius: 99px; background: var(--tile-accent); color: #fff; font-weight: 800; font-size: 15px; display: none; align-items: center; justify-content: center; }
         .tile-qty-badge::before { content: '×'; }
         .pos-item-tile.in-cart .tile-qty-badge { display: flex; }
 
@@ -767,7 +775,6 @@
          show.bs.modal). --}}
     @if($canSettleCash)
     <div class="pos-till-pane" id="posTillPane">
-        <div class="pos-view-header"><h2><i class="bi bi-cash-stack me-2"></i>Transactions</h2></div>
         <div id="posTillPaneBody">
             @include('admin.partials.cash-settlement-pane', ['context' => 'pos', 'scope' => 'tickets', 'eventId' => null, 'cashPreview' => $cashPreview, 'cashBankings' => $cashBankings, 'cashSettlements' => $cashSettlements, 'canViewCashHistory' => $canViewCashHistory, 'temple' => $temple])
         </div>
@@ -1395,7 +1402,7 @@
                 emptyMsg.classList.toggle('d-none', anyVisible);
             }
 
-            function setActiveView(view) {
+            function setActiveView(view, opts) {
                 // Leaving the EFT settings view — reload the whole page rather than try to
                 // patch this page's own terminal list/picker piecemeal (it's otherwise baked
                 // into server-rendered HTML or a JS array from page load).
@@ -1431,7 +1438,9 @@
                     // height and squeeze whichever pane is actually active into the other half.
                     bodyPane?.classList.add('d-none');
                     tillPane?.classList.add('active');
-                    if (typeof window.refreshPosTillPane === 'function') { window.refreshPosTillPane(); }
+                    // Straight after a settle the page has only just loaded these figures (and
+                    // any validation message lives only in this render), so don't refetch.
+                    if (!(opts && opts.noRefresh) && typeof window.refreshPosTillPane === 'function') { window.refreshPosTillPane(); }
                     return;
                 }
                 if (view === 'eft-settings') {
@@ -1473,6 +1482,13 @@
                 btn.addEventListener('click', function () { setActiveView(btn.dataset.view); });
             });
             window.posSetView = setActiveView;
+            // Settling posts the form and reloads the page — come back to the Till.
+            try {
+                if (sessionStorage.getItem('posReturnView') === 'till') {
+                    sessionStorage.removeItem('posReturnView');
+                    if (tillPane) { setActiveView('till', { noRefresh: true }); }
+                }
+            } catch (e) {}
 
             tabBars.forEach(function (bar) {
                 bar.addEventListener('click', function (e) {

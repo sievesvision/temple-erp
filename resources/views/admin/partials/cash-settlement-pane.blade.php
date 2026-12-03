@@ -29,6 +29,12 @@
     $settlementFirst = $scope === 'event' && $context === 'pos';
 @endphp
 
+{{-- The counter's own Till view (Ticket POS) is the full Cash & Settlement workspace; the
+     consoles and the Event POS keep this widget. Same figures and the same settle route. --}}
+@if($context === 'pos' && $scope === 'tickets')
+@include('admin.partials.till-workspace')
+@else
+
 <div class="cash-settle-widget">
 <style>
     .cash-settle-widget { font-family: inherit; color: #1e1e2a; }
@@ -421,3 +427,4 @@
     }
 })();
 </script>
+@endif

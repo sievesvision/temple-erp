@@ -317,7 +317,9 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         $response->assertStatus(403);
     }
 
-    public function test_entry_level_ticket_controller_sees_no_history_on_the_ticket_pos_page(): void
+    // The counter's Till has a read-only Settlement history tab (Dec 2026 redesign);
+    // correcting a settled figure still only happens from the Ticket console.
+    public function test_entry_level_ticket_controller_sees_read_only_history_on_the_ticket_pos_page(): void
     {
         $entry = User::factory()->create(['role' => 'Ticket Controller', 'mobile' => fake()->unique()->numerify('04########')]);
         DB::table('ticket_controllers')->insert(['user_id' => $entry->id, 'level' => 'entry', 'created_at' => now(), 'updated_at' => now()]);
@@ -326,8 +328,10 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         $response = $this->actingAs($entry)->get(route('admin.tickets.pos'));
 
         $response->assertOk();
-        $response->assertDontSee('Settlement History');
+        $response->assertSee('data-panel="history"', false);
         $response->assertSee('Last settled:');
+        $response->assertDontSee('settlement-edit-toggle', false);
+        $response->assertDontSee(route('admin.cash-settlement.update', 1), false);
     }
 
     public function test_admin_level_ticket_controller_sees_full_history_on_the_ticket_console_page(): void

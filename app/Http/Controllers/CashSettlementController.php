@@ -166,6 +166,18 @@ class CashSettlementController extends Controller
         ]);
         $periodEnd = $request->filled('period_end') ? Carbon::parse($request->input('period_end')) : Carbon::now();
 
+        // The counter's settlement screen sends the id of the settlement its figures were
+        // based on. If another settlement has been run since (a double tap, a second tab, or
+        // a colleague at another computer), this one would settle a session that's already
+        // closed — refuse it rather than lock in figures nobody looked at. Optional, so the
+        // consoles' own forms are unaffected.
+        if ($request->has('based_on_settlement')) {
+            $latestId = CashSettlementService::latestSettlement($scope, $eventId)?->id;
+            if ((string) $latestId !== (string) $request->input('based_on_settlement')) {
+                return redirect()->back()->with('error', 'This session has already been settled. The figures have been refreshed — check them and settle again if needed.');
+            }
+        }
+
         // A mismatch between what was counted and what the system expected must be
         // explained, not just silently absorbed into the carried-forward balance.
         $preview = CashSettlementService::preview($scope, $eventId, $periodEnd);
