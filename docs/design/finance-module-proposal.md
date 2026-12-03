@@ -172,19 +172,17 @@ registered by the temple, not by me, and the chart of accounts they want used.
 
 Each phase goes to **dev → test.hasq.org** only. Nothing goes to prod until you say so.
 
-## 10. Decisions needed
+## 10. Decisions (3 Dec 2026)
 
-1. **Reports.** Should financial reports move under Finance, with Pooja/Inventory/Staff reports
-   moved to their own modules' pages (recommended) or kept as a separate "Operational reports"
-   item?
-2. **Categories.** Is the type-based primary category (Donations / Religious services /
-   Ticket sales / Other), with Events as a cross-view, the right split? The alternative counts
-   event donations under Events, and then General donations becomes its own row.
-3. **Canteen.** Should we leave it out (recommended for now), or import daily totals from the
-   SievesPOS canteen app later?
-4. **Xero.** Does the temple have Xero, and who will register the app and approve mappings
-   (the Treasurer)? Should postings be daily summaries (recommended) or one record per donation?
-5. **Dashboard.** Should it keep Today / This week / This month (recommended), or also switch
-   to the financial year?
-6. **Access.** Should the Accountant and the Treasurer's role get `finance` (view + export)
-   by default?
+1. **Reports.** Done: the money report is Finance › Reports. Events, Pooja bookings,
+   Inventory and Staff & payroll reports moved to a **Report** button on their own module pages.
+2. **Donations.** Done: Event donations has a pill per event (plus All events). The Donations
+   page opens with the year at a glance (every event, Other donations and the Total), each with
+   **Received** (came in), **Owed** (pledges and part-paid balances) and **Pending** (awaiting
+   approval).
+3. **Canteen.** Left out for now.
+4. **Xero.** The temple has Xero. The configuration is built (Finance › Xero): the app's client
+   id and secret (encrypted) with the redirect URI to register, the account mapping and its
+   approval, the sync settings, and the history. Connecting and sending come later.
+5. **Dashboard.** Done: it uses the financial year too.
+6. **Access.** To be worked out once all the modules are in use.

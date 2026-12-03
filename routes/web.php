@@ -932,6 +932,25 @@ Route::middleware(['auth', 'role:Admin,Accountant'])->group(function () {
     Route::get('/admin/reports', [\App\Http\Controllers\SalaryController::class, 'reports'])->name('admin.reports.index');
 });
 
+// Operational reports, one per module (each checks the module's own view permission).
+// Named under the module so the sidebar keeps that module highlighted.
+Route::middleware(['auth'])->group(function () {
+    Route::get('/admin/reports/events', [\App\Http\Controllers\ModuleReportController::class, 'events'])->name('admin.events.report');
+    Route::get('/admin/reports/pooja-bookings', [\App\Http\Controllers\ModuleReportController::class, 'bookings'])->name('admin.bookings.report');
+    Route::get('/admin/reports/inventory', [\App\Http\Controllers\ModuleReportController::class, 'inventory'])->name('admin.inventory.report');
+    Route::get('/admin/reports/staff', [\App\Http\Controllers\ModuleReportController::class, 'staff'])->name('admin.salaries.report');
+});
+
+// Finance › Xero — configuration (Admin only; nothing here calls Xero yet).
+Route::middleware(['auth', 'role:Admin'])->group(function () {
+    Route::get('/admin/finance/xero', [\App\Http\Controllers\XeroController::class, 'index'])->name('admin.xero.index');
+    Route::post('/admin/finance/xero/connection', [\App\Http\Controllers\XeroController::class, 'saveConnection'])->name('admin.xero.connection');
+    Route::post('/admin/finance/xero/mappings', [\App\Http\Controllers\XeroController::class, 'saveMappings'])->name('admin.xero.mappings');
+    Route::post('/admin/finance/xero/mappings/approve', [\App\Http\Controllers\XeroController::class, 'approveMappings'])->name('admin.xero.mappings.approve');
+    Route::post('/admin/finance/xero/sync', [\App\Http\Controllers\XeroController::class, 'saveSync'])->name('admin.xero.sync');
+    Route::get('/admin/finance/xero/callback', [\App\Http\Controllers\XeroController::class, 'callback'])->name('admin.xero.callback');
+});
+
 // ============================================
 // KIOSK — new, fully separate URL space, deliberately freed up for this exact feature by
 // 2026_10_17_000000_rename_kiosk_to_pos.php. /kiosk/pair is the ONLY route reachable with no

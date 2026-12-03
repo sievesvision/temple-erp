@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Route;
  *
  *   Dashboard
  *   Operations      Pooja bookings · Events · Inventory
- *   Transactions    Overview · Donations · Tickets
- *                   (event / general / kiosk / POS / online are filters inside, not pages)
- *   Reports
+ *   Finance         Overview · Donations · Tickets · Reports · Xero
+ *                   (event / general / kiosk / POS / online are filters inside, not pages;
+ *                   every Finance page is for the financial year picked in the top bar)
  *   Organisation    Temple members · Committee · Sub-committees · Trustees
  *   People          Devotees · Priests · Staff · Accountants · Leaves · Salaries
  *   Communication   Support chats · Previous chats · Email groups
@@ -49,19 +49,15 @@ class AdminNav
                 ],
             ],
             [
-                'key' => 'transactions', 'label' => 'Transactions', 'icon' => 'bi-receipt',
+                'key' => 'finance', 'label' => 'Finance', 'icon' => 'bi-bank',
                 'items' => [
                     self::item('Overview', 'bi-graph-up-arrow', route('admin.transactions.index'), $isAdmin, $routeIs('admin.transactions.index')),
                     self::item('Donations', 'bi-wallet2', route('admin.donations.index'), $can('donations'), $routeIs('admin.donations.*')),
                     self::item('Tickets', 'bi-ticket-perforated',
                         $isAdmin ? self::url('admin.transactions.tickets') : route('admin.tickets.index'),
                         $can('tickets'), $routeIs('admin.transactions.tickets', 'admin.tickets.index')),
-                ],
-            ],
-            [
-                'key' => 'reports', 'label' => 'Reports', 'icon' => 'bi-bar-chart', 'single' => true,
-                'items' => [
                     self::item('Reports', 'bi-bar-chart', route('admin.reports.index'), $can('reports'), $routeIs('admin.reports.*')),
+                    self::item('Xero', 'bi-journal-arrow-up', self::url('admin.xero.index'), $isAdmin, $routeIs('admin.xero.*')),
                 ],
             ],
             [

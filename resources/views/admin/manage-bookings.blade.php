@@ -235,6 +235,10 @@
 </style>
 @endsection
 
+@section('appbar-tools')
+    <a href="{{ route('admin.bookings.report') }}" class="btn btn-outline-secondary"><i class="bi bi-bar-chart me-1"></i>Report</a>
+@endsection
+
 @section('content')
 <!-- ===== MESSAGES ===== -->
 @if(session('success'))

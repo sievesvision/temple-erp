@@ -59,6 +59,10 @@
 </style>
 @endsection
 
+@section('appbar-tools')
+    <a href="{{ route('admin.salaries.report') }}" class="btn btn-outline-secondary"><i class="bi bi-bar-chart me-1"></i>Report</a>
+@endsection
+
 @section('content')
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">

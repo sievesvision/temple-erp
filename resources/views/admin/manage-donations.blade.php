@@ -317,36 +317,97 @@
 
 @php
     $dMoney = fn ($v) => \App\Services\AdminDashboard::money((float) $v, 0);
-    $owedAll = $allDonations->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r));
-    $owedCount = $allDonations->filter(fn ($r) => \App\Services\DonationTotals::isOpen($r))->count();
-    $awaiting = $allDonations->where('payment_status', 'Pending')->count();
+    $dMoney2 = fn ($v) => \App\Services\AdminDashboard::money((float) $v, 2);
+    $yearName = $fy === 'all' ? 'All years' : \App\Services\FinancialYear::label($fy);
+    $t = $totalFigures;
+    $summaryRows = $eventSummary->concat($generalFigures->donation_count ? [$generalFigures] : []);
 @endphp
 <section class="dash-kpis" aria-label="Donation totals">
     <div class="dash-kpi">
         <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
-        <span class="dash-kpi__label">Received · {{ $fy === 'all' ? 'all years' : \App\Services\FinancialYear::label($fy) }}</span>
+        <span class="dash-kpi__label">Received · {{ $yearName }}</span>
         <span class="dash-kpi__value">{{ $dMoney($grandTotal) }}</span>
-        <span class="dash-kpi__sub">Devotees {{ $dMoney($devoteeTotal) }} · guests {{ $dMoney($guestTotal) }}@if($ehundiTotal > 0) · e-Hundi {{ $dMoney($ehundiTotal) }}@endif</span>
+        <span class="dash-kpi__sub">{{ number_format($t->paid_count) }} donations @if($ehundiTotal > 0) · includes e-Hundi {{ $dMoney($ehundiTotal) }}@endif</span>
     </div>
     <div class="dash-kpi">
-        <span class="dash-kpi__icon tone-violet"><i class="bi bi-hourglass-split"></i></span>
-        <span class="dash-kpi__label">Still owed</span>
-        <span class="dash-kpi__value {{ $owedAll > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $dMoney($owedAll) }}</span>
-        <span class="dash-kpi__sub">{{ number_format($owedCount) }} pledges &amp; pending payments</span>
+        <span class="dash-kpi__icon tone-violet"><i class="bi bi-journal-bookmark"></i></span>
+        <span class="dash-kpi__label">Owed</span>
+        <span class="dash-kpi__value {{ $t->owed_total > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $dMoney($t->owed_total) }}</span>
+        <span class="dash-kpi__sub">{{ number_format($t->owed_count) }} pledges &amp; part-paid balances</span>
     </div>
     <a class="dash-kpi" href="#" data-quick="status" data-value="pending">
         <span class="dash-kpi__icon tone-amber"><i class="bi bi-patch-question"></i></span>
-        <span class="dash-kpi__label">Awaiting approval</span>
-        <span class="dash-kpi__value {{ $awaiting ? '' : 'dash-kpi__value--empty' }}">{{ number_format($awaiting) }}</span>
-        <span class="dash-kpi__sub">Bank / cash donations to confirm</span>
+        <span class="dash-kpi__label">Pending</span>
+        <span class="dash-kpi__value {{ $t->pending_total > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $dMoney($t->pending_total) }}</span>
+        <span class="dash-kpi__sub">{{ number_format($t->pending_count) }} bank / cash donations awaiting approval</span>
     </a>
     <div class="dash-kpi">
         <span class="dash-kpi__icon tone-blue"><i class="bi bi-stars"></i></span>
         <span class="dash-kpi__label">Events with donations</span>
         <span class="dash-kpi__value">{{ number_format($eventSummary->count()) }}</span>
-        <span class="dash-kpi__sub">{{ number_format($allDonations->count()) }} donation records {{ $fy === 'all' ? 'in total' : 'this year' }}</span>
+        <span class="dash-kpi__sub">{{ number_format($t->donation_count) }} donation records</span>
     </div>
 </section>
+
+{{-- The year at a glance: each event, other (general) donations, and the total. --}}
+<article class="dash-card dash-card--flush" id="yearSummary">
+    <header class="dash-card__head px-3 pt-3">
+        <h2><i class="bi bi-table"></i> {{ $yearName }} by event</h2>
+        <span class="dash-card__hint">Click an event to see its donations</span>
+    </header>
+    <div class="dash-table-wrap">
+        <table class="dash-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th class="num">Donations</th>
+                    <th class="num">Received</th>
+                    <th class="num">Owed</th>
+                    <th class="num">Pending</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($summaryRows as $r)
+                <tr>
+                    <td>
+                        @if($r->event_id)
+                            <a href="#events" data-open-event="{{ $r->event_id }}">{{ $r->event_name }}</a>
+                        @else
+                            <a href="#general" data-open-view="general">{{ $r->event_name }}</a>
+                        @endif
+                    </td>
+                    <td class="num">{{ number_format($r->donation_count) }}</td>
+                    <td class="num"><strong>{{ $dMoney2($r->paid_total) }}</strong></td>
+                    <td class="num {{ $r->owed_total > 0 ? '' : 'muted' }}">{{ $r->owed_total > 0 ? $dMoney2($r->owed_total) : '—' }}</td>
+                    <td class="num {{ $r->pending_total > 0 ? '' : 'muted' }}">{{ $r->pending_total > 0 ? $dMoney2($r->pending_total) : '—' }}</td>
+                </tr>
+                @empty
+                <tr><td colspan="5" class="dash-empty"><i class="bi bi-inbox"></i> No donations in {{ $yearName }}.</td></tr>
+                @endforelse
+                @if($ehundiTotal > 0)
+                <tr>
+                    <td><a href="#ehundi" data-open-view="ehundi">e-Hundi</a></td>
+                    <td class="num">{{ number_format($ehundiDonations->count()) }}</td>
+                    <td class="num"><strong>{{ $dMoney2($ehundiTotal) }}</strong></td>
+                    <td class="num muted">—</td>
+                    <td class="num muted">—</td>
+                </tr>
+                @endif
+            </tbody>
+            @if($summaryRows->isNotEmpty())
+            <tfoot>
+                <tr>
+                    <td>Total</td>
+                    <td class="num">{{ number_format($t->donation_count + ($ehundiTotal > 0 ? $ehundiDonations->count() : 0)) }}</td>
+                    <td class="num">{{ $dMoney2($grandTotal) }}</td>
+                    <td class="num">{{ $dMoney2($t->owed_total) }}</td>
+                    <td class="num">{{ $dMoney2($t->pending_total) }}</td>
+                </tr>
+            </tfoot>
+            @endif
+        </table>
+    </div>
+</article>
 
 @php $generalCount = $allDonations->whereNull('event_id')->count(); @endphp
 <nav class="adm-tabs" role="tablist" aria-label="Donation views" id="donationViews">
@@ -679,51 +740,34 @@
         <!-- Event Donations Pane -->
         <div class="adm-pane" id="event-summary-pane" role="tabpanel">
             <div class="adm-toolbar">
-                <label class="adm-filter"><span>Event</span>
-                    <select id="eventViewSelect" aria-label="Event">
-                        <option value="event-overview-pane" data-event-id="">All events (summary)</option>
-                        @foreach($eventSummary as $ev)
-                        <option value="event-detail-pane-{{ $ev->event_id }}" data-event-id="{{ $ev->event_id }}">{{ $ev->event_name }}</option>
-                        @endforeach
-                    </select>
-                </label>
+                <nav class="adm-pills" id="eventPills" aria-label="Events">
+                    <button type="button" class="is-active" data-event-pane="event-overview-pane" data-event-id="">All events <span>{{ $eventSummary->count() }}</span></button>
+                    @foreach($eventSummary as $ev)
+                    <button type="button" data-event-pane="event-detail-pane-{{ $ev->event_id }}" data-event-id="{{ $ev->event_id }}">{{ $ev->event_name }} <span>{{ $dMoney($ev->paid_total) }}</span></button>
+                    @endforeach
+                </nav>
                 <span class="adm-toolbar__spacer"></span>
-                <a href="{{ route('admin.donations.export') }}" id="eventExportBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i>Export this view</a>
+                <a href="{{ route('admin.donations.export', ['fy' => $fy]) }}" id="eventExportBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i>Export this view</a>
             </div>
 
-            <!-- Overview: the aggregate per-event summary -->
+            <!-- All events: one row per event, the same figures as the summary at the top -->
             <div class="event-content-pane dash-card dash-card--flush" id="event-overview-pane">
-                <div class="table-responsive">
-                    <table class="table align-middle">
+                <div class="dash-table-wrap">
+                    <table class="dash-table">
                         <thead>
-                            <tr>
-                                <th>Event</th>
-                                <th>Donations Received</th>
-                                <th>Paid Total</th>
-                                <th>Pending</th>
-                            </tr>
+                            <tr><th>Event</th><th class="num">Donations</th><th class="num">Received</th><th class="num">Owed</th><th class="num">Pending</th></tr>
                         </thead>
                         <tbody>
                             @forelse($eventSummary as $ev)
                             <tr>
-                                <td><span class="fw-semibold text-dark">{{ $ev->event_name }}</span></td>
-                                <td>{{ $ev->donation_count }}</td>
-                                <td><span class="fw-bold">{{ $temple['currency'] }} {{ number_format($ev->paid_total, 2) }}</span> <span class="text-muted small">({{ $ev->paid_count }})</span></td>
-                                <td>
-                                    @if($ev->pending_count > 0)
-                                        <span class="text-warning fw-semibold">{{ $temple['currency'] }} {{ number_format($ev->pending_total, 2) }}</span> <span class="text-muted small">({{ $ev->pending_count }})</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                </td>
+                                <td><a href="#events" data-open-event="{{ $ev->event_id }}">{{ $ev->event_name }}</a></td>
+                                <td class="num">{{ number_format($ev->donation_count) }}</td>
+                                <td class="num"><strong>{{ $dMoney2($ev->paid_total) }}</strong></td>
+                                <td class="num {{ $ev->owed_total > 0 ? '' : 'muted' }}">{{ $ev->owed_total > 0 ? $dMoney2($ev->owed_total) : '—' }}</td>
+                                <td class="num {{ $ev->pending_total > 0 ? '' : 'muted' }}">{{ $ev->pending_total > 0 ? $dMoney2($ev->pending_total) : '—' }}</td>
                             </tr>
                             @empty
-                            <tr>
-                                <td colspan="4" class="text-center text-muted py-5">
-                                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
-                                    No event-linked donations recorded yet.
-                                </td>
-                            </tr>
+                            <tr><td colspan="5" class="dash-empty"><i class="bi bi-inbox"></i> No event donations in {{ $yearName }}.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -1285,36 +1329,39 @@
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
-    // Event Donations tab: a single dropdown switches between the Overview (aggregate
-    // per-event totals) and each event's own pivoted donation table. The Export button
-    // stays in sync with the dropdown — exporting the whole thing from Overview, or just
-    // that event (with its own option columns) once a specific event is selected.
+    // Event donations tab: a pill per event switches between All events (one row per
+    // event) and that event's own donation table. Export follows the pill — the whole
+    // year from All events, or just that event (with its option columns).
     const EVENT_EXPORT_BASE_URL = @json(route('admin.donations.export'));
 
     document.addEventListener('DOMContentLoaded', function () {
-        function showEventPane(target) {
-            document.querySelectorAll('.event-content-pane').forEach(function (p) { p.style.display = 'none'; });
-            const pane = document.getElementById(target);
-            if (pane) { pane.style.display = 'block'; }
-        }
+        const pills = document.querySelectorAll('#eventPills [data-event-pane]');
+        const exportBtn = document.getElementById('eventExportBtn');
+        const baseExport = exportBtn ? exportBtn.href : EVENT_EXPORT_BASE_URL;
 
-        const eventViewSelect = document.getElementById('eventViewSelect');
-        const eventExportBtn = document.getElementById('eventExportBtn');
-
-        function syncExportLink() {
-            if (!eventViewSelect || !eventExportBtn) { return; }
-            const selectedOption = eventViewSelect.options[eventViewSelect.selectedIndex];
-            const eventId = selectedOption ? selectedOption.getAttribute('data-event-id') : '';
-            eventExportBtn.href = eventId ? (EVENT_EXPORT_BASE_URL + '?event_id=' + eventId) : EVENT_EXPORT_BASE_URL;
+        function showEventPane(pill) {
+            pills.forEach(p => p.classList.toggle('is-active', p === pill));
+            document.querySelectorAll('.event-content-pane').forEach(p => { p.style.display = p.id === pill.dataset.eventPane ? 'block' : 'none'; });
+            const id = pill.dataset.eventId;
+            if (exportBtn) exportBtn.href = id ? (EVENT_EXPORT_BASE_URL + '?event_id=' + id) : baseExport;
         }
+        pills.forEach(p => p.addEventListener('click', () => showEventPane(p)));
 
-        if (eventViewSelect) {
-            eventViewSelect.addEventListener('change', function () {
-                showEventPane(this.value);
-                syncExportLink();
-            });
-        }
-        syncExportLink();
+        // Links in the summary tables: open the Event donations tab on that event's pill,
+        // or another view (General / e-Hundi).
+        document.addEventListener('click', function (e) {
+            const ev = e.target.closest('[data-open-event]');
+            const view = e.target.closest('[data-open-view]');
+            if (!ev && !view) return;
+            e.preventDefault();
+            const tab = document.querySelector('#donationViews [data-view="' + (ev ? 'events' : view.dataset.openView) + '"]');
+            if (tab) tab.click();
+            if (ev) {
+                const pill = document.querySelector('#eventPills [data-event-id="' + ev.dataset.openEvent + '"]');
+                if (pill) showEventPane(pill);
+            }
+            document.getElementById('donationViews').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
     });
 </script>
 @endsection

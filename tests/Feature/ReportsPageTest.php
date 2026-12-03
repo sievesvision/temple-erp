@@ -36,7 +36,7 @@ class ReportsPageTest extends TestCase
         $this->guest($eventId, 50, '2026-11-02');
         $this->guest(null, 30, '2026-11-03');
 
-        $response = $this->actingAs($this->admin())->get(route('admin.reports.index', ['period' => 'this_fy', 'type' => 'events', 'grain' => 'month']));
+        $response = $this->actingAs($this->admin())->get(route('admin.reports.index', ['fy' => 2026, 'type' => 'events', 'grain' => 'month']));
 
         $response->assertOk();
         $response->assertSee('id="periodTable"', false);
@@ -45,15 +45,19 @@ class ReportsPageTest extends TestCase
         $response->assertViewHas('txByType', fn ($t) => abs(collect($t)->firstWhere('key', 'general')['total'] - 30) < 0.001);
     }
 
-    public function test_empty_modules_have_no_tab_and_there_is_no_duplicate_revenue_tab(): void
+    public function test_finance_reports_are_money_only_and_operational_reports_live_on_their_modules(): void
     {
         $response = $this->actingAs($this->admin())->get(route('admin.reports.index'));
 
         $response->assertOk();
-        $response->assertSee('data-tab="transactions"', false);
+        $response->assertSee('Monthly report');
         $response->assertDontSee('data-tab="staff"', false);
         $response->assertDontSee('data-tab="inventory"', false);
         $response->assertDontSee('Revenue by Avenue');
+
+        // Each module page links to its own report.
+        $this->actingAs($this->admin())->get(route('admin.events.index'))->assertSee(route('admin.events.report'), false);
+        $this->actingAs($this->admin())->get(route('admin.events.report'))->assertOk()->assertSee('Events by status');
     }
 
     public function test_staff_tab_shows_salary_payouts_with_the_wallet_share(): void
@@ -65,10 +69,10 @@ class ReportsPageTest extends TestCase
             'payment_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.reports.index', ['tab' => 'staff']));
+        $response = $this->actingAs($admin)->get(route('admin.salaries.report'));
 
         $response->assertOk();
-        $response->assertSee('data-tab="staff"', false);
+        $response->assertSee('Salaries paid per month');
         $response->assertSee('+$200.00', false);
     }
 

@@ -20,25 +20,36 @@ class AdminDashboard
 {
     public const DEFAULT_PRESET = 'this_month';
 
-    public static function build(?string $preset, ?string $from = null, ?string $to = null, ?string $role = 'Admin'): array
+    /**
+     * The dashboard for one financial year (FinancialYear: a start year, or 'all'). The
+     * current year runs to today and is compared with the same dates last year.
+     */
+    public static function build(int|string|null $fy = null, ?string $role = 'Admin'): array
     {
-        [$preset, $from, $to] = self::resolvePeriod($preset, $from, $to);
+        $fy ??= FinancialYear::current();
+        if ($fy === 'all') {
+            $from = TransactionReport::firstDate() ?: now()->toDateString();
+            $to = now()->toDateString();
+        } else {
+            [$from, $to] = FinancialYear::range($fy);
+        }
         $filters = ['date_from' => $from, 'date_to' => $to];
+        $compare = $fy === 'all' ? $filters : $filters + ['compare' => 'last_year'];
 
-        $stats = TransactionReport::computeStats($filters);
+        $stats = TransactionReport::computeStats($compare);
         $charts = TransactionReport::buildCharts($filters);
-        $insights = array_slice(TransactionReport::generateInsights($stats, $charts, $filters), 0, 3);
+        $insights = array_slice(TransactionReport::generateInsights($stats, $charts, $compare), 0, 3);
         $terminal = TransactionReport::terminalHealth($from, $to);
 
         return [
-            'preset' => $preset,
+            'fy' => $fy,
             'from' => $from,
             'to' => $to,
-            'label' => $preset ? TransactionReport::PRESETS[$preset] : Carbon::parse($from)->format('j M Y') . ' – ' . Carbon::parse($to)->format('j M Y'),
+            'label' => $fy === 'all' ? 'All years' : FinancialYear::label($fy),
             'stats' => $stats,
             'charts' => $charts,
             'insights' => $insights,
-            'trend' => self::trend($filters, $from, $to),
+            'trend' => self::trend($filters, $from, $to, 'month'),
             'owed' => self::owed(),
             'donors' => self::donors($from, $to, $stats),
             'terminal' => $terminal,
@@ -197,7 +208,7 @@ class AdminDashboard
     private static function attention(string $from, string $to, array $health): array
     {
         $items = [];
-        $tx = fn (array $q) => route('admin.transactions.index', $q);
+        $tx = fn (array $q) => route('admin.transactions.index', ['fy' => 'all'] + $q);
 
         $bank = 0;
         $bankSum = 0.0;

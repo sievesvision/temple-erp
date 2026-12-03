@@ -33,7 +33,8 @@ class AdminShellAndPaymentMethodsTest extends TestCase
         $admin = $this->admin();
         $routes = [
             'admin.dashboard', 'admin.transactions.index', 'admin.transactions.tickets', 'admin.transactions.terminals', 'admin.donations.index',
-            'admin.reports.index',
+            'admin.reports.index', 'admin.xero.index',
+            'admin.events.report', 'admin.bookings.report', 'admin.inventory.report', 'admin.salaries.report',
             'admin.bookings.index', 'admin.events.index', 'admin.inventory.index',
             'admin.devotees.index', 'admin.priests.index', 'admin.trustees.index', 'admin.staff.index',
             'admin.accountants.index', 'admin.committee.index', 'admin.leaves.index', 'admin.salaries.index',
@@ -53,15 +54,15 @@ class AdminShellAndPaymentMethodsTest extends TestCase
         $html = $this->actingAs($this->admin())->withSession(['active_role' => 'Admin'])
             ->get(route('admin.donations.index'))->assertOk()->getContent();
 
-        foreach (['Operations', 'Transactions', 'Organisation', 'People', 'Communication', 'Settings'] as $group) {
+        foreach (['Operations', 'Finance', 'Organisation', 'People', 'Communication', 'Settings'] as $group) {
             $this->assertStringContainsString('<span>' . $group . '</span>', $html);
         }
-        // Reports is one page: a plain link, not a folder.
-        $this->assertMatchesRegularExpression('/adm-sidenav__single.*?<span>Reports<\/span>/s', $html);
+        // Reports and Xero sit inside Finance.
+        $this->assertMatchesRegularExpression('/<span>Finance<\/span>.*?Reports.*?Xero.*?<span>Organisation<\/span>/s', $html);
         // Communication sits just above Settings.
         $this->assertMatchesRegularExpression('/<span>Communication<\/span>.*<span>Settings<\/span>/s', $html);
         // Breadcrumb, but the section's pages are never repeated as top-bar tabs.
-        $this->assertMatchesRegularExpression('/adm-crumb.*Transactions.*Donations/s', $html);
+        $this->assertMatchesRegularExpression('/adm-crumb.*Finance.*Donations/s', $html);
         $this->assertStringNotContainsString('adm-subtabs', $html);
     }
 

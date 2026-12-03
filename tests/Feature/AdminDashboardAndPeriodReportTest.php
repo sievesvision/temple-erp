@@ -110,15 +110,18 @@ class AdminDashboardAndPeriodReportTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-25 10:00'));
         $eventId = $this->seedLedger();
 
-        $response = $this->actingAs($this->admin())->get(route('admin.dashboard', ['period' => 'this_month']));
+        // The dashboard is for the financial year (default: the current one, to date).
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'));
         $response->assertOk();
         $d = $response->viewData('d');
+        $this->assertSame(2026, $d['fy']);
+        $this->assertSame(['2026-07-01', '2026-11-25'], [$d['from'], $d['to']]);
+        $response->assertSee('FY 2026–27 (current)');
 
-        $stats = TransactionReport::computeStats(['date_from' => '2026-11-01', 'date_to' => '2026-11-25']);
+        $stats = TransactionReport::computeStats(['date_from' => '2026-07-01', 'date_to' => '2026-11-25']);
         $this->assertEqualsWithDelta($stats['total_paid'], $d['stats']['total_paid'], 0.001);
-        $this->assertEqualsWithDelta(490, $d['stats']['total_paid'], 0.001);
         $this->assertEqualsWithDelta(680, $d['owed']['total'], 0.001); // 300 + 300 + 80
-        $this->assertEqualsWithDelta(490, array_sum(array_map('array_sum', array_column($d['trend']['series'], 'values'))), 0.001);
+        $this->assertEqualsWithDelta($stats['total_paid'], array_sum(array_map('array_sum', array_column($d['trend']['series'], 'values'))), 0.001);
 
         $response->assertSee('Needs attention');
         $response->assertSee('1 bank transfer to confirm');
@@ -128,13 +131,18 @@ class AdminDashboardAndPeriodReportTest extends TestCase
         $response->assertDontSee('Recent Devotees');
     }
 
-    public function test_dashboard_custom_dates_and_bad_input_fall_back_safely(): void
+    public function test_dashboard_past_year_all_years_and_bad_input_fall_back_safely(): void
     {
+        $this->travelTo(Carbon::parse('2026-11-25 10:00'));
         $admin = $this->admin();
-        $this->actingAs($admin)->get(route('admin.dashboard', ['period' => 'custom', 'from' => '2026-11-30', 'to' => '2026-11-01']))
-            ->assertOk()->assertViewHas('d', fn ($d) => $d['from'] === '2026-11-01' && $d['to'] === '2026-11-30');
-        $this->actingAs($admin)->get(route('admin.dashboard', ['period' => 'nonsense']))
-            ->assertOk()->assertViewHas('d', fn ($d) => $d['preset'] === AdminDashboard::DEFAULT_PRESET);
+        $this->actingAs($admin)->get(route('admin.dashboard', ['fy' => 2025]))
+            ->assertOk()->assertViewHas('d', fn ($d) => $d['from'] === '2025-07-01' && $d['to'] === '2026-06-30');
+        $this->actingAs($admin)->get(route('admin.dashboard', ['fy' => 'all']))
+            ->assertOk()->assertViewHas('d', fn ($d) => $d['fy'] === 'all' && $d['label'] === 'All years');
+        $this->actingAs($admin)->get(route('admin.dashboard', ['fy' => 'nonsense']))
+            ->assertOk()->assertViewHas('d', fn ($d) => $d['fy'] === 2026);
+        $this->actingAs($admin)->get(route('admin.dashboard', ['fy' => 2099]))
+            ->assertOk()->assertViewHas('d', fn ($d) => $d['fy'] === 2026);
     }
 
     public function test_dashboard_chats_and_profile_tabs_still_render(): void

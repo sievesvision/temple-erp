@@ -124,24 +124,38 @@ class DonationController extends Controller
 
         // Event-wise donation tracking — totals per event, Paid-only (matches the totals
         // above), plus a Pending figure so admins can see what's still awaiting approval.
+        // Three money figures, used the same way across the page:
+        //   received  what has come in (DonationTotals::received)
+        //   owed      pledges and part-paid balances still to come
+        //   pending   recorded but awaiting approval (bank / cash to confirm)
+        $figures = function ($rows) {
+            $received = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
+            $owed = $rows->filter(fn ($r) => in_array($r->payment_status, ['Pledge', 'Partially Paid'], true) && \App\Services\DonationTotals::isOpen($r));
+            $pending = $rows->filter(fn ($r) => $r->payment_status === 'Pending');
+            return [
+                'donation_count' => $rows->count(),
+                'paid_total' => $received->sum(fn ($r) => \App\Services\DonationTotals::received($r)),
+                'paid_count' => $received->count(),
+                'owed_total' => $owed->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r)),
+                'owed_count' => $owed->count(),
+                'pending_total' => $pending->sum(fn ($r) => (float) $r->amount),
+                'pending_count' => $pending->count(),
+            ];
+        };
+
         $eventSummary = $allDonations
             ->filter(fn ($row) => !empty($row->event_id))
             ->groupBy('event_id')
-            ->map(function ($rows) {
-                $paid = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
-                $pending = $rows->filter(fn ($r) => \App\Services\DonationTotals::isOpen($r));
-                return (object) [
-                    'event_id' => $rows->first()->event_id,
-                    'event_name' => $rows->first()->event_name,
-                    'donation_count' => $rows->count(),
-                    'paid_total' => $paid->sum(fn ($r) => \App\Services\DonationTotals::received($r)),
-                    'paid_count' => $paid->count(),
-                    'pending_total' => $pending->sum(fn ($r) => \App\Services\DonationTotals::outstanding($r)),
-                    'pending_count' => $pending->count(),
-                ];
-            })
+            ->map(fn ($rows) => (object) ([
+                'event_id' => $rows->first()->event_id,
+                'event_name' => $rows->first()->event_name,
+            ] + $figures($rows)))
             ->sortByDesc('paid_total')
             ->values();
+
+        // The year at a glance: every event, then general donations, then the total.
+        $generalFigures = (object) (['event_id' => null, 'event_name' => 'Other donations'] + $figures($allDonations->filter(fn ($r) => empty($r->event_id))));
+        $totalFigures = (object) (['event_id' => null, 'event_name' => 'Total'] + $figures($allDonations));
 
         // Fetch e-Hundi Donations
         $ehundiDonations = DB::table('ehundis')
@@ -220,6 +234,8 @@ class DonationController extends Controller
             'guestDonations',
             'allDonations',
             'eventSummary',
+            'generalFigures',
+            'totalFigures',
             'ehundiDonations',
             'devoteeTotal',
             'guestTotal',

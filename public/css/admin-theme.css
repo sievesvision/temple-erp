@@ -144,6 +144,13 @@ body.adm-body {
 .adm-tabs .is-active::after { background: #1d4ed8; }
 .adm-tabs .adm-tabs__count { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #f1f5f9; color: #475569; }
 .adm-tabs .is-active .adm-tabs__count { background: #dbeafe; color: #1d4ed8; }
+/* pills: pick one item inside a view (e.g. one event) */
+.adm-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-pills button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; }
+.adm-pills button span { font-size: 11.5px; font-weight: 700; color: #64748b; }
+.adm-pills button:hover { border-color: #93c5fd; color: #1d4ed8; }
+.adm-pills button.is-active { background: #2563eb; border-color: #2563eb; color: #fff; }
+.adm-pills button.is-active span { color: #dbeafe; }
 .adm-pane { display: none; flex-direction: column; gap: 16px; }
 .adm-pane.is-active { display: flex; }
 

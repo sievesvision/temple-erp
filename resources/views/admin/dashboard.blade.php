@@ -4,7 +4,7 @@
 
 @if(!in_array($tab ?? null, ['chats', 'prev_chats', 'profile'], true))
 @section('appbar-tools')
-    @include('admin.partials.period-picker', ['preset' => $d['preset'], 'from' => $d['from'], 'to' => $d['to'], 'action' => route('admin.dashboard')])
+    @include('admin.partials.fy-picker', ['fy' => $d['fy'], 'action' => route('admin.dashboard')])
 @endsection
 @endif
 
@@ -19,7 +19,8 @@
     $st = $d['stats'];
     $money = fn ($v, $dp = 0) => \App\Services\AdminDashboard::money((float) $v, $dp);
     $n = fn ($v) => number_format((float) $v);
-    $range = ['date_from' => $d['from'], 'date_to' => $d['to']];
+    $range = ['fy' => $d['fy']];
+    $termRange = ['period' => 'custom', 'from' => $d['from'], 'to' => $d['to']];
     $tx = fn (array $q = []) => route('admin.transactions.index', $q);
 
     /** Change badge: +x% / -x% against the previous period of the same length. */
@@ -28,7 +29,7 @@
         $diff = round(100 * ($now - $before) / $before, 1);
         $cls = $diff > 0 ? 'up' : ($diff < 0 ? 'down' : 'flat');
         $icon = $diff > 0 ? 'bi-arrow-up-right' : ($diff < 0 ? 'bi-arrow-down-right' : 'bi-dash');
-        return '<span class="dash-delta dash-delta--' . $cls . '" title="Compared with the previous period"><i class="bi ' . $icon . '"></i>' . ($diff > 0 ? '+' : '') . $diff . '%</span>';
+        return '<span class="dash-delta dash-delta--' . $cls . '" title="Compared with the same dates last year"><i class="bi ' . $icon . '"></i>' . ($diff > 0 ? '+' : '') . $diff . '%</span>';
     };
 
     $hour = (int) now()->format('G');
@@ -83,7 +84,7 @@
             <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
             <span class="dash-kpi__label">Received</span>
             <span class="dash-kpi__value">{{ $money($st['total_paid']) }} {!! $delta($st['total_paid'], $st['prev_period_paid']) !!}</span>
-            <span class="dash-kpi__sub">{{ $n($st['paid_count']) }} {{ $st['paid_count'] === 1 ? 'payment' : 'payments' }} · average {{ $money($st['average_txn']) }} · previous period {{ $money($st['prev_period_paid']) }}</span>
+            <span class="dash-kpi__sub">{{ $n($st['paid_count']) }} {{ $st['paid_count'] === 1 ? 'payment' : 'payments' }} · average {{ $money($st['average_txn']) }} · same dates last year {{ $money($st['prev_period_paid']) }}</span>
         </a>
 
         <a class="dash-kpi" href="{{ $tx(['tab' => 'list', 'status' => 'open']) }}">
@@ -102,10 +103,10 @@
             <span class="dash-kpi__icon tone-rose"><i class="bi bi-people"></i></span>
             <span class="dash-kpi__label">Donors</span>
             <span class="dash-kpi__value">{{ $n($d['donors']['count']) }} {!! $delta($d['donors']['count'], $d['donors']['prev']) !!}</span>
-            <span class="dash-kpi__sub">People who gave this period @if($d['donors']['largest'] > 0) · largest gift {{ $money($d['donors']['largest']) }}@endif</span>
+            <span class="dash-kpi__sub">People who gave this year @if($d['donors']['largest'] > 0) · largest gift {{ $money($d['donors']['largest']) }}@endif</span>
         </a>
 
-        <a class="dash-kpi" href="{{ route('admin.transactions.terminals', $range) }}">
+        <a class="dash-kpi" href="{{ route('admin.transactions.terminals', $termRange) }}">
             <span class="dash-kpi__icon tone-blue"><i class="bi bi-credit-card-2-front"></i></span>
             <span class="dash-kpi__label">Card approvals</span>
             @if($term['rate'] !== null)
@@ -114,7 +115,7 @@
                 <span class="dash-kpi__sub">{{ $n($term['approved']) }} approved · {{ $n($term['declined']) }} declined @if($term['cancelled']) · {{ $n($term['cancelled']) }} cancelled at the terminal @endif</span>
             @else
                 <span class="dash-kpi__value dash-kpi__value--empty">—</span>
-                <span class="dash-kpi__sub">No card payments this period</span>
+                <span class="dash-kpi__sub">No card payments this year</span>
             @endif
         </a>
     </section>
@@ -129,7 +130,7 @@
             @if($st['total_paid'] > 0)
                 <div class="dash-chart" style="height:250px"><canvas id="chTrend" aria-label="Money received by {{ $d['trend']['grain'] }}"></canvas></div>
             @else
-                <p class="dash-empty"><i class="bi bi-inbox"></i> Nothing received in this period.</p>
+                <p class="dash-empty"><i class="bi bi-inbox"></i> Nothing received in this year.</p>
             @endif
         </article>
 
@@ -171,7 +172,7 @@
                     @endforeach
                 </ul>
             @else
-                <p class="dash-empty">Nothing received in this period.</p>
+                <p class="dash-empty">Nothing received in this year.</p>
             @endif
         </article>
 
@@ -191,7 +192,7 @@
                     @endforeach
                 </ul>
             @else
-                <p class="dash-empty">Nothing received in this period.</p>
+                <p class="dash-empty">Nothing received in this year.</p>
             @endif
         </article>
 
@@ -214,7 +215,7 @@
                     @endforeach
                 </ul>
             @else
-                <p class="dash-empty">Nothing received in this period.</p>
+                <p class="dash-empty">Nothing received in this year.</p>
             @endif
         </article>
 

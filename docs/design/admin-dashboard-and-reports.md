@@ -63,8 +63,7 @@ picker in the top bar (presets, All time where it makes sense, or custom dates).
 ```
 Dashboard
 Operations       Pooja bookings · Events · Inventory
-Transactions     Overview · Donations · Tickets
-Reports          (one page)
+Finance          Overview · Donations · Tickets · Reports · Xero
 Organisation     Temple members · Committee · Sub-committees · Trustees
 People           Devotees · Priests · Staff · Accountants · Leaves · Salaries
 Communication    Support chats · Previous chats · Email groups
@@ -88,10 +87,10 @@ Transactions › Donations (/admin/manage-donations)     Export · Record donati
 ├─ All donations · Event donations (summary + per-event option columns) · General donations · e-Hundi
 └─ Filters on the list apply instantly: Donor · Event · Status · Method · From / To
 
-Reports (/admin/reports)                                period in the top bar
-├─ Transactions   Type (everything / all donations / events / general / tickets / one event)
-│                 × Daily / Weekly / Monthly, Excel and PDF — the same figures as Overview
-└─ Events · Pooja bookings · Inventory · Staff & payroll — each tab only when its module has data
+Finance › Reports (/admin/reports)                      financial year in the top bar
+└─ Type (everything / all donations / events / general / tickets / one event)
+   × Daily / Weekly / Monthly, Excel and PDF — the same figures as Overview
+   (Events, Pooja bookings, Inventory and Staff & payroll reports: the Report button on each module)
 
 Settings › Card terminals › Terminal log (/admin/card-terminals/log)
 └─ Every Linkly / CBA attempt: approval rate, declined, cancelled; Provider · Where · Operator

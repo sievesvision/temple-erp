@@ -268,7 +268,8 @@ class SalaryController extends Controller
     }
 
     /**
-     * Display reporting dashboards.
+     * Finance › Reports — the money report for a financial year. Operational reports are
+     * on their modules (App\Http\Controllers\ModuleReportController).
      */
     public function reports(Request $request)
     {
@@ -277,97 +278,7 @@ class SalaryController extends Controller
             abort(403, 'Unauthorized access.');
         }
 
-        // 1. Attendance report
-        $priestAttendance = DB::table('attendances')
-            ->join('users', 'attendances.user_id', '=', 'users.id')
-            ->select('attendances.date as attendance_date', DB::raw("COUNT(DISTINCT attendances.user_id) as present_count"), DB::raw("SUM(attendances.worked_minutes) / 60 as total_hours"))
-            ->where('users.role', 'Priest')
-            ->groupBy('attendances.date')
-            ->orderBy('attendances.date', 'desc')
-            ->limit(30)
-            ->get();
-
-        $staffAttendance = DB::table('attendances')
-            ->join('users', 'attendances.user_id', '=', 'users.id')
-            ->select('attendances.date as attendance_date', DB::raw("COUNT(DISTINCT attendances.user_id) as present_count"), DB::raw("SUM(attendances.worked_minutes) / 60 as total_hours"))
-            ->where('users.role', 'Staff')
-            ->groupBy('attendances.date')
-            ->orderBy('attendances.date', 'desc')
-            ->limit(30)
-            ->get();
-
-        // 2. Salary payout report
-        // salary_payouts has no wallet_amount column of its own (total_paid is already
-        // base_salary + that period's wallet contribution combined, per sanctionPayouts()
-        // above) — the wallet share shown here is reconstructed as the difference.
-        $salaryPayoutsSummary = DB::table('salary_payouts')
-            ->select('salary_month', DB::raw("SUM(base_salary) as total_base"), DB::raw("SUM(total_paid - base_salary) as total_wallet"), DB::raw("SUM(total_paid) as total_paid"))
-            ->groupBy('salary_month')
-            ->orderBy('salary_month', 'desc')
-            ->get();
-
-        // 3. Wallet transactions report
-        $priestWalletTx = DB::table('priest_wallet_transactions')
-            ->select(DB::raw("DATE(created_at) as date"), DB::raw("SUM(CASE WHEN transaction_type='Credit' THEN amount ELSE 0 END) as credits"), DB::raw("SUM(CASE WHEN transaction_type='Debit' THEN amount ELSE 0 END) as debits"))
-            ->groupBy(DB::raw("DATE(created_at)"))
-            ->orderBy('date', 'desc')
-            ->limit(30)
-            ->get();
-
-        $staffWalletTx = DB::table('staff_wallet_transactions')
-            ->select(DB::raw("DATE(created_at) as date"), DB::raw("SUM(CASE WHEN transaction_type='Credit' THEN amount ELSE 0 END) as credits"), DB::raw("SUM(CASE WHEN transaction_type='Debit' THEN amount ELSE 0 END) as debits"))
-            ->groupBy(DB::raw("DATE(created_at)"))
-            ->orderBy('date', 'desc')
-            ->limit(30)
-            ->get();
-
-        // 4. Pooja Completion report
-        $poojaCompletionSummary = DB::table('pooja_bookings')
-            ->join('poojas', 'pooja_bookings.pooja_id', '=', 'poojas.pooja_id')
-            ->select('poojas.pooja_name', DB::raw("COUNT(*) as completed_count"), DB::raw("SUM(pooja_bookings.total_amount) as total_amount"))
-            ->where('pooja_bookings.booking_status', 'Completed')
-            ->groupBy('poojas.pooja_name')
-            ->orderBy('completed_count', 'desc')
-            ->get();
-
-        // 5. Pooja bookings income per month (portable: grouped in PHP, not DATE_FORMAT).
-        $bookingsEarnings = DB::table('pooja_bookings')->where('payment_status', 'Paid')
-            ->select('booking_date', 'total_amount')->get()
-            ->groupBy(fn ($b) => substr((string) $b->booking_date, 0, 7))
-            ->map(fn ($rows, $month) => (object) ['month' => $month, 'total_earnings' => (float) $rows->sum('total_amount')])
-            ->sortKeysDesc()->values();
-
-        // 6. Events Report data
-        $eventsCountSummary = DB::table('events')
-            ->select('status', DB::raw('count(*) as count'))
-            ->groupBy('status')
-            ->get();
-        $recentEventsList = DB::table('events')
-            ->orderBy('event_date', 'desc')
-            ->orderBy('start_time', 'desc')
-            ->limit(20)
-            ->get();
-
-        // 7. Inventory Report data
-        $inventoryLowStockList = [];
-        $inventoryTransactionsList = [];
-        if (\Illuminate\Support\Facades\Schema::hasTable('inventories')) {
-            $inventoryLowStockList = DB::table('inventories')
-                ->whereRaw('quantity <= minimum_threshold')
-                ->orderBy('quantity', 'asc')
-                ->get();
-        }
-        if (\Illuminate\Support\Facades\Schema::hasTable('inventory_transactions')) {
-            $inventoryTransactionsList = DB::table('inventory_transactions')
-                ->join('inventories', 'inventory_transactions.item_id', '=', 'inventories.item_id')
-                ->select('inventory_transactions.*', 'inventories.item_name', 'inventories.unit')
-                ->orderBy('transaction_date', 'desc')
-                ->orderBy('inventory_transactions.created_at', 'desc')
-                ->limit(30)
-                ->get();
-        }
-
-        // 8. Transactions report — money received per day / week / month for one type
+        // Finance › Reports — money received per day / week / month for one type
         //    (events, general donations, tickets, one event) over the chosen period. The
         //    same numbers as Transactions › Overview (App\Services\TransactionReport).
         $txFy = \App\Services\FinancialYear::fromRequest($request);
@@ -380,19 +291,6 @@ class SalaryController extends Controller
         $txEvents = DB::table('events')->orderByDesc('event_date')->select('event_id', 'event_name')->get();
         $tab = (string) $request->get('tab', 'transactions');
 
-        return view('admin.reports', compact(
-            'priestAttendance',
-            'staffAttendance',
-            'salaryPayoutsSummary',
-            'priestWalletTx',
-            'staffWalletTx',
-            'poojaCompletionSummary',
-            'bookingsEarnings',
-            'eventsCountSummary',
-            'recentEventsList',
-            'inventoryLowStockList',
-            'inventoryTransactionsList',
-            'txFy', 'txFrom', 'txTo', 'txType', 'txGrain', 'txReport', 'txByType', 'txEvents', 'tab'
-        ));
+        return view('admin.reports', compact('txFy', 'txFrom', 'txTo', 'txType', 'txGrain', 'txReport', 'txByType', 'txEvents', 'tab'));
     }
 }

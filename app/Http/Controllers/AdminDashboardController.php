@@ -38,12 +38,7 @@ class AdminDashboardController extends Controller
             return view('admin.dashboard', ['tab' => $tab, 'd' => null]);
         }
 
-        $d = AdminDashboard::build(
-            $request->get('period'),
-            $request->get('from'),
-            $request->get('to'),
-            $activeRole,
-        );
+        $d = AdminDashboard::build(\App\Services\FinancialYear::fromRequest($request), $activeRole);
 
         return view('admin.dashboard', ['tab' => null, 'd' => $d]);
     }
