@@ -136,7 +136,7 @@ class CashSettlementPaneLiveRefreshTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('data-tw', false);
-        $response->assertSee('Cash drawer');
+        $response->assertSee('Cash reconciliation');
         $response->assertDontSee('Current Period Transactions');
     }
 }

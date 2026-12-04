@@ -18,7 +18,7 @@
 @php
     $currency = $temple['currency'] ?? '';
     $fmt = fn ($n) => $currency . ' ' . number_format((float) $n, 2);
-    $expected = round($cashPreview['opening_balance'] + $cashPreview['cash_received'], 2);
+    $expected = \App\Services\CashSettlementService::expectedInTill($cashPreview);
     $formId = 'settleTillForm_' . $scope . '_' . ($eventId ?? 'tickets');
     $canEditCurrentTransactions = $canEditCurrentTransactions ?? false;
     $context = $context ?? 'console';

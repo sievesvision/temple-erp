@@ -317,7 +317,7 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         $response->assertStatus(403);
     }
 
-    // The counter's Till has a read-only Settlement history tab (Dec 2026 redesign);
+    // The counter's Till shows the last few settlements as a read-only summary (Dec 2026);
     // correcting a settled figure still only happens from the Ticket console.
     public function test_entry_level_ticket_controller_sees_read_only_history_on_the_ticket_pos_page(): void
     {
@@ -328,7 +328,7 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         $response = $this->actingAs($entry)->get(route('admin.tickets.pos'));
 
         $response->assertOk();
-        $response->assertSee('data-panel="history"', false);
+        $response->assertSee('data-recent', false);
         $response->assertSee('Last settled:');
         $response->assertDontSee('settlement-edit-toggle', false);
         $response->assertDontSee(route('admin.cash-settlement.update', 1), false);

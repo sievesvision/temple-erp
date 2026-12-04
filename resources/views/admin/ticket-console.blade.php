@@ -391,7 +391,7 @@
                                     <div class="stat-tile"><div class="stat-icon" style="background:var(--success);"><i class="bi bi-cash-coin"></i></div><div class="stat-text"><div class="label">Cash Received</div><div class="value">{{ number_format($cashPreview['cash_received'], 2) }}</div></div></div>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <div class="stat-tile"><div class="stat-icon" style="background:var(--maroon);"><i class="bi bi-calculator-fill"></i></div><div class="stat-text"><div class="label">Expected in Till</div><div class="value">{{ number_format($cashPreview['opening_balance'] + $cashPreview['cash_received'], 2) }}</div></div></div>
+                                    <div class="stat-tile"><div class="stat-icon" style="background:var(--maroon);"><i class="bi bi-calculator-fill"></i></div><div class="stat-text"><div class="label">Expected in Till</div><div class="value">{{ number_format(\App\Services\CashSettlementService::expectedInTill($cashPreview), 2) }}</div></div></div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="stat-tile"><div class="stat-icon" style="background:#2a6fdb;"><i class="bi bi-clock-history"></i></div><div class="stat-text"><div class="label">Last Settled</div><div class="value" style="font-size:0.95rem;">{{ $lastSettlementDate ? $lastSettlementDate->format('d M Y') : 'Never yet' }}</div></div></div>

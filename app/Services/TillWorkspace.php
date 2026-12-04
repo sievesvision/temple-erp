@@ -154,7 +154,7 @@ class TillWorkspace
             'added' => 0.0,
             'removed' => (float) $preview['amount_banked'],
             // Exactly the figure runSettlement() checks the count against.
-            'expected' => round($preview['opening_balance'] + $preview['cash_received'], 2),
+            'expected' => CashSettlementService::expectedInTill($preview),
         ];
 
         return [
@@ -166,11 +166,10 @@ class TillWorkspace
             'cash' => $cash,
             'terminals' => self::terminalReconciliation($rows, $ledger, $terminals),
             'settlements' => $includeHistory
-                ? CashSettlement::where('scope', 'tickets')->whereNull('event_id')->with('performedBy')->latest('id')->limit(50)->get()
+                ? CashSettlement::where('scope', 'tickets')->whereNull('event_id')->with('performedBy')->latest('id')->limit(5)->get()
                 : collect(),
-            'movements' => $includeHistory
-                ? CashBanking::where('scope', 'tickets')->whereNull('event_id')->with('recordedBy')->latest('id')->limit(50)->get()
-                : collect(),
+            // This session's cash outs (bankings not yet claimed by a settlement).
+            'cashOuts' => CashSettlementService::unclaimedBankings('tickets', null),
         ];
     }
 

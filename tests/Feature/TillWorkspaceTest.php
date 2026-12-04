@@ -85,7 +85,7 @@ class TillWorkspaceTest extends TestCase
 
         $this->assertSame(10.0, $w['cash']['opening']);
         $this->assertSame(15.0, $w['cash']['sales']);
-        $this->assertSame(round($preview['opening_balance'] + $preview['cash_received'], 2), $w['cash']['expected']);
+        $this->assertSame(CashSettlementService::expectedInTill($preview), $w['cash']['expected']);
         $this->assertSame(25.0, $w['cash']['expected']);
     }
 
@@ -118,26 +118,94 @@ class TillWorkspaceTest extends TestCase
         $this->assertNull($line['reported']);
 
         $response = $this->actingAs($this->admin())->get(route('admin.tickets.pos'));
-        $response->assertSee('Terminal reconciliation');
-        $response->assertSee('Not reported by terminal');
+        $response->assertSee('terminal differs +10.00');
     }
 
-    public function test_the_workspace_has_the_four_tabs_actions_and_denomination_counter(): void
+    public function test_the_till_is_one_screen_with_payment_chips_cash_out_and_denomination_counter(): void
     {
         $response = $this->actingAs($this->admin())->get(route('admin.tickets.pos'));
 
         $response->assertOk();
-        foreach (['session', 'history', 'movements', 'terminals'] as $tab) {
-            $response->assertSee('data-tab="' . $tab . '"', false);
+        $response->assertDontSee('data-tab="', false);
+        foreach (['', 'cash', 'eftpos', 'other'] as $chip) {
+            $response->assertSee('data-chip="' . $chip . '"', false);
         }
         $response->assertSee('data-act="print"', false);
         $response->assertSee('data-act="export"', false);
+        $response->assertSee('data-act="cashout"', false);
         $response->assertSee('data-sheet="count"', false);
         $response->assertSee('[100, 50, 20, 10, 5]', false);
         $response->assertSee('[2, 1, 0.5, 0.2, 0.1, 0.05]', false);
         $response->assertSee('data-sheet="confirm"', false);
         $response->assertSee('Close &amp; settle', false);
         $response->assertSee('name="based_on_settlement"', false);
+    }
+
+    public function test_recent_settlements_are_a_read_only_summary_of_the_last_five(): void
+    {
+        $admin = $this->admin();
+        foreach (range(1, 7) as $i) {
+            CashSettlementService::run('tickets', null, $admin->id, 0.0, 0.0, null);
+        }
+
+        $html = $this->actingAs($admin)->get(route('admin.tickets.pos'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Recent settlements', $html);
+        $this->assertSame(5, substr_count($html, 'class="tw-hist-row"'));
+        $this->assertStringNotContainsString(route('admin.cash-settlement.update', 1), $html);
+    }
+
+    public function test_cash_out_is_recorded_as_banking_and_comes_off_the_expected_cash(): void
+    {
+        $admin = $this->admin();
+        $this->order('Cash', 100);
+
+        $this->actingAs($admin)->from(route('admin.tickets.pos'))->post(route('admin.cash-settlement.recordBanking'), [
+            'scope' => 'tickets', 'from_drawer' => 1, 'amount' => 60, 'banked_date' => now()->toDateString(), 'reference' => 'BAG-7',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('cash_bankings', ['scope' => 'tickets', 'amount' => 60, 'reference' => 'BAG-7']);
+        $w = TillWorkspace::build(true);
+        $this->assertSame(60.0, $w['cash']['removed']);
+        $this->assertSame(40.0, $w['cash']['expected']);
+        $this->assertCount(1, $w['cashOuts']);
+
+        // Counting the 40 left in the drawer balances; nothing to explain.
+        $this->actingAs($admin)->from(route('admin.tickets.pos'))->post(route('admin.cash-settlement.run'), [
+            'scope' => 'tickets', 'till_count' => 40, 'amount_banked' => 40,
+        ])->assertSessionHas('success');
+        $settlement = CashSettlement::latest('id')->first();
+        $this->assertSame(0.0, (float) $settlement->variance);
+        $this->assertSame(0.0, (float) $settlement->closing_balance);
+
+        // The cash out was claimed by that settlement, so the next session starts clean.
+        $this->assertCount(0, TillWorkspace::build(true)['cashOuts']);
+    }
+
+    public function test_a_cash_out_larger_than_the_drawer_is_refused(): void
+    {
+        $admin = $this->admin();
+        $this->order('Cash', 30);
+
+        $this->actingAs($admin)->from(route('admin.tickets.pos'))->post(route('admin.cash-settlement.recordBanking'), [
+            'scope' => 'tickets', 'from_drawer' => 1, 'amount' => 31, 'banked_date' => now()->toDateString(),
+        ])->assertSessionHas('error');
+
+        $this->assertSame(0, DB::table('cash_bankings')->count());
+    }
+
+    public function test_editing_a_settlement_keeps_the_expected_figure_it_was_counted_against(): void
+    {
+        $admin = $this->admin();
+        $this->order('Cash', 100);
+        $this->actingAs($admin)->from(route('admin.tickets.pos'))->post(route('admin.cash-settlement.recordBanking'), [
+            'scope' => 'tickets', 'from_drawer' => 1, 'amount' => 60, 'banked_date' => now()->toDateString(),
+        ]);
+        $s = CashSettlementService::run('tickets', null, $admin->id, 40.0, 40.0, null);
+
+        CashSettlementService::update($s, ['till_count' => 38.0, 'amount_banked' => 38.0], $admin->id);
+
+        $this->assertSame(-2.0, (float) $s->fresh()->variance);
     }
 
     public function test_a_settle_against_an_already_closed_session_is_refused(): void

@@ -136,6 +136,14 @@ class CashSettlementController extends Controller
             'note' => 'nullable|string|max:1000',
         ]);
 
+        // A cash out can't take more out of the drawer than should be in it.
+        if ($request->boolean('from_drawer')) {
+            $inDrawer = CashSettlementService::expectedInTill(CashSettlementService::preview($scope, $eventId));
+            if ((float) $validated['amount'] - $inDrawer >= 0.01) {
+                return redirect($redirectBack)->with('error', 'That is more than the ' . number_format($inDrawer, 2) . ' that should be in the drawer.');
+            }
+        }
+
         CashBanking::create([
             'scope' => $scope,
             'event_id' => $eventId,
@@ -149,7 +157,7 @@ class CashSettlementController extends Controller
         $label = $scope === 'event' ? "event #{$eventId}" : 'tickets';
         AuditLogService::log("Recorded cash banking of {$validated['amount']} for {$label}", Auth::id(), $eventId);
 
-        return redirect($redirectBack)->with('success', 'Banking entry recorded.');
+        return redirect($redirectBack)->with('success', $request->boolean('from_drawer') ? 'Cash out recorded — it has been taken off the expected drawer total.' : 'Banking entry recorded.');
     }
 
     public function runSettlement(Request $request)
@@ -181,7 +189,7 @@ class CashSettlementController extends Controller
         // A mismatch between what was counted and what the system expected must be
         // explained, not just silently absorbed into the carried-forward balance.
         $preview = CashSettlementService::preview($scope, $eventId, $periodEnd);
-        $expected = round($preview['opening_balance'] + $preview['cash_received'], 2);
+        $expected = CashSettlementService::expectedInTill($preview);
         $variance = round($validated['till_count'] - $expected, 2);
         if (abs($variance) >= 0.01 && !trim((string) ($validated['variance_note'] ?? ''))) {
             return redirect()->back()->withErrors([

@@ -722,7 +722,7 @@
                                     </div>
                                     <div class="summary-tile">
                                         <div class="label"><i class="bi bi-calculator-fill"></i>Expected in Till</div>
-                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($cashPreview['opening_balance'] + $cashPreview['cash_received'], 2) }}</div>
+                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format(\App\Services\CashSettlementService::expectedInTill($cashPreview), 2) }}</div>
                                     </div>
                                     <div class="summary-tile">
                                         <div class="label"><i class="bi bi-clock-history"></i>Last Settled</div>
