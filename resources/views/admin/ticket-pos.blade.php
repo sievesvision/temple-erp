@@ -676,6 +676,8 @@
                     @if($canManagePosPin)
                     <a href="{{ route('pos.pin.edit') }}"><i class="bi bi-grid-3x3-gap-fill"></i>Manage POS PIN</a>
                     @endif
+                    {{-- Only inside the SSVK Counter Android app: its server and printer settings. --}}
+                    <a href="#" id="posAppSettingsLink" hidden><i class="bi bi-phone"></i>App settings</a>
                     <a href="{{ route('logout', ['from' => 'pos']) }}" id="posLogoutLink"><i class="bi bi-box-arrow-right"></i>Logout</a>
                 </div>
             </div>
@@ -1513,6 +1515,11 @@
         (function () {
             const userBtn = document.getElementById('posNavUserBtn');
             const flyout = document.getElementById('posUserFlyout');
+            const appSettingsLink = document.getElementById('posAppSettingsLink');
+            if (appSettingsLink && window.SsvkNative) {
+                appSettingsLink.hidden = false;
+                appSettingsLink.addEventListener('click', function (e) { e.preventDefault(); window.SsvkNative.openSettings(); });
+            }
             const logoutLink = document.getElementById('posLogoutLink');
             if (userBtn && flyout) {
                 userBtn.addEventListener('click', function (e) {

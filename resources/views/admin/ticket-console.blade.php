@@ -1534,6 +1534,19 @@
             const status = document.getElementById('thisComputerPrinterStatus');
             if (!ipInput || !saveBtn || !window.PrintAgent) { return; }
 
+            // Inside the Android app the printer is chosen in the app's own settings.
+            if (PrintAgent.isApp && PrintAgent.isApp()) {
+                ipInput.disabled = true;
+                portInput.disabled = true;
+                saveBtn.textContent = 'Open app settings';
+                status.textContent = 'This tablet uses the printer set in the SSVK Counter app.';
+                saveBtn.addEventListener('click', function () { PrintAgent.openAppSettings(); });
+                testBtn?.addEventListener('click', function () {
+                    PrintAgent.testPrint().then(function (r) { status.textContent = r.success ? 'Test page sent.' : (r.message || 'Test print failed.'); });
+                });
+                return;
+            }
+
             const existing = PrintAgent.getConfig();
             if (existing) {
                 ipInput.value = existing.ip;
