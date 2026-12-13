@@ -2422,9 +2422,11 @@ class DonationController extends Controller
             return redirect()->back()->with('error', 'More than one payment is pending on this donation — confirm the specific payment from its Payment History instead.');
         }
         $payment = $pendingPayments->first();
-        $payment->payment_status = 'Completed';
-        $payment->save();
-        DonationPaymentService::recomputeParent('guest', (int) $id);
+        try {
+            DonationPaymentService::confirmPayment($payment);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         DonationReceiptService::send([
             'donor_name' => $donation->donor_name,
@@ -2483,9 +2485,11 @@ class DonationController extends Controller
             return redirect()->back()->with('error', 'More than one payment is pending on this donation — confirm the specific payment from its Payment History instead.');
         }
         $payment = $pendingPayments->first();
-        $payment->payment_status = 'Completed';
-        $payment->save();
-        DonationPaymentService::recomputeParent('devotee', (int) $id);
+        try {
+            DonationPaymentService::confirmPayment($payment);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         DonationReceiptService::send([
             'donor_name' => $donation->donor_name,
@@ -2647,6 +2651,11 @@ class DonationController extends Controller
             // Set only for an EFT Terminal payment via Linkly — links this payment back to
             // its Linkly accreditation ledger row (see linkLedgerToDonation()).
             'linkly_session_id' => 'nullable|string|max:64',
+            // Donor details as shown on the POS while taking this payment; any correction
+            // the operator made there is saved on the donation.
+            'donor_name' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'mobile' => 'nullable|string|max:20',
         ]);
 
         // Idempotency against createDonationIfApprovedPurchaseUnrecorded(): that fallback
@@ -2657,6 +2666,7 @@ class DonationController extends Controller
         if ($linklySessionId) {
             $existingTxn = LinklyTransaction::where('linkly_session_id', $linklySessionId)->first();
             if ($existingTxn && $existingTxn->donation_id) {
+                $this->applyPosDonorDetails($donation, $request, $validated);
                 return response()->json(['success' => true, 'message' => 'Payment recorded.']);
             }
         }
@@ -2674,6 +2684,8 @@ class DonationController extends Controller
         }
 
         $this->linkLedgerToDonation($linklySessionId, 'guest', (int) $id);
+        // Saved before the receipt goes out, so the receipt carries the corrected name.
+        $donation = $this->applyPosDonorDetails($donation, $request, $validated);
         // wasRecentlyCreated — see createDonationIfApprovedPurchaseUnrecorded()'s identical
         // note; Cash/Bank completions reach here too, but those never retry with the
         // same transaction_id, so this only ever matters for the EFT/Linkly case.
@@ -2688,6 +2700,48 @@ class DonationController extends Controller
         );
 
         return response()->json(['success' => true, 'message' => 'Payment recorded.']);
+    }
+
+    /**
+     * Saves donor name/email/mobile corrections made on the POS while taking a payment
+     * against an existing donation. Only the fields actually sent are considered, a blank
+     * name never replaces a real one, and each change is written to the audit log.
+     * Returns the (re-read) donation row.
+     */
+    private function applyPosDonorDetails(object $donation, Request $request, array $validated): object
+    {
+        $changes = [];
+        foreach (['donor_name', 'email', 'mobile'] as $field) {
+            if (!$request->has($field)) {
+                continue;
+            }
+            $new = trim((string) ($validated[$field] ?? ''));
+            if ($field === 'donor_name' && $new === '') {
+                continue;
+            }
+            $new = $new === '' ? null : $new;
+            if ($new !== ($donation->{$field} ?? null)) {
+                $changes[$field] = $new;
+            }
+        }
+        if (!$changes) {
+            return $donation;
+        }
+
+        DB::table('donations_without_logins')->where('id', $donation->id)->update($changes + ['updated_at' => now()]);
+
+        $labels = ['donor_name' => 'name', 'email' => 'email', 'mobile' => 'mobile'];
+        $parts = [];
+        foreach ($changes as $field => $value) {
+            $parts[] = "{$labels[$field]} '" . ($donation->{$field} ?? '') . "' → '" . ($value ?? '') . "'";
+        }
+        AuditLogService::log(
+            "Updated donor details on guest donation #{$donation->id} from the POS: " . implode(', ', $parts),
+            null,
+            $donation->event_id
+        );
+
+        return DB::table('donations_without_logins')->where('id', $donation->id)->first();
     }
 
     /**
@@ -2721,9 +2775,11 @@ class DonationController extends Controller
             return redirect()->back()->with('error', 'Only a pending payment can be confirmed.');
         }
 
-        $payment->payment_status = 'Completed';
-        $payment->save();
-        DonationPaymentService::recomputeParent($payment->donation_type, $payment->donation_id);
+        try {
+            DonationPaymentService::confirmPayment($payment);
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
         DonationReceiptService::sendForInstallment($payment->donation_type, $payment);
 
         AuditLogService::log(
@@ -2733,6 +2789,46 @@ class DonationController extends Controller
         );
 
         return redirect()->back()->with('success', 'Payment confirmed.');
+    }
+
+    /**
+     * Cancels one pending payment that will never arrive (e.g. the donor said bank
+     * transfer but paid cash at the counter instead). It frees that share of the pledge
+     * for the payment that was actually made.
+     */
+    public function cancelPendingPayment($paymentId)
+    {
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+
+        $payment = DonationPayment::find($paymentId);
+        if (!$payment) {
+            return redirect()->back()->with('error', 'Payment not found.');
+        }
+
+        $table = $payment->donation_type === 'devotee' ? 'donations' : 'donations_without_logins';
+        $donation = DB::table($table)->where('id', $payment->donation_id)->first();
+        if (!$donation) {
+            return redirect()->back()->with('error', 'Donation not found.');
+        }
+
+        if (!$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
+            return redirect()->back()->with('error', 'Unauthorized access.');
+        }
+
+        if ($payment->payment_status !== 'Pending') {
+            return redirect()->back()->with('error', 'Only a pending payment can be cancelled here.');
+        }
+
+        DonationPaymentService::cancelPayment($payment, 'Cancelled');
+
+        AuditLogService::log(
+            "Cancelled a pending payment of {$payment->amount} ({$payment->payment_method}) against {$payment->donation_type} donation #{$payment->donation_id}",
+            null,
+            $donation->event_id
+        );
+
+        return redirect()->back()->with('success', 'Pending payment cancelled.');
     }
 
     /**

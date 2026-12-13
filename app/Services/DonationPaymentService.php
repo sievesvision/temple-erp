@@ -35,6 +35,66 @@ class DonationPaymentService
             ->sum('amount');
     }
 
+    /** Sum of the payments still waiting for confirmation. */
+    public static function pendingTotal(string $donationType, int $donationId): float
+    {
+        return (float) DonationPayment::where('donation_type', $donationType)
+            ->where('donation_id', $donationId)
+            ->where('payment_status', 'Pending')
+            ->sum('amount');
+    }
+
+    private static function money(float $v): string
+    {
+        return number_format($v, 2);
+    }
+
+    private static function overLimitMessage(float $amount, float $pledged, float $outstanding, float $pending): string
+    {
+        $received = self::money($pledged - $outstanding);
+        if ($pending > 0.004) {
+            return 'Payment of ' . self::money($amount) . ' would take this donation past its pledged ' . self::money($pledged)
+                . " ({$received} received, " . self::money($pending) . ' waiting as a pending payment). '
+                . 'Confirm or cancel the pending payment in Payment History first.';
+        }
+
+        return 'Payment of ' . self::money($amount) . ' exceeds the outstanding balance of ' . self::money(max(0, $outstanding)) . '.';
+    }
+
+    /**
+     * Confirms one Pending payment. Refused when it would take the pledge past its total
+     * (another payment already covered that share). Every Confirm/Approve action uses this.
+     */
+    public static function confirmPayment(DonationPayment $payment): DonationPayment
+    {
+        return DB::transaction(function () use ($payment) {
+            $donation = DB::table(self::table($payment->donation_type))->where('id', $payment->donation_id)->lockForUpdate()->first();
+            if (!$donation) {
+                throw new RuntimeException('Donation not found.');
+            }
+            $payment->refresh();
+            if ($payment->payment_status !== 'Pending') {
+                throw new RuntimeException('Only a pending payment can be confirmed.');
+            }
+
+            $outstanding = round((float) $donation->amount - self::totalPaid($payment->donation_type, $payment->donation_id), 2);
+            $amount = round((float) $payment->amount, 2);
+            if ($amount > $outstanding + 0.004) {
+                throw new RuntimeException(
+                    'Confirming ' . self::money($amount) . ' would take this donation past its pledged ' . self::money((float) $donation->amount)
+                    . ' (' . self::money((float) $donation->amount - $outstanding) . ' already received). '
+                    . 'If the donor paid another way, cancel this pending payment instead.'
+                );
+            }
+
+            $payment->payment_status = 'Completed';
+            $payment->save();
+            self::recomputeParent($payment->donation_type, $payment->donation_id);
+
+            return $payment;
+        });
+    }
+
     public static function outstandingBalance(string $donationType, int $donationId): float
     {
         $donation = DB::table(self::table($donationType))->where('id', $donationId)->first();
@@ -102,8 +162,15 @@ class DonationPaymentService
             }
 
             $outstanding = round((float) $donation->amount - self::totalPaid($donationType, $donationId), 2);
-            if ($amount > $outstanding + 0.004 && !$allowOverage) {
-                throw new RuntimeException("Payment of {$amount} exceeds the outstanding balance of {$outstanding}.");
+            if (!$allowOverage) {
+                // A Pending payment (a bank transfer awaiting confirmation, an unfinished
+                // Stripe checkout) already claims its share of the pledge: letting a second
+                // payment take that same share over-pays the pledge the moment the pending
+                // one is confirmed.
+                $pending = self::pendingTotal($donationType, $donationId);
+                if ($amount > round($outstanding - $pending, 2) + 0.004) {
+                    throw new RuntimeException(self::overLimitMessage($amount, (float) $donation->amount, $outstanding, $pending));
+                }
             }
 
             $payment = DonationPayment::create([

@@ -2182,6 +2182,11 @@
 
             if (currentEditDonationId) {
                 body.set('payment_status', isBank ? 'Pending' : 'Completed');
+                // Any correction the operator made to the donor's details while taking this
+                // payment is saved on the donation too.
+                body.set('donor_name', name);
+                body.set('email', emailValue);
+                body.set('mobile', mobileValue);
             } else {
                 body.set('event_id', EVENT_ID);
                 // Completing an existing Pending/Pledge/Partially Paid donation has no

@@ -689,6 +689,7 @@ Route::middleware(['auth', 'role:Admin,Committee,Accountant,Event Coordinator'])
     Route::post('/admin/donation/add-payment-devotee/{id}', [\App\Http\Controllers\DonationController::class, 'addDevoteePayment'])->name('admin.donations.addPaymentDevotee');
     Route::post('/admin/donation/complete-guest-payment/{id}', [\App\Http\Controllers\DonationController::class, 'completeGuestPendingPayment'])->name('admin.donations.completeGuestPayment');
     Route::post('/admin/donation/confirm-payment/{paymentId}', [\App\Http\Controllers\DonationController::class, 'confirmPayment'])->name('admin.donations.confirmPayment');
+    Route::post('/admin/donation/cancel-pending-payment/{paymentId}', [\App\Http\Controllers\DonationController::class, 'cancelPendingPayment'])->name('admin.donations.cancelPendingPayment');
 });
 
 // EFT Terminal start/poll/cancel/sendkey are shared by BOTH the donation POS/console flow and

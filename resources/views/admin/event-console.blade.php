@@ -1250,6 +1250,10 @@
                                     <td><span class="status-pill status-{{ strtolower($p->payment_status) }}">{{ $p->payment_status }}</span></td>
                                     <td class="text-end">
                                         @if($canEditDonation && $p->payment_status === 'Pending')
+                                        <form action="{{ route('admin.donations.cancelPendingPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this pending payment? Use this when the money will not arrive this way, for example the donor paid by another method.')">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:0.72rem;" title="This payment will not arrive: cancel it">Cancel</button>
+                                        </form>
                                         <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm this payment was received?')">
                                             @csrf
                                             <button type="submit" class="btn-action-approve" style="padding:4px 10px; font-size:0.72rem;" title="Confirm this payment was received">
@@ -1348,6 +1352,10 @@
                                                              Pending at once (approveGuestDonation()/approveDevoteeDonation()'s
                                                              own "Confirm & Send Receipt" button only handles exactly one). --}}
                                                         @if($canEditDonation && $p->payment_status === 'Pending')
+                                                        <form action="{{ route('admin.donations.cancelPendingPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this pending payment? Use this when the money will not arrive this way, for example the donor paid by another method.')">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:0.72rem;" title="This payment will not arrive: cancel it">Cancel</button>
+                                                        </form>
                                                         <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm this payment was received?')">
                                                             @csrf
                                                             <button type="submit" class="btn-action-approve" style="padding:4px 10px; font-size:0.72rem;" title="Confirm this payment was received">
