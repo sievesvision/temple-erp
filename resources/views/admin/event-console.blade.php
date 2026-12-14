@@ -2968,7 +2968,7 @@
                 if (countEl) { countEl.textContent = rows.length ? (visible + ' of ' + rows.length + ' payments shown') : ''; }
                 if (totalEl) {
                     totalEl.innerHTML = rows.length
-                        ? 'Filtered Total: <span class="amt">' + paymentsCurrency + ' ' + totalAmount.toFixed(2) + '</span>'
+                        ? 'Filtered Total: <span class="amt">' + ((paymentsCurrency === 'AUD' || paymentsCurrency === '') ? '$' : paymentsCurrency + ' ') + totalAmount.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>'
                         : '';
                 }
             }
@@ -3134,7 +3134,7 @@
                 if (countEl) { countEl.textContent = rows.length ? (visible + ' of ' + rows.length + ' donations shown') : ''; }
                 if (totalEl) {
                     totalEl.innerHTML = rows.length
-                        ? 'Filtered Total: <span class="amt">' + donationsCurrency + ' ' + totalAmount.toFixed(2) + '</span>'
+                        ? 'Filtered Total: <span class="amt">' + ((donationsCurrency === 'AUD' || donationsCurrency === '') ? '$' : donationsCurrency + ' ') + totalAmount.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>'
                         : '';
                 }
             }

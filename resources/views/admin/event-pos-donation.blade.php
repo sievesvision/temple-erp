@@ -13,23 +13,26 @@
     <link href="{{ asset('vendor/fonts/ibm-plex-mono/ibm-plex-mono.css') }}" rel="stylesheet">
     <style>
         :root {
-            --maroon: #6B0F1A;
-            --maroon-dark: #741521;
-            --gold: #C9952E;
-            --gold-hover: #D3A333;
-            --cream: #FFF9EE;
+            /* Counter palette (Dec 2026, same as the tickets counter): navy top bar, one blue
+               for every primary action. The names predate it — --maroon is "the primary action
+               colour" and --gold "the selected/active accent". */
+            --maroon: #2563EB;
+            --maroon-dark: #0F1F3D;
+            --gold: #2563EB;
+            --gold-hover: #1D4ED8;
+            --cream: #F1F5F9;
             --white: #FFFFFF;
             /* Firmer than the old #E6E9ED — a POS is read at a glance and worked fast, so
                every card/input/button needs a border that actually registers rather than
                nearly matching the white it sits on. */
-            --border: #C7D0DA;
+            --border: #CBD5E1;
             --shade: #E7ECF1;
             --shade-border: #C3CEDA;
-            --text-primary: #102A43;
-            --text-secondary: #52667A;
+            --text-primary: #0F172A;
+            --text-secondary: #64748B;
             --success: #10B981;
             --error: #EF4444;
-            --serif: 'Playfair Display', Georgia, serif;
+            --serif: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             /* One shared radius scale, deliberately tighter than the old 12-22px range — a
                terminal/POS screen reads as more purposeful with crisp, moderate corners than
                with soft app-style bubbles. */
@@ -70,7 +73,7 @@
            whatever's left after that equal split, truncating via its own min-width:0 +
            ellipsis if it doesn't fit — it can never grow into either side. */
         .pos-topbar {
-            background: #6B0F1A; position: sticky; top: 0; flex-shrink: 0;
+            background: var(--maroon-dark); position: sticky; top: 0; flex-shrink: 0;
             color: white; padding: 12px 20px; display: grid; grid-template-columns: 1fr auto 1fr;
             align-items: center; column-gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.18); z-index: 20; min-height: 72px;
         }
@@ -88,8 +91,8 @@
            read low-contrast and slightly muddy at small sizes; a bold Inter in a bright cream
            carries much better at a glance, with gold kept as a one-line accent label above it
            instead of being the headline colour itself. */
-        .pos-topbar-event-eyebrow { font-family: 'Inter', sans-serif; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); line-height: 1; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .pos-topbar-event-title-text h1 { font-family: 'Inter', sans-serif; font-size: clamp(1.05rem, 2.4vw, 1.5rem); font-weight: 800; color: #FFF9EE; margin: 0; letter-spacing: 0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-topbar-event-eyebrow { font-family: 'Inter', sans-serif; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #93C5FD; line-height: 1; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-topbar-event-title-text h1 { font-family: 'Inter', sans-serif; font-size: clamp(1.05rem, 2.4vw, 1.5rem); font-weight: 800; color: #fff; margin: 0; letter-spacing: 0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .pos-event-motto { font-size: 0.74rem; color: rgba(255,255,255,0.75); letter-spacing: 0.03em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         @media (max-width: 900px) { .pos-event-motto { display: none; } }
 
@@ -206,14 +209,14 @@
            a label row, a centred hero-sized total block and a divider on the same information,
            which was most of what pushed the page past one screen's height on a laptop/tablet. */
         .pos-summary-card {
-            background: linear-gradient(135deg, #FFF9ED 0%, #FFF2D0 100%);
-            border: 1.5px solid #D9AC4E; border-radius: var(--radius-md); padding: 12px 16px;
+            background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+            border: 1.5px solid #BFDBFE; border-radius: var(--radius-md); padding: 12px 16px;
             box-shadow: 0 1px 4px rgba(15,23,42,0.07);
         }
         .pos-summary-top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-        .pos-summary-label { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #8A6A1E; font-weight: 800; }
+        .pos-summary-label { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #1E40AF; font-weight: 800; }
         .pos-summary-total-center { text-align: center; margin: 12px 0 10px; }
-        .pos-summary-divider { height: 1px; background: rgba(165,107,19,0.25); }
+        .pos-summary-divider { height: 1px; background: rgba(37,99,235,0.2); }
         .pos-summary-total-value { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums; font-size: clamp(1.9rem, 5vw, 2.4rem); font-weight: 800; color: var(--maroon); line-height: 1.1; }
         .pos-summary-meta-line { margin-top: 8px; text-align: left; font-size: 0.82rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .pos-summary-meta-line #posSummaryName { color: var(--text-primary); font-weight: 600; }
@@ -247,8 +250,8 @@
         .pos-pending-trigger-btn {
             flex-shrink: 0; display: flex; align-items: center; gap: 7px;
             padding: 8px 15px; font-size: 0.82rem; font-weight: 700; color: #fff;
-            background: linear-gradient(135deg, #8a0f1c 0%, #c23c4d 100%);
-            border: none; border-radius: 9px; box-shadow: 0 2px 7px rgba(138,15,28,0.35);
+            background: linear-gradient(135deg, #0F1F3D 0%, #1E3A8A 100%);
+            border: none; border-radius: 9px; box-shadow: 0 2px 7px rgba(15,31,61,0.3);
         }
         .pos-pending-trigger-btn:active { filter: brightness(0.92); }
         /* A phone's own card width is already tight with two buttons here — the icon alone
@@ -291,7 +294,7 @@
             width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 1.02rem; font-weight: 600;
             color: var(--text-primary); background: var(--white); min-height: 50px;
         }
-        .pos-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(201,149,46,0.15); }
+        .pos-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
         .pos-input::placeholder, .pos-amount-input-wrap input::placeholder, .pos-field-inline-input::placeholder { color: #9AA7B4; font-weight: 400; opacity: 1; }
         .pos-textarea { min-height: 72px; font-weight: 500; font-size: 0.98rem; resize: vertical; }
         .pos-row { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
@@ -302,7 +305,7 @@
         /* Donor fields — a leading icon plus a stacked label/placeholder inside one bordered
            box; touch targets stay at/above the ~48px minimum without ballooning past it. */
         .pos-field-box { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 6px 14px; min-height: 54px; background: var(--white); }
-        .pos-field-box:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(201,149,46,0.15); }
+        .pos-field-box:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
         .pos-field-icon { font-size: 1.1rem; color: var(--text-secondary); flex-shrink: 0; }
         .pos-field-stack { display: flex; flex-direction: column; flex: 1; min-width: 0; }
         .pos-field-inline-label { font-size: 0.74rem; color: var(--text-secondary); font-weight: 700; }
@@ -324,7 +327,7 @@
            currency right next to what they're typing. Mono figure face so the typed amount
            matches the preset tiles and summary total it feeds into. */
         .pos-amount-input-wrap { display: flex; align-items: stretch; border: 1.5px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--white); }
-        .pos-amount-input-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(201,149,46,0.15); }
+        .pos-amount-input-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
         .pos-amount-prefix { display: flex; align-items: center; justify-content: center; padding: 0 14px; background: var(--cream); color: var(--text-secondary); font-weight: 800; font-size: 1.02rem; border-right: 1.5px solid var(--border); flex-shrink: 0; }
         .pos-amount-input-wrap input { border: none; flex: 1; min-width: 0; min-height: 52px; padding: 12px 14px; font-size: 1.15rem; font-weight: 600; color: var(--text-primary); background: transparent; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums; }
         .pos-amount-input-wrap input:focus { outline: none; box-shadow: none; }
@@ -358,7 +361,7 @@
         .pos-quick-amount-btn:active, .pos-tier-quick-btn:active { background: #E7ECF1; }
         .pos-quick-amount-btn.active, .pos-tier-quick-btn.active {
             background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);
-            border-color: var(--gold); color: white; box-shadow: 0 3px 8px rgba(201,149,46,0.35);
+            border-color: var(--gold); color: white; box-shadow: 0 3px 8px rgba(37,99,235,0.35);
         }
 
         /* Donation-type pills — sit in the card's header row (top-right), each toggling its
@@ -397,7 +400,7 @@
            another way of paying right now. */
         .pos-method-btn.pos-method-pledge:not(.active) { border-style: dashed; background: var(--white); }
         .pos-method-btn { position: relative; min-width: 0; padding: 12px 8px; text-align: center; line-height: 1.2; min-height: 92px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--shade); font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .pos-method-btn.active { border-color: var(--gold); background: var(--gold); color: white; box-shadow: 0 4px 10px rgba(201,149,46,0.3); }
+        .pos-method-btn.active { border-color: var(--gold); background: var(--gold); color: white; box-shadow: 0 4px 10px rgba(37,99,235,0.3); }
         .pos-method-btn.active::after {
             content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
             width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent;
@@ -414,8 +417,8 @@
 
         .pos-save-btn {
             width: 100%; padding: 18px; border-radius: var(--radius-md); border: none;
-            background: #6B0F1A; color: white; font-weight: 700; font-size: 1.15rem;
-            box-shadow: 0 4px 14px rgba(107,15,26,0.35); min-height: 68px;
+            background: var(--maroon); color: white; font-weight: 700; font-size: 1.15rem;
+            box-shadow: 0 4px 14px rgba(37,99,235,0.3); min-height: 68px;
         }
         .pos-save-btn:disabled { opacity: 0.55; }
         .pos-save-btn:active { transform: scale(0.98); }
@@ -432,7 +435,7 @@
            that reads first, not just more small grey text. ---------- */
         .pos-pending-amount {
             display: inline-block; margin-top: 3px; padding: 2px 9px; border-radius: 20px;
-            background: #FEF2E8; color: var(--maroon); font-weight: 800; font-size: 0.78rem;
+            background: #EFF6FF; color: var(--maroon); font-weight: 800; font-size: 0.78rem;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums;
         }
 
@@ -488,7 +491,7 @@
             width: 100%; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
             padding: 12px 14px; font-size: 1rem; outline: none; color: var(--text-primary);
         }
-        .find-devotee-search-input:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(201,149,46,0.15); }
+        .find-devotee-search-input:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
         .find-devotee-hint { font-size: 0.8rem; color: var(--text-secondary); margin-top: 7px; }
         .find-devotee-results { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
         .find-devotee-result { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--shade); }
@@ -511,10 +514,10 @@
            and Email together (both masked, same privacy bar searchDevotee() already uses),
            distinct header colour (gold-on-cream) from the Select action (white/bordered
            pill) so the two never read as the same control. ---------- */
-        .pt-table-wrap { overflow-x: auto; margin-top: 14px; border: 1px solid #f0ece6; border-radius: 12px; }
+        .pt-table-wrap { overflow-x: auto; margin-top: 14px; border: 1px solid #E2E8F0; border-radius: 12px; }
         .pt-table { width: 100%; border-collapse: collapse; white-space: nowrap; }
-        .pt-table thead th { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #8A6A1E; background: #faf8f5; padding: 10px 14px; text-align: left; border-bottom: 1px solid #f0ece6; position: sticky; top: 0; }
-        .pt-table tbody td { padding: 9px 14px; border-bottom: 1px solid #f5f0ea; font-size: 0.85rem; vertical-align: middle; color: var(--text-primary); }
+        .pt-table thead th { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #64748B; background: #F8FAFC; padding: 10px 14px; text-align: left; border-bottom: 1px solid #E2E8F0; position: sticky; top: 0; }
+        .pt-table tbody td { padding: 9px 14px; border-bottom: 1px solid #EEF2F6; font-size: 0.85rem; vertical-align: middle; color: var(--text-primary); }
         .pt-table tbody tr:last-child td { border-bottom: none; }
         .pt-table .text-end { text-align: right; }
         .pt-masked { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -523,9 +526,9 @@
            horizontally-scrolling table could push off-screen). A trailing chevron is the
            only affordance, always in the last, narrow column so it never scrolls away. */
         .pt-row { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.12s; }
-        .pt-row:hover { background: #faf8f5; }
+        .pt-row:hover { background: #F8FAFC; }
         .pt-row:active { background: var(--cream); }
-        .pt-row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; background: #faf8f5; }
+        .pt-row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; background: #F8FAFC; }
         .pt-chevron-cell { width: 28px; padding-left: 0 !important; color: var(--text-secondary); }
         .pt-row:hover .pt-chevron-cell, .pt-row:focus-visible .pt-chevron-cell { color: var(--maroon); }
         .pt-meta { display: none; }
@@ -542,7 +545,7 @@
                 display: grid; grid-template-columns: minmax(0, 1fr) auto 22px;
                 grid-template-areas: "name amount chev" "meta meta chev";
                 align-items: center; column-gap: 10px; row-gap: 3px;
-                padding: 12px 14px; border-bottom: 1px solid #f5f0ea;
+                padding: 12px 14px; border-bottom: 1px solid #EEF2F6;
             }
             .pt-table tbody tr.pt-row:last-child { border-bottom: none; }
             .pt-table tbody tr.pt-row td { padding: 0; border: none; }
@@ -641,7 +644,7 @@
              the transaction is still in progress, green once approved, red once declined. Zero
              JS changes needed. --}}
         .eft-modal-header {
-            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), linear-gradient(135deg, #a70918 0%, #d95f6b 100%);
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%);
             color: white; padding: 18px 20px; font-weight: 800; letter-spacing: 0.06em;
             font-size: 0.95rem; text-transform: uppercase; flex-shrink: 0;
         }
@@ -794,7 +797,7 @@
              applies here even though the status box also uses the 'error' tint for both. These
              rules win over the .error-driven ones above whenever the override is visible. --}}
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header {
-            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), linear-gradient(135deg, #a70918 0%, #d95f6b 100%);
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%);
         }
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-title-error,
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-icon-error { display: none; }
@@ -876,7 +879,7 @@
     <div class="pos-main">
         <div id="posEntryView">
         @if($editDonation)
-        <div style="max-width:1100px; margin:0 auto 16px; background:#fdf0db; border:1px solid rgba(184,134,58,0.35); border-radius:14px; padding:12px 18px; display:flex; align-items:center; gap:10px; color:#8A6A1E; font-weight:600; flex-wrap:wrap;">
+        <div style="max-width:1100px; margin:0 auto 16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:14px; padding:12px 18px; display:flex; align-items:center; gap:10px; color:#1E40AF; font-weight:600; flex-wrap:wrap;">
             <i class="bi bi-arrow-repeat" style="font-size:1.2rem;"></i>
             <span style="flex:1; min-width:200px;">
                 Completing a pending transaction
@@ -892,7 +895,7 @@
             {{-- IS_EDITING is set from the server-rendered $editDonation, not from form state —
                  the Donor Details card's own Clear button only resets fields, it can't drop out
                  of edit mode. This is the only way back to a plain new entry. --}}
-            <a href="{{ route('admin.events.pos', $event->event_id) }}" style="flex-shrink:0; display:flex; align-items:center; gap:5px; padding:5px 11px; font-size:0.78rem; font-weight:700; color:#8A6A1E; background:#fff; border:1.5px solid rgba(184,134,58,0.4); border-radius:7px; text-decoration:none;" title="Cancel completing this transaction and start a new entry">
+            <a href="{{ route('admin.events.pos', $event->event_id) }}" style="flex-shrink:0; display:flex; align-items:center; gap:5px; padding:5px 11px; font-size:0.78rem; font-weight:700; color:#1E40AF; background:#fff; border:1.5px solid #BFDBFE; border-radius:7px; text-decoration:none;" title="Cancel completing this transaction and start a new entry">
                 <i class="bi bi-x-lg"></i>Close &amp; New Entry
             </a>
         </div>
