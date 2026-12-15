@@ -132,14 +132,43 @@
         .pos-nav .dropdown-header { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
         .pos-nav .dropdown-item i { width: 20px; color: var(--text-secondary); }
 
-        @media (max-width: 1180px) { .pos-nav-tool-label, .pos-brand-sub { display: none; } .pos-nav-tool { padding: 0 11px; } }
+        .pos-nav { width: 100%; max-width: 100vw; }
+        .pos-nav > * { min-width: 0; }
+        .pos-brand-rule, .pos-nav-rule { width: 1px; height: 38px; background: rgba(255,255,255,0.22); flex-shrink: 0; }
+        .pos-nav-rule { margin: 0 2px; }
+        .pos-brand { gap: 14px; }
+        .pos-brand-logo { width: 46px; height: 46px; }
+        .pos-brand-text h1 { font-size: 1.3rem; letter-spacing: -0.01em; }
+        .pos-brand-sub { font-size: 0.84rem; color: rgba(255,255,255,0.78); }
+        .pos-nav-badge { background: #F2B33D; color: #2B1A00; }
+        .pos-nav-tab { height: 46px; font-size: 0.98rem; }
+        .pos-nav-tool { height: 44px; }
+        @media (max-width: 1280px) { .pos-nav-rule { display: none; } }
+        @media (max-width: 1180px) { .pos-nav-tool-label { display: none; } .pos-nav-tool { padding: 0 12px; } .pos-brand-text h1 { font-size: 1.12rem; } }
+        /* Tablet portrait and phones: brand + icon tools on the first row, the two tabs
+           full width on the second. Tools are fixed-size icons and the event name truncates,
+           so the bar can never be wider than the screen. */
         @media (max-width: 860px) {
-            .pos-nav { flex-wrap: wrap; gap: 10px; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
-            .pos-nav-tabs { order: 3; width: 100%; }
-            .pos-nav-tab { flex: 1; padding: 0 10px; }
-            .pos-brand-eyebrow { display: none; }
+            .pos-nav { flex-wrap: wrap; gap: 8px 10px; min-height: 0; padding: 8px 12px 10px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+            .pos-brand { flex: 1 1 0; gap: 10px; }
+            .pos-brand-rule { display: none; }
+            .pos-brand-logo { width: 36px; height: 36px; }
+            .pos-brand-text h1 { font-size: 1.02rem; }
+            .pos-brand-sub { font-size: 0.74rem; }
+            .pos-nav-tools { flex: 0 0 auto; gap: 6px; }
+            .pos-nav-tool { width: 42px; height: 42px; padding: 0; justify-content: center; }
+            .pos-nav-tool.dropdown-toggle::after { display: none; }
+            .pos-nav-tabs { order: 3; flex: 1 1 100%; width: 100%; }
+            .pos-nav-tab { flex: 1 1 0; min-width: 0; padding: 0 10px; height: 44px; }
         }
-        @media (max-width: 480px) { .pos-brand-logo { width: 32px; height: 32px; } .pos-nav-tool { height: 38px; padding: 0 9px; } }
+        @media (max-width: 420px) {
+            .pos-nav { padding-left: 10px; padding-right: 10px; }
+            .pos-brand-logo { width: 32px; height: 32px; }
+            .pos-brand-sub { display: none; }
+            .pos-nav-tools { gap: 4px; }
+            .pos-nav-tool { width: 38px; height: 38px; border-radius: 9px; }
+            .pos-nav-tab { font-size: 0.9rem; gap: 6px; }
+        }
 
         /* ---------- Main entry area ---------- */
         /* Full-width POS workspace, not a narrow centred web form — the container just gets
@@ -816,6 +845,159 @@
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-status-box,
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-decline-hint { display: none; }
 
+        /* ================================================================
+           Cashier layout (Dec 2026): one entry card on the left (donor → amount →
+           details), and a fixed checkout column on the right (summary → payment method →
+           what will happen → the one big button). Touch-sized throughout.
+           ================================================================ */
+        .pos-main { padding: 16px 20px 12px; }
+        .pos-grid { max-width: 1680px; gap: 18px; }
+        @media (min-width: 900px) { .pos-grid { grid-template-columns: minmax(0, 1.42fr) minmax(360px, 1fr); } }
+        @media (min-width: 900px) { .pos-side { top: 88px; } }
+
+        .pos-entry-card { padding: 0; border-radius: var(--radius-lg); box-shadow: 0 1px 3px rgba(15,23,42,0.06), 0 6px 18px rgba(15,23,42,0.04); }
+        .pos-section { padding: 18px 22px 20px; }
+        .pos-section + .pos-section { border-top: 1px solid var(--border); }
+        .pos-card-title { font-size: 1.18rem; font-weight: 800; gap: 12px; }
+        .pos-card-title-text small { font-size: 0.85em; font-weight: 600; color: var(--text-secondary); }
+        .pos-step-badge { width: 34px; height: 34px; font-size: 1.02rem; box-shadow: 0 2px 6px rgba(var(--primary-rgb),0.25); }
+        .pos-card-title-icon { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: rgba(var(--primary-rgb),0.08); color: var(--maroon); }
+        .pos-card-title-icon i { color: var(--maroon) !important; font-size: 1.1rem; }
+        .pos-card-subtitle { margin: 2px 0 14px 46px; font-size: 0.86rem; }
+        .pos-card-header-row { margin-bottom: 14px; }
+        .pos-card-header-row .pos-card-subtitle { margin: 2px 0 0 46px; }
+        .pos-card-title-spaced { margin-bottom: 12px; }
+        .pos-card-title-clear-btn { min-height: 42px; padding: 0 14px; font-size: 0.86rem; border-radius: 10px; gap: 7px; }
+        .pos-card-title-clear-btn i { color: var(--gold-hover); font-size: 1rem; }
+        .pos-field-box { min-height: 58px; border-radius: 10px; }
+        .pos-row { margin-bottom: 12px; }
+        .pos-textarea { min-height: 64px; border-radius: 10px; }
+
+        /* Amount presets: big tiles, the chosen one outlined in the primary colour. */
+        .pos-quick-amounts { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+        .pos-quick-amount-btn, .pos-tier-quick-btn { min-height: 58px; font-size: 1.12rem; font-weight: 800; border-radius: 10px; background: var(--shade); }
+        .pos-quick-amount-btn.active, .pos-tier-quick-btn.active {
+            background: rgba(var(--primary-rgb),0.07); border: 2px solid var(--maroon); color: var(--maroon); box-shadow: none;
+        }
+        .pos-amount-input-wrap { border-radius: 10px; min-height: 64px; }
+        .pos-amount-input-wrap input { font-size: 1.3rem; font-weight: 700; }
+        .pos-tier-pill { min-height: 46px; border-radius: 10px; }
+        .pos-tier-pill.active { background: var(--gold); border-color: var(--gold); color: #fff; box-shadow: 0 2px 6px rgba(var(--accent-rgb),0.35); }
+
+        /* Summary: the money first, then who / what / how. */
+        .pos-side { gap: 14px; }
+        .pos-summary-card { padding: 16px 20px 14px; border-radius: var(--radius-lg); }
+        .pos-summary-label { font-size: 0.95rem; letter-spacing: 0; text-transform: none; font-weight: 800; }
+        .pos-summary-label i { font-size: 1.1rem; }
+        .pos-summary-total-center { margin: 8px 0 10px; }
+        .pos-summary-total-value { font-size: clamp(2.1rem, 4.2vw, 2.9rem); letter-spacing: -0.02em; }
+        .pos-summary-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 18px; margin: 12px 0 0; font-size: 0.95rem; }
+        .pos-summary-rows dt { font-weight: 500; color: var(--text-secondary); }
+        .pos-summary-rows dd { margin: 0; font-weight: 700; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pos-summary-rows dd.is-empty { color: var(--text-secondary); font-weight: 500; font-style: italic; }
+
+        /* Payment method: a 2 × 2 grid of wide tiles — icon, name, one-line hint. */
+        .pos-method-card { padding: 16px 18px 18px; border-radius: var(--radius-lg); }
+        .pos-method-card .pos-card-subtitle { margin-bottom: 12px; }
+        .pos-method-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; margin: 0; }
+        .pos-method-row .pos-method-btn.pos-method-span { grid-column: 1 / -1; }
+        .pos-method-btn {
+            flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; text-align: left;
+            min-height: 72px; padding: 10px 14px; border-radius: 12px; background: var(--white);
+            border: 1.5px solid var(--border); color: var(--text-primary); font-size: 1rem;
+        }
+        .pos-method-btn:hover { border-color: rgba(var(--primary-rgb),0.45); }
+        .pos-method-icon-badge { width: 40px; height: 40px; margin: 0; border-radius: 10px; border: none; background: var(--shade); flex-shrink: 0; }
+        .pos-method-icon-badge i { font-size: 1.3rem; color: var(--maroon); }
+        .pos-method-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+        .pos-method-name { font-weight: 800; font-size: 1.02rem; }
+        .pos-method-sub { font-size: 0.76rem; font-weight: 500; color: var(--text-secondary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-method-sub:empty { display: none; }
+        .pos-method-btn.active { background: rgba(var(--primary-rgb),0.06); border: 2px solid var(--maroon); color: var(--maroon); box-shadow: 0 2px 10px rgba(var(--primary-rgb),0.12); padding: 9.5px 13.5px; }
+        .pos-method-btn.active::after { display: none; }
+        .pos-method-btn.active .pos-method-icon-badge { background: var(--maroon); }
+        .pos-method-btn.active .pos-method-icon-badge i { color: #fff; }
+        .pos-method-btn.active .pos-method-sub { color: rgba(var(--primary-rgb),0.75); }
+        .pos-method-btn.disabled { opacity: 1; background: var(--shade); color: var(--text-secondary); }
+        .pos-method-btn.disabled .pos-method-icon-badge { background: #fff; }
+        .pos-method-btn.disabled .pos-method-icon-badge i { color: var(--text-secondary); }
+        .pos-method-btn.pos-method-pledge:not(.active) { border-style: dashed; }
+
+        /* What pressing the button will do. */
+        .pos-method-note { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: var(--radius-md); background: #F0FDF4; border: 1px solid #BBF7D0; color: #14532D; }
+        .pos-method-note[hidden] { display: none; }
+        .pos-method-note > i { font-size: 1.55rem; padding-right: 14px; border-right: 1px solid currentColor; border-right-color: rgba(0,0,0,0.12); }
+        .pos-method-note strong { display: block; font-size: 1rem; font-weight: 800; }
+        .pos-method-note span { display: block; font-size: 0.86rem; opacity: 0.9; }
+        .pos-method-note[data-tone="wait"] { background: var(--banner-bg); border-color: var(--banner-border); color: var(--banner-text); }
+        .pos-method-note[data-tone="info"] { background: #F5F3FF; border-color: #DDD6FE; color: #4C1D95; }
+
+        /* The one big button. */
+        .pos-save-btn {
+            display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+            min-height: 78px; padding: 14px 20px; border-radius: var(--radius-lg); font-size: 1.32rem; font-weight: 800;
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.06)), var(--maroon);
+            box-shadow: 0 6px 18px rgba(var(--primary-rgb),0.32);
+        }
+        .pos-save-btn i { font-size: 1.4rem; }
+        .pos-save-btn-amount { font-size: 1rem; font-weight: 700; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,0.16); font-variant-numeric: tabular-nums; }
+
+        .pos-edit-banner { margin-bottom: 14px; }
+
+        @media (max-width: 899px) {
+            .pos-main { padding: 12px 12px 10px; }
+            .pos-section { padding: 16px 16px 18px; }
+            .pos-card-subtitle, .pos-card-header-row .pos-card-subtitle { margin-left: 0; }
+            .pos-card-title-actions { margin-left: auto; }
+        }
+        @media (max-width: 420px) {
+            .pos-quick-amounts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+            .pos-method-btn { min-height: 64px; padding: 8px 10px; gap: 9px; }
+            .pos-method-btn.active { padding: 7.5px 9.5px; }
+            .pos-method-icon-badge { width: 34px; height: 34px; }
+            .pos-method-name { font-size: 0.94rem; }
+            .pos-save-btn { font-size: 1.12rem; min-height: 68px; }
+            .pos-footer { padding: 8px 12px; }
+        }
+
+        .pos-narrow-only { display: none; }
+        .pos-mobile-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 10px 14px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--white); border-top: 1px solid var(--border); box-shadow: 0 -6px 18px rgba(15,23,42,0.1); }
+        .pos-mobile-bar[hidden] { display: none; }
+        .pos-mobile-bar-total { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+        .pos-mobile-bar-total strong { font-size: 1.3rem; font-weight: 800; color: var(--maroon); font-variant-numeric: tabular-nums; }
+        .pos-mobile-bar-total span { font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-mobile-bar button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; height: 50px; padding: 0 20px; border: none; border-radius: 12px; background: var(--maroon); color: #fff; font-weight: 800; font-size: 1.02rem; }
+        .pos-mobile-bar button i { font-size: 1.4rem; }
+        body.has-mobile-bar .pos-footer-bar { padding-bottom: 76px; }
+        @media (max-width: 420px) {
+            .pos-nav-event { display: none; }
+            .pos-nav .pos-narrow-only { display: list-item; list-style: none; }
+            .pos-method-sub { display: none; }
+            .pos-method-name { font-size: 0.95rem; }
+        }
+
+        /* Short laptop/tablet-landscape screens: tighter spacing so the main button stays
+           on screen without scrolling. */
+        @media (min-width: 900px) and (max-height: 860px) {
+            .pos-main { padding-top: 12px; }
+            .pos-card-subtitle { display: none; }
+            .pos-card-header-row { margin-bottom: 12px; align-items: center; }
+            .pos-card-title { margin-bottom: 12px; }
+            .pos-card-header-row .pos-card-title { margin-bottom: 0; }
+            .pos-section { padding: 14px 20px 16px; }
+            .pos-side { gap: 10px; }
+            .pos-summary-card { padding: 12px 18px; }
+            .pos-summary-total-center { margin: 2px 0 6px; }
+            .pos-summary-total-value { font-size: 2.2rem; }
+            .pos-summary-rows { margin-top: 8px; gap: 2px 18px; font-size: 0.9rem; }
+            .pos-method-card { padding: 12px 14px 14px; }
+            .pos-method-btn { min-height: 60px; padding: 8px 12px; }
+            .pos-method-btn.active { padding: 7.5px 11.5px; }
+            .pos-method-note { padding: 9px 14px; }
+            .pos-save-btn { min-height: 66px; }
+            .pos-edit-banner { margin-bottom: 10px; padding: 9px 14px; }
+        }
+
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}">
@@ -823,24 +1005,25 @@
     <nav class="pos-nav" aria-label="Counter">
         <div class="pos-brand">
             <img src="{{ $temple['admin_logo_icon'] ?? $temple['logo'] ?? '' }}" alt="" class="pos-brand-logo">
+            <span class="pos-brand-rule" aria-hidden="true"></span>
             <div class="pos-brand-text">
-                <span class="pos-brand-eyebrow">Donation Counter</span>
                 <h1>{{ $event->event_name }}</h1>
-                <span class="pos-brand-sub">{{ $temple['name'] ?? 'Temple' }} · {{ auth()->user()->name }}</span>
+                <span class="pos-brand-sub">{{ $temple['name'] ?? 'Temple' }}</span>
             </div>
         </div>
 
         <div class="pos-nav-tabs" role="tablist" aria-label="Counter views">
             <button type="button" class="pos-nav-tab active" role="tab" aria-selected="true" data-view="entry" id="posTabEntry">
-                <i class="bi {{ $editDonation ? 'bi-arrow-repeat' : 'bi-plus-circle' }}"></i>{{ $editDonation ? 'Complete payment' : 'New entry' }}
+                <i class="bi {{ $editDonation ? 'bi-arrow-repeat' : 'bi-plus-circle' }}"></i><span class="pos-nav-tab-label">{{ $editDonation ? 'Complete payment' : 'New donation' }}</span>
             </button>
             @if($canEditCurrentTransactions)
             <button type="button" class="pos-nav-tab" role="tab" aria-selected="false" data-view="pending" id="posPendingPaymentsBtn" title="Pending Transactions awaiting payment">
-                <i class="bi bi-hourglass-split"></i>Pending <span class="pos-nav-badge" id="posPendingCount"></span>
+                <i class="bi bi-hourglass-split"></i><span class="pos-nav-tab-label">Pending</span> <span class="pos-nav-badge" id="posPendingCount"></span>
             </button>
             @endif
         </div>
 
+        <span class="pos-nav-rule" aria-hidden="true"></span>
         <div class="pos-nav-tools">
             @if($canSettleCash)
             <button type="button" class="pos-nav-tool" data-view="till" id="posSettleTillMenuBtn" title="Settle Till"><i class="bi bi-cash-stack"></i><span class="pos-nav-tool-label">Till</span></button>
@@ -850,7 +1033,7 @@
                  paired yet. --}}
             <button type="button" class="pos-nav-tool" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings"><i class="bi bi-credit-card-2-front"></i><span class="pos-nav-tool-label">Terminal</span></button>
             @if($switchableEvents->count())
-            <div class="dropdown">
+            <div class="dropdown pos-nav-event">
                 <button class="pos-nav-tool dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Event">
                     <i class="bi bi-arrow-left-right"></i><span class="pos-nav-tool-label">Event</span>
                 </button>
@@ -864,10 +1047,15 @@
             @endif
             <div class="dropdown">
                 <button class="pos-nav-tool dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
-                    <i class="bi bi-person-circle"></i><span class="pos-nav-tool-label">Account</span>
+                    <i class="bi bi-person-circle"></i><span class="pos-nav-tool-label">{{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->first() }}</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li><h6 class="dropdown-header">{{ auth()->user()->name }}</h6></li>
+                    @foreach($switchableEvents as $switchEvent)
+                    @if($loop->first)<li class="pos-narrow-only"><h6 class="dropdown-header">Switch Event</h6></li>@endif
+                    <li class="pos-narrow-only"><a class="dropdown-item" href="{{ route('admin.events.pos', $switchEvent->event_id) }}"><i class="bi bi-arrow-left-right"></i>{{ $switchEvent->event_name }}</a></li>
+                    @if($loop->last)<li class="pos-narrow-only"><hr class="dropdown-divider"></li>@endif
+                    @endforeach
                     @if($canReturnToConsole)
                     <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
                     @endif
@@ -901,9 +1089,10 @@
         @endif
         <div class="pos-grid">
             <div class="pos-col-left">
-                <div class="pos-card">
+                <div class="pos-card pos-entry-card">
+                <section class="pos-section" aria-label="Donor details">
                     <div class="pos-card-title">
-                        <span class="pos-step-badge">1</span>Donor Details
+                        <span class="pos-step-badge">1</span><span class="pos-card-title-text">Donor details</span>
                         <span class="pos-card-title-actions">
                             <button type="button" class="pos-card-title-clear-btn" id="posClearBtn" title="Clear form"><i class="bi bi-arrow-counterclockwise"></i><span class="pos-card-title-btn-label">Clear</span></button>
                         </span>
@@ -954,12 +1143,11 @@
                             <a href="#" id="posAnonUndoBtn">Undo</a>
                         </div>
                     </div>
-                </div>
-
-                <div class="pos-card">
+                </section>
+                <section class="pos-section" aria-label="Donation amount">
                     <div class="pos-card-header-row">
                         <div>
-                            <div class="pos-card-title"><span class="pos-step-badge">2</span>Donation Amount</div>
+                            <div class="pos-card-title"><span class="pos-step-badge">2</span><span class="pos-card-title-text">Donation amount</span></div>
                             <div class="pos-card-subtitle">Select an amount or enter a custom amount</div>
                         </div>
                         <div class="pos-tier-pills-row" id="posTierPills"></div>
@@ -993,36 +1181,42 @@
                             <input type="text" inputmode="decimal" id="posPledgeAmount" placeholder="Same as amount">
                         </div>
                     </div>
-                </div>
-
-                <div class="pos-card">
-                    <div class="pos-card-title pos-card-title-spaced"><span class="pos-step-badge">3</span>Details (optional)</div>
+                </section>
+                <section class="pos-section" aria-label="Details">
+                    <div class="pos-card-title pos-card-title-spaced"><span class="pos-step-badge">3</span><span class="pos-card-title-text">Details <small>(optional)</small></span></div>
                     <textarea class="pos-input pos-textarea" id="posDetails" rows="2" placeholder="e.g. In memory of..., family name, special request..."></textarea>
+                </section>
                 </div>
             </div>
 
             <div class="pos-side">
                 <div class="pos-summary-card">
-                    <div class="pos-summary-top-row">
-                        <div class="pos-summary-label"><i class="bi bi-receipt"></i>Donation Summary</div>
-                    </div>
+                    <div class="pos-summary-label"><i class="bi bi-receipt"></i>Donation summary</div>
                     <div class="pos-summary-total-center">
                         <span class="pos-summary-total-value" id="posSummaryTotal">{{ $temple['currency'] ?? '' }} 0.00</span>
                     </div>
                     <div class="pos-summary-divider"></div>
-                    <div class="pos-summary-meta-line">
-                        <span id="posSummaryName">Donor not entered yet</span><span class="pos-summary-meta-sep">&middot;</span><span id="posSummaryMethod">Pick a payment method</span>
-                    </div>
+                    <dl class="pos-summary-rows">
+                        <dt>Donor</dt><dd id="posSummaryName">Not entered yet</dd>
+                        <dt>Category</dt><dd id="posSummaryCategory">General donation</dd>
+                        <dt>Payment</dt><dd id="posSummaryMethod">&mdash;</dd>
+                    </dl>
                 </div>
 
-                <div class="pos-card">
-                    <div class="pos-card-title"><span class="pos-step-badge">4</span>Payment Method</div>
+                <div class="pos-card pos-method-card">
+                    <div class="pos-card-title"><span class="pos-card-title-icon"><i class="bi bi-wallet2"></i></span><span class="pos-card-title-text">Payment method</span></div>
                     <div class="pos-card-subtitle">Select how the donor would like to pay</div>
                     <div class="pos-method-container"><div class="pos-method-row" id="posMethodRow"></div></div>
                 </div>
 
+                {{-- What the chosen method will do — filled in by updatePosSummary(). --}}
+                <div class="pos-method-note" id="posMethodNote" hidden>
+                    <i class="bi bi-hourglass-split" id="posMethodNoteIcon"></i>
+                    <div><strong id="posMethodNoteTitle"></strong><span id="posMethodNoteText"></span></div>
+                </div>
+
                 <div class="pos-actions-row">
-                    <button type="button" class="pos-save-btn" id="posSaveBtn"><i class="bi bi-check-circle-fill me-2"></i>Save Donation</button>
+                    <button type="button" class="pos-save-btn" id="posSaveBtn"><i class="bi bi-check-circle-fill"></i><span>Save donation</span></button>
                 </div>
             </div>
         </div>
@@ -1068,6 +1262,13 @@
             </div>
         </div>
         @endif
+    </div>
+
+    {{-- Phones: the total and a way to the checkout stay in reach while filling the form
+         (hidden whenever the checkout column itself is on screen). --}}
+    <div class="pos-mobile-bar" id="posMobileBar" hidden>
+        <div class="pos-mobile-bar-total"><strong id="posMobileTotal">{{ $temple['currency'] ?? '' }} 0.00</strong><span id="posMobileMethod"></span></div>
+        <button type="button" id="posMobileCheckoutBtn">Checkout<i class="bi bi-arrow-down-short"></i></button>
     </div>
 
     <footer class="pos-footer-bar">
@@ -1329,6 +1530,8 @@
         // backend and DB everywhere else on this page) — only the on-screen label changes.
         const methodLabels = { 'EFT Terminal': 'Card' };
         function methodLabel(m) { return methodLabels[m] || m; }
+        // One short line under each tile's name.
+        const methodHints = { 'EFT Terminal': 'Tap, insert or swipe', 'Bank Transfer': 'Confirmed later', Cash: 'Paid now', Cheque: 'Clears later', Stripe: 'Paid now', Pledge: 'Pay later' };
         const methodIcons = { Cash: 'bi-cash-coin', 'Bank Transfer': 'bi-bank2', Cheque: 'bi-postcard-fill', 'EFT Terminal': 'bi-credit-card-2-front-fill', Stripe: 'bi-credit-card-fill', Pledge: 'bi-journal-bookmark-fill' };
         // Pledge isn't a payment method at all — it records the whole amount entered as a
         // promise (payment_status=Pledge, no payment_method, no ledger row), to be paid off
@@ -1359,7 +1562,9 @@
             btn.type = 'button';
             const disabled = m === 'EFT Terminal' && !eftTerminalAvailable();
             btn.className = 'pos-method-btn' + (m === posDefaultMethod ? ' active' : '') + (disabled ? ' disabled' : '') + (m === PLEDGE_METHOD ? ' pos-method-pledge' : '');
-            btn.innerHTML = '<span class="pos-method-icon-badge"><i class="bi ' + (methodIcons[m] || 'bi-wallet2') + '"></i></span>' + methodLabel(m);
+            btn.innerHTML = '<span class="pos-method-icon-badge"><i class="bi ' + (methodIcons[m] || 'bi-wallet2') + '"></i></span>'
+                + '<span class="pos-method-text"><span class="pos-method-name">' + methodLabel(m) + '</span>'
+                + '<span class="pos-method-sub">' + (disabled ? 'Terminal unavailable' : (methodHints[m] || '')) + '</span></span>';
             btn.dataset.method = m;
             if (disabled) { btn.title = 'No card terminal is currently paired.'; }
             btn.addEventListener('click', function () {
@@ -1414,6 +1619,42 @@
         // Right-hand Donation Summary card + the main action button's label both track the
         // amount/name/method live, so the operator (and the donor watching the screen) always
         // see exactly what's about to be charged/recorded before pressing anything.
+        // The box above the main button: what pressing it will actually do for the chosen method.
+        function updateMethodNote() {
+            const box = document.getElementById('posMethodNote');
+            if (!box) { return; }
+            let icon = 'bi-check-circle', title = '', text = '', tone = 'ok';
+            if (selectedMethod === PLEDGE_METHOD) {
+                icon = 'bi-journal-bookmark'; tone = 'info';
+                title = 'Pledge — no payment taken';
+                text = 'The full amount is recorded as promised. Take payments later from Pending.';
+            } else if (selectedMethod === 'EFT Terminal') {
+                icon = 'bi-credit-card-2-front';
+                title = 'Card payment';
+                text = 'Charged on the ' + currentTerminalLabel() + ' terminal.';
+            } else if (selectedMethod === 'Bank Transfer') {
+                icon = 'bi-hourglass-split'; tone = 'wait';
+                title = 'Pending confirmation';
+                text = 'Bank transfer requires verification.';
+            } else if (selectedMethod === 'Cheque') {
+                icon = 'bi-hourglass-split'; tone = 'wait';
+                title = 'Pending confirmation';
+                text = 'The cheque must clear before it counts as paid.';
+            } else if (selectedMethod === 'Cash') {
+                icon = 'bi-cash-coin';
+                title = 'Paid now';
+                text = 'Recorded as paid straight away. Place the cash in the till.';
+            } else if (selectedMethod) {
+                title = 'Paid now';
+                text = 'Recorded as paid straight away.';
+            }
+            box.hidden = !title;
+            box.dataset.tone = tone;
+            document.getElementById('posMethodNoteIcon').className = 'bi ' + icon;
+            document.getElementById('posMethodNoteTitle').textContent = title;
+            document.getElementById('posMethodNoteText').textContent = text;
+        }
+
         function updatePosSummary() {
             syncPledgeTile();
             const amt = parseFloat((amountInput.value || '').trim()) || 0;
@@ -1426,26 +1667,40 @@
             const summaryMethod = document.getElementById('posSummaryMethod');
             if (summaryAmount) { summaryAmount.textContent = amtText; }
             if (summaryTotal) { summaryTotal.textContent = amtText; }
-            if (summaryName) { summaryName.textContent = name || 'Donor not entered yet'; }
+            if (summaryName) {
+                summaryName.textContent = name || 'Not entered yet';
+                summaryName.classList.toggle('is-empty', !name);
+            }
             if (summaryMethod) {
                 summaryMethod.textContent = selectedMethod === PLEDGE_METHOD
                     ? 'Pledge — pay later'
-                    : (selectedMethod ? ('via ' + methodLabel(selectedMethod)) : '');
+                    : (selectedMethod ? methodLabel(selectedMethod) : '—');
             }
+            const summaryCategory = document.getElementById('posSummaryCategory');
+            if (summaryCategory) {
+                let purpose = '';
+                try { purpose = purposeValue; } catch (e) { purpose = ''; }
+                summaryCategory.textContent = (!purpose || purpose === 'Event Donation') ? 'General donation' : purpose;
+            }
+            updateMethodNote();
+            const mobileTotal = document.getElementById('posMobileTotal');
+            const mobileMethod = document.getElementById('posMobileMethod');
+            if (mobileTotal) { mobileTotal.textContent = amtText; }
+            if (mobileMethod) { mobileMethod.textContent = summaryMethod ? summaryMethod.textContent : ''; }
 
             const saveBtn = document.getElementById('posSaveBtn');
             if (saveBtn) {
+                const amtSuffix = amt > 0 ? ' <span class="pos-save-btn-amount">' + escapeHtmlPos(amtText) + '</span>' : '';
                 if (selectedMethod === PLEDGE_METHOD) {
-                    saveBtn.innerHTML = '<i class="bi bi-journal-bookmark-fill me-2"></i>Record Pledge' + (amt > 0 ? ' — ' + amtText : '') + ' <span class="pos-save-btn-terminal">no payment taken</span>';
+                    saveBtn.innerHTML = '<i class="bi bi-journal-bookmark-fill"></i><span>Record pledge</span>' + amtSuffix;
                 } else if (selectedMethod === 'EFT Terminal') {
-                    saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '') + ' <span class="pos-save-btn-terminal">on ' + escapeHtmlPos(currentTerminalLabel()) + ' Terminal</span>';
+                    saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill"></i><span>Charge card</span>' + amtSuffix;
                 } else if (methodIsImmediate(selectedMethod)) {
-                    saveBtn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-2"></i>PAY' + (amt > 0 ? ' ' + amtText : '');
+                    saveBtn.innerHTML = '<i class="bi bi-check-circle-fill"></i><span>Record payment</span>' + amtSuffix;
                 } else {
                     // Bank Transfer/Cheque: a committed amount awaiting confirmation, never a
-                    // Pledge (no payment method chosen) — the two are deliberately kept
-                    // distinct everywhere else, so this label must not call it "Pledge" either.
-                    saveBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Record' + (amt > 0 ? ' — ' + amtText : '') + ' <span class="pos-save-btn-terminal">pending confirmation</span>';
+                    // Pledge (no payment method chosen) — the two are kept distinct everywhere.
+                    saveBtn.innerHTML = '<i class="bi bi-hourglass-split"></i><span>Record pending donation</span>' + amtSuffix;
                 }
             }
 
@@ -2050,6 +2305,7 @@
                 if (btn.getAttribute('role') === 'tab') { btn.setAttribute('aria-selected', on ? 'true' : 'false'); }
             });
             window.scrollTo(0, 0);
+            if (typeof syncMobileBar === 'function') { syncMobileBar(); }
             if (name === 'pending') { openPendingView(); }
             if (name === 'till' && typeof window.posOnTillOpen === 'function') { window.posOnTillOpen(); }
         }
@@ -2060,6 +2316,31 @@
                 showPosView(this.dataset.view);
             });
         });
+
+        // ---- Phones: sticky total bar, shown on New donation while the checkout column is
+        // scrolled out of view; its button scrolls to the checkout.
+        let posCheckoutInView = false;
+        function syncMobileBar() {
+            const bar = document.getElementById('posMobileBar');
+            if (!bar) { return; }
+            const narrow = window.matchMedia('(max-width: 899px)').matches;
+            bar.hidden = !(narrow && posCurrentView === 'entry' && !posCheckoutInView);
+            document.body.classList.toggle('has-mobile-bar', !bar.hidden);
+        }
+        (function () {
+            const side = document.querySelector('.pos-side');
+            const btn = document.getElementById('posMobileCheckoutBtn');
+            if (!side || !btn) { return; }
+            if ('IntersectionObserver' in window) {
+                new IntersectionObserver(function (entries) {
+                    posCheckoutInView = entries[0].isIntersecting;
+                    syncMobileBar();
+                }, { threshold: 0.15 }).observe(side);
+            }
+            window.addEventListener('resize', syncMobileBar);
+            btn.addEventListener('click', function () { side.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+            syncMobileBar();
+        })();
 
         // ---- Pending tab: the list is fetched fresh each time the tab opens (and on Refresh),
         // and the count on the tab is refreshed on load, after every save, and once a minute.
@@ -2148,7 +2429,7 @@
             if (editBanner && !editBanner.hidden) {
                 editBanner.hidden = true;
                 const entryTab = document.getElementById('posTabEntry');
-                if (entryTab) { entryTab.innerHTML = '<i class="bi bi-plus-circle"></i>New entry'; }
+                if (entryTab) { entryTab.innerHTML = '<i class="bi bi-plus-circle"></i><span class="pos-nav-tab-label">New donation</span>'; }
                 try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
             }
             refreshPendingCount();
