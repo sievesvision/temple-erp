@@ -1952,6 +1952,23 @@
                                                 </div>
                                             </div>
                                         </div>
+                                        <div class="settings-section">
+                                            <h5><i class="bi bi-display"></i>Donation Counter</h5>
+                                            <p class="text-muted small mb-3">The colour scheme of this event's counter screen (Open POS).</p>
+                                            @php $posThemeNow = $event->pos_theme ?: 'maroon'; @endphp
+                                            <div class="ec-theme-choices" role="radiogroup" aria-label="Counter colour scheme">
+                                                <label class="ec-theme-choice">
+                                                    <input type="radio" name="pos_theme" value="maroon" {{ $posThemeNow === 'maroon' ? 'checked' : '' }}>
+                                                    <span class="ec-theme-choice__swatch" style="background:linear-gradient(135deg,#6B0F1A 0 60%,#C9952E 60%);"></span>
+                                                    <span><strong>Temple maroon</strong><small>Maroon and gold (default)</small></span>
+                                                </label>
+                                                <label class="ec-theme-choice">
+                                                    <input type="radio" name="pos_theme" value="navy" {{ $posThemeNow === 'navy' ? 'checked' : '' }}>
+                                                    <span class="ec-theme-choice__swatch" style="background:linear-gradient(135deg,#0F1F3D 0 60%,#2563EB 60%);"></span>
+                                                    <span><strong>Navy and blue</strong><small>Same as the tickets counter</small></span>
+                                                </label>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <!-- MEDIA & IMAGES -->

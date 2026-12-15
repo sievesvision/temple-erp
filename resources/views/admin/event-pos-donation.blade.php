@@ -13,23 +13,37 @@
     <link href="{{ asset('vendor/fonts/ibm-plex-mono/ibm-plex-mono.css') }}" rel="stylesheet">
     <style>
         :root {
-            /* Counter palette (Dec 2026, same as the tickets counter): navy top bar, one blue
-               for every primary action. The names predate it — --maroon is "the primary action
-               colour" and --gold "the selected/active accent". */
-            --maroon: #2563EB;
-            --maroon-dark: #0F1F3D;
-            --gold: #2563EB;
-            --gold-hover: #1D4ED8;
-            --cream: #F1F5F9;
+            /* Two colour schemes, picked per event in the portal (Settings → Donations &
+               Payments → Donation Counter): the temple maroon below is the default, and
+               body.pos-theme-navy (further down) matches the tickets counter. --maroon is
+               "the primary action colour" and --gold "the selected/active accent" in both. */
+            --maroon: #6B0F1A;
+            --maroon-dark: #741521;
+            --gold: #C9952E;
+            --gold-hover: #B8862A;
+            --cream: #FBF7F0;
+            --nav-bg: #5A0C16;
+            --nav-tab-active-text: #6B0F1A;
+            --nav-accent: #E9C46A;
+            --accent-rgb: 201,149,46;
+            --primary-rgb: 107,15,26;
+            --summary-bg: linear-gradient(135deg, #FFF9ED 0%, #FFF2D0 100%);
+            --summary-border: #E5C27A;
+            --summary-label: #8A6A1E;
+            --summary-divider: rgba(165,107,19,0.25);
+            --banner-bg: #FDF0DB;
+            --banner-border: #EBCB8B;
+            --banner-text: #7A5A12;
+            --eft-head: linear-gradient(135deg, #8A0F1C 0%, #C23C4D 100%);
             --white: #FFFFFF;
             /* Firmer than the old #E6E9ED — a POS is read at a glance and worked fast, so
                every card/input/button needs a border that actually registers rather than
                nearly matching the white it sits on. */
-            --border: #CBD5E1;
+            --border: #D5DCE4;
             --shade: #E7ECF1;
             --shade-border: #C3CEDA;
-            --text-primary: #0F172A;
-            --text-secondary: #64748B;
+            --text-primary: #102A43;
+            --text-secondary: #52667A;
             --success: #10B981;
             --error: #EF4444;
             --serif: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -39,6 +53,18 @@
             --radius-sm: 8px;
             --radius-md: 10px;
             --radius-lg: 14px;
+        }
+
+        /* Navy and blue — same palette as the tickets counter. */
+        body.pos-theme-navy {
+            --maroon: #2563EB; --maroon-dark: #0F1F3D; --gold: #2563EB; --gold-hover: #1D4ED8;
+            --cream: #F1F5F9; --border: #CBD5E1; --text-primary: #0F172A; --text-secondary: #64748B;
+            --nav-bg: #0F1F3D; --nav-tab-active-text: #0F1F3D; --nav-accent: #93C5FD;
+            --accent-rgb: 37,99,235; --primary-rgb: 37,99,235;
+            --summary-bg: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+            --summary-border: #BFDBFE; --summary-label: #1E40AF; --summary-divider: rgba(37,99,235,0.2);
+            --banner-bg: #EFF6FF; --banner-border: #BFDBFE; --banner-text: #1E40AF;
+            --eft-head: linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%);
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         /* POS hardening: no accidental text selection/callouts from a fast tap-and-hold,
@@ -60,84 +86,60 @@
         h1, h2 { font-family: var(--serif); }
         button, input, select, textarea { font-family: inherit; }
 
-        /* ---------- Minimal topbar — no dashboard chrome, just identity + exits ---------- */
-        /* 3-column grid with the two OUTER tracks sharing the same 1fr, not an auto middle
-           track — that's what makes the title genuinely centred on the bar regardless of
-           how unevenly sized the brand and actions groups are (brand: logo+temple name;
-           actions: up to 4 icon buttons — never naturally equal). A previous attempt put
-           the FLEXIBLE track in the middle (auto 1fr auto) and left brand/actions
-           unconstrained, so on a narrow phone the actions group — needing more room than
-           its auto track implied — visually overlapped the title instead of yielding.
-           Here it's the other way around: brand and actions are the two tracks that share
-           space equally, and the title (the middle, auto-sized track) only ever gets
-           whatever's left after that equal split, truncating via its own min-width:0 +
-           ellipsis if it doesn't fit — it can never grow into either side. */
-        .pos-topbar {
-            background: var(--maroon-dark); position: sticky; top: 0; flex-shrink: 0;
-            color: white; padding: 12px 20px; display: grid; grid-template-columns: 1fr auto 1fr;
-            align-items: center; column-gap: 10px; box-shadow: 0 2px 10px rgba(15,23,42,0.18); z-index: 20; min-height: 72px;
+        /* ---------- Counter bar: who/what on the left, the two jobs (New entry / Pending) as
+           tabs in the middle, and the tools (Till, Terminal, Switch event, Account) on the
+           right — same layout as the tickets counter. ---------- */
+        .pos-nav {
+            position: sticky; top: 0; z-index: 30; flex-shrink: 0;
+            display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 10px 18px;
+            padding-top: calc(10px + env(safe-area-inset-top, 0px));
+            background: var(--nav-bg); color: #fff; box-shadow: 0 2px 10px rgba(15,23,42,0.18);
         }
-        .pos-topbar-brand { grid-column: 1; justify-self: start; display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .pos-topbar-logo { width: 40px; height: 40px; border-radius: 50%; object-fit: contain; background: #fff; padding: 2px; flex-shrink: 0; }
-        .pos-topbar-brand-text { min-width: 0; overflow: hidden; }
-        .pos-topbar-temple-name { font-weight: 800; font-size: clamp(0.8rem, 2.4vw, 1rem); line-height: 1.2; font-family: var(--serif); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .pos-topbar-temple-sub { font-size: 0.72rem; color: rgba(255,255,255,0.6); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-brand { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 0; }
+        .pos-brand-logo { width: 40px; height: 40px; border-radius: 50%; object-fit: contain; background: #fff; padding: 2px; flex-shrink: 0; }
+        .pos-brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+        .pos-brand-eyebrow { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--nav-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-brand-text h1 { font-family: inherit; font-size: 1.02rem; font-weight: 800; color: #fff; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-brand-sub { font-size: 0.74rem; color: rgba(255,255,255,0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        .pos-topbar-event-title { grid-column: 2; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 14px; text-align: center; overflow: hidden; }
-        .pos-flourish-line { flex: 1; max-width: 90px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); display: none; flex-shrink: 0; }
-        @media (min-width: 900px) { .pos-flourish-line { display: block; } }
-        .pos-topbar-event-title-text { min-width: 0; max-width: 100%; }
-        /* Sans, not the serif the temple name uses — on this dark maroon bar gold-on-serif
-           read low-contrast and slightly muddy at small sizes; a bold Inter in a bright cream
-           carries much better at a glance, with gold kept as a one-line accent label above it
-           instead of being the headline colour itself. */
-        .pos-topbar-event-eyebrow { font-family: 'Inter', sans-serif; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #93C5FD; line-height: 1; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .pos-topbar-event-title-text h1 { font-family: 'Inter', sans-serif; font-size: clamp(1.05rem, 2.4vw, 1.5rem); font-weight: 800; color: #fff; margin: 0; letter-spacing: 0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .pos-event-motto { font-size: 0.74rem; color: rgba(255,255,255,0.75); letter-spacing: 0.03em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        @media (max-width: 900px) { .pos-event-motto { display: none; } }
-
-        .pos-topbar-actions { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 8px; min-width: 0; justify-content: flex-end; }
-        .pos-topbar-btn { position: relative; background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.35); color: white; width: 44px; height: 44px; border-radius: var(--radius-sm); font-size: 1.05rem; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-        .pos-topbar-btn:hover { background: rgba(255,255,255,0.18); }
-        /* Flags that setup is incomplete — only ever shown when no terminal is paired yet. */
-        .pos-topbar-btn-setup::after { content: ''; position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); border: 1.5px solid var(--maroon-dark); }
-        {{-- The real terminal product photo, not a generic monitor glyph — sized a touch larger
-             than a plain icon font would need, since a photo this detailed reads as a blurry
-             smudge at the ~17px an icon glyph normally renders at. --}}
-        .pos-topbar-btn-icon-img { width: 28px; height: auto; display: block; }
-        @media (max-width: 700px) { .pos-topbar-temple-sub { display: none; } }
-        /* iPad and iPhone widths — the temple name next to the logo competes with the event
-           name for the same cramped row; the logo alone still identifies the temple, so only
-           the event name needs to survive at tablet/phone widths. */
-        @media (max-width: 1024px) { .pos-topbar-brand-text { display: none; } }
-
-        /* Always one row, even on a phone — the old design switched to a two-row stack below
-           900px so the event name would never get squeezed to nothing, but a counter operator
-           glancing at a locked-in-landscape or portrait phone reads a topbar that jumps
-           between one and two rows as unpolished. Instead everything shrinks together: the
-           temple name's own text is the first thing to go (the logo alone still identifies
-           the temple), action buttons shrink next, then the title's own type size — the grid's
-           three tracks and each piece's min-width:0/ellipsis do the rest. */
-        @media (max-width: 640px) {
-            /* The wider layout's true centering (1fr auto 1fr, equal side tracks) only
-               works because there's room for both sides to claim an equal share — on an
-               iPhone-width screen the actions cluster (up to 3 icon buttons even after
-               losing "Back to portal" to the Account menu) genuinely needs more room than
-               the logo-only brand side, and forcing them to equal tracks starved the title's
-               own track down to almost nothing, overlapping it with the icons either side.
-               Below this width, brand and actions are both already shrunk to a small,
-               predictable size by the rules below, so letting them size to their own
-               content (auto) and giving the title whatever's left (1fr) avoids the overlap
-               entirely — it just no longer sits at the mathematically exact center on a
-               phone, which matters far less here than not colliding with the icons. */
-            .pos-topbar { grid-template-columns: auto 1fr auto; padding: 8px 10px; column-gap: 6px; min-height: 58px; }
-            .pos-topbar-logo { width: 30px; height: 30px; }
-            .pos-topbar-actions { gap: 4px; }
-            .pos-topbar-btn { width: 34px; height: 34px; font-size: 0.85rem; border-radius: 7px; }
-            .pos-topbar-btn-icon-img { width: 20px; }
-            .pos-topbar-event-eyebrow { font-size: 0.56rem; letter-spacing: 0.1em; }
-            .pos-topbar-event-title-text h1 { font-size: 0.92rem; }
+        .pos-nav-tabs { display: flex; gap: 4px; padding: 4px; background: rgba(255,255,255,0.09); border-radius: 12px; flex-shrink: 0; }
+        .pos-nav-tab {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px;
+            border: none; border-radius: 9px; background: transparent; color: rgba(255,255,255,0.82);
+            font-weight: 600; font-size: 0.92rem; white-space: nowrap;
         }
+        .pos-nav-tab i { font-size: 1.05rem; }
+        .pos-nav-tab:hover { color: #fff; background: rgba(255,255,255,0.08); }
+        .pos-nav-tab.active { background: #fff; color: var(--nav-tab-active-text); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
+        .pos-nav-badge { min-width: 22px; padding: 1px 7px; border-radius: 99px; font-size: 0.74rem; font-weight: 700; line-height: 1.5; background: #F59E0B; color: #1F1300; text-align: center; }
+        .pos-nav-badge:empty { display: none; }
+
+        .pos-nav-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: 1 1 0; min-width: 0; }
+        .pos-nav-tool {
+            position: relative; display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 13px;
+            border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; background: rgba(255,255,255,0.06);
+            color: #fff; font-weight: 600; font-size: 0.85rem; white-space: nowrap; text-decoration: none;
+        }
+        .pos-nav-tool:hover, .pos-nav-tool[aria-expanded="true"] { background: rgba(255,255,255,0.16); color: #fff; }
+        .pos-nav-tool.active { background: #fff; color: var(--nav-tab-active-text); border-color: #fff; }
+        .pos-nav-tool i { font-size: 1.02rem; }
+        .pos-nav-tool.dropdown-toggle::after { margin-left: 2px; }
+        /* Flags that EFT setup is incomplete — only ever shown when no terminal is paired yet. */
+        .pos-nav-tool.pos-topbar-btn-setup::after { content: ''; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #FBBF24; border: 1.5px solid var(--nav-bg); }
+        .pos-nav .dropdown-menu { border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 12px 30px rgba(15,23,42,0.18); padding: 6px; min-width: 220px; }
+        .pos-nav .dropdown-item { border-radius: 8px; padding: 9px 12px; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
+        .pos-nav .dropdown-item:hover { background: var(--shade); }
+        .pos-nav .dropdown-header { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+        .pos-nav .dropdown-item i { width: 20px; color: var(--text-secondary); }
+
+        @media (max-width: 1180px) { .pos-nav-tool-label, .pos-brand-sub { display: none; } .pos-nav-tool { padding: 0 11px; } }
+        @media (max-width: 860px) {
+            .pos-nav { flex-wrap: wrap; gap: 10px; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+            .pos-nav-tabs { order: 3; width: 100%; }
+            .pos-nav-tab { flex: 1; padding: 0 10px; }
+            .pos-brand-eyebrow { display: none; }
+        }
+        @media (max-width: 480px) { .pos-brand-logo { width: 32px; height: 32px; } .pos-nav-tool { height: 38px; padding: 0 9px; } }
 
         /* ---------- Main entry area ---------- */
         /* Full-width POS workspace, not a narrow centred web form — the container just gets
@@ -164,6 +166,36 @@
         .pos-view-back-btn:hover { border-color: var(--gold-hover); color: var(--text-primary); }
         .pos-settle-view { display: none; }
         .pos-settle-view.active { display: block; }
+
+        /* Pending — its own tab now, not a dropdown over the form. */
+        .pos-pending-view { max-width: 1400px; margin: 0 auto; width: 100%; }
+        .pos-pending-view[hidden] { display: none; }
+        .pos-panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 1px 4px rgba(15,23,42,0.06); padding: 20px 22px; }
+        .pos-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+        .pos-panel-head h2 { font-family: inherit; font-size: 1.2rem; font-weight: 800; margin: 0 0 3px; color: var(--text-primary); }
+        .pos-panel-head p { margin: 0; font-size: 0.86rem; color: var(--text-secondary); }
+        .pos-panel-tools { display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 260px; }
+        .pos-search { position: relative; flex: 1; }
+        .pos-search i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; }
+        .pos-search input { width: 100%; height: 46px; padding: 0 14px 0 38px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 0.95rem; color: var(--text-primary); background: var(--white); }
+        .pos-search input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.15); }
+        .pos-icon-btn { width: 46px; height: 46px; flex-shrink: 0; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--white); color: var(--text-secondary); font-size: 1.05rem; }
+        .pos-icon-btn:hover { color: var(--text-primary); border-color: var(--gold); }
+        .pos-pending-view .pt-table-wrap { margin-top: 0; }
+        .pos-pending-view .pt-table tbody td { padding: 13px 14px; font-size: 0.92rem; }
+        .pos-pending-view .pt-name { font-weight: 600; }
+        .pos-pending-empty { text-align: center; padding: 48px 16px; color: var(--text-secondary); }
+        .pos-pending-empty i { display: block; font-size: 2rem; color: var(--success); margin-bottom: 8px; }
+        .pos-pending-empty strong { display: block; color: var(--text-primary); font-size: 1rem; margin-bottom: 2px; }
+        @media (max-width: 640px) { .pos-panel { padding: 16px 14px; } .pos-panel-tools { min-width: 0; flex-basis: 100%; } }
+
+        /* Edit-mode strip above the form (shown while taking payment on a pending donation). */
+        .pos-edit-banner { max-width: 1600px; margin: 0 auto 14px; background: var(--banner-bg); border: 1px solid var(--banner-border); color: var(--banner-text); border-radius: var(--radius-md); padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-weight: 600; }
+        .pos-edit-banner[hidden] { display: none; }
+        .pos-edit-banner > i { font-size: 1.2rem; }
+        .pos-edit-banner-figures { display: flex; gap: 6px 16px; flex-wrap: wrap; font-weight: 500; font-size: 0.86rem; }
+        .pos-edit-banner-figures b { font-weight: 700; }
+        .pos-edit-banner a { flex-shrink: 0; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 0.8rem; font-weight: 700; color: var(--banner-text); background: #fff; border: 1px solid var(--banner-border); border-radius: 8px; text-decoration: none; }
         /* Same comfortable max-width as .pos-grid, not full-bleed — wide tables read easier
            with a sensible line length than stretched edge-to-edge on a desktop monitor, while
            still getting the full width available on a tablet. */
@@ -209,14 +241,14 @@
            a label row, a centred hero-sized total block and a divider on the same information,
            which was most of what pushed the page past one screen's height on a laptop/tablet. */
         .pos-summary-card {
-            background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
-            border: 1.5px solid #BFDBFE; border-radius: var(--radius-md); padding: 12px 16px;
+            background: var(--summary-bg);
+            border: 1.5px solid var(--summary-border); border-radius: var(--radius-md); padding: 12px 16px;
             box-shadow: 0 1px 4px rgba(15,23,42,0.07);
         }
         .pos-summary-top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-        .pos-summary-label { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #1E40AF; font-weight: 800; }
+        .pos-summary-label { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--summary-label); font-weight: 800; }
         .pos-summary-total-center { text-align: center; margin: 12px 0 10px; }
-        .pos-summary-divider { height: 1px; background: rgba(37,99,235,0.2); }
+        .pos-summary-divider { height: 1px; background: var(--summary-divider); }
         .pos-summary-total-value { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums; font-size: clamp(1.9rem, 5vw, 2.4rem); font-weight: 800; color: var(--maroon); line-height: 1.1; }
         .pos-summary-meta-line { margin-top: 8px; text-align: left; font-size: 0.82rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .pos-summary-meta-line #posSummaryName { color: var(--text-primary); font-weight: 600; }
@@ -241,25 +273,11 @@
             background: var(--white); border: 1.5px solid var(--border); border-radius: 7px;
         }
         .pos-card-title-clear-btn:active { background: var(--cream); }
-        /* Solid, filled treatment — distinct from Clear's quiet outline button — so it reads
-           as the thing worth noticing on this row, not a peer utility action. No count
-           badge: keeping a live number correct would mean refreshing it after every save,
-           EFT approval, tier change etc, and a stale number is worse than none — opening
-           the popup (which always fetches fresh) is the one place the count needs to be
-           right. */
-        .pos-pending-trigger-btn {
-            flex-shrink: 0; display: flex; align-items: center; gap: 7px;
-            padding: 8px 15px; font-size: 0.82rem; font-weight: 700; color: #fff;
-            background: linear-gradient(135deg, #0F1F3D 0%, #1E3A8A 100%);
-            border: none; border-radius: 9px; box-shadow: 0 2px 7px rgba(15,31,61,0.3);
-        }
-        .pos-pending-trigger-btn:active { filter: brightness(0.92); }
         /* A phone's own card width is already tight with two buttons here — the icon alone
            (search glass / undo arrow) reads clearly enough on its own, so the label is the
            first thing to go rather than letting the row wrap or crowd the title text. */
         @media (max-width: 420px) {
             .pos-card-title-clear-btn { padding: 6px 9px; }
-            .pos-pending-trigger-btn { padding: 7px 10px; }
             .pos-card-title-btn-label { display: none; }
         }
 
@@ -294,7 +312,7 @@
             width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 1.02rem; font-weight: 600;
             color: var(--text-primary); background: var(--white); min-height: 50px;
         }
-        .pos-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
+        .pos-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.15); }
         .pos-input::placeholder, .pos-amount-input-wrap input::placeholder, .pos-field-inline-input::placeholder { color: #9AA7B4; font-weight: 400; opacity: 1; }
         .pos-textarea { min-height: 72px; font-weight: 500; font-size: 0.98rem; resize: vertical; }
         .pos-row { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
@@ -305,7 +323,7 @@
         /* Donor fields — a leading icon plus a stacked label/placeholder inside one bordered
            box; touch targets stay at/above the ~48px minimum without ballooning past it. */
         .pos-field-box { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 6px 14px; min-height: 54px; background: var(--white); }
-        .pos-field-box:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
+        .pos-field-box:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.15); }
         .pos-field-icon { font-size: 1.1rem; color: var(--text-secondary); flex-shrink: 0; }
         .pos-field-stack { display: flex; flex-direction: column; flex: 1; min-width: 0; }
         .pos-field-inline-label { font-size: 0.74rem; color: var(--text-secondary); font-weight: 700; }
@@ -327,7 +345,7 @@
            currency right next to what they're typing. Mono figure face so the typed amount
            matches the preset tiles and summary total it feeds into. */
         .pos-amount-input-wrap { display: flex; align-items: stretch; border: 1.5px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--white); }
-        .pos-amount-input-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
+        .pos-amount-input-wrap:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.15); }
         .pos-amount-prefix { display: flex; align-items: center; justify-content: center; padding: 0 14px; background: var(--cream); color: var(--text-secondary); font-weight: 800; font-size: 1.02rem; border-right: 1.5px solid var(--border); flex-shrink: 0; }
         .pos-amount-input-wrap input { border: none; flex: 1; min-width: 0; min-height: 52px; padding: 12px 14px; font-size: 1.15rem; font-weight: 600; color: var(--text-primary); background: transparent; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums; }
         .pos-amount-input-wrap input:focus { outline: none; box-shadow: none; }
@@ -361,7 +379,7 @@
         .pos-quick-amount-btn:active, .pos-tier-quick-btn:active { background: #E7ECF1; }
         .pos-quick-amount-btn.active, .pos-tier-quick-btn.active {
             background: linear-gradient(135deg, var(--gold) 0%, var(--gold-hover) 100%);
-            border-color: var(--gold); color: white; box-shadow: 0 3px 8px rgba(37,99,235,0.35);
+            border-color: var(--gold); color: white; box-shadow: 0 3px 8px rgba(var(--accent-rgb),0.35);
         }
 
         /* Donation-type pills — sit in the card's header row (top-right), each toggling its
@@ -400,7 +418,7 @@
            another way of paying right now. */
         .pos-method-btn.pos-method-pledge:not(.active) { border-style: dashed; background: var(--white); }
         .pos-method-btn { position: relative; min-width: 0; padding: 12px 8px; text-align: center; line-height: 1.2; min-height: 92px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--shade); font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .pos-method-btn.active { border-color: var(--gold); background: var(--gold); color: white; box-shadow: 0 4px 10px rgba(37,99,235,0.3); }
+        .pos-method-btn.active { border-color: var(--gold); background: var(--gold); color: white; box-shadow: 0 4px 10px rgba(var(--accent-rgb),0.3); }
         .pos-method-btn.active::after {
             content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
             width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent;
@@ -418,7 +436,7 @@
         .pos-save-btn {
             width: 100%; padding: 18px; border-radius: var(--radius-md); border: none;
             background: var(--maroon); color: white; font-weight: 700; font-size: 1.15rem;
-            box-shadow: 0 4px 14px rgba(37,99,235,0.3); min-height: 68px;
+            box-shadow: 0 4px 14px rgba(var(--primary-rgb),0.3); min-height: 68px;
         }
         .pos-save-btn:disabled { opacity: 0.55; }
         .pos-save-btn:active { transform: scale(0.98); }
@@ -435,7 +453,7 @@
            that reads first, not just more small grey text. ---------- */
         .pos-pending-amount {
             display: inline-block; margin-top: 3px; padding: 2px 9px; border-radius: 20px;
-            background: #EFF6FF; color: var(--maroon); font-weight: 800; font-size: 0.78rem;
+            background: rgba(var(--accent-rgb),0.12); color: var(--maroon); font-weight: 800; font-size: 0.78rem;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric: tabular-nums;
         }
 
@@ -474,14 +492,6 @@
             .find-devotee-modal { max-height: calc(100dvh - 40px); }
         }
         .find-devotee-modal.pending-transactions-modal { max-width: 960px; }
-        /* Anchored dropdown, not a centred modal takeover — opens right under the "Pending"
-           button (see positionPendingDropdown() in the JS below, which sets top/left/
-           max-height inline once the button's actual on-screen position is known) rather
-           than the dead centre of the screen, so it reads as "here's what that button
-           opened" instead of a disconnected popup. No dimmed backdrop either, for the same
-           reason — this is a lightweight dropdown, not an interrupting takeover. */
-        #pendingTransactionsOverlay { background: transparent; align-items: flex-start; justify-content: flex-start; padding: 0; }
-        #pendingTransactionsOverlay .find-devotee-modal { box-shadow: 0 16px 40px rgba(15,23,42,0.22); border: 1px solid var(--border); }
         .find-devotee-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
         .find-devotee-header-title { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 1.05rem; color: var(--text-primary); }
         .find-devotee-header-title i { color: var(--gold-hover); font-size: 1.05rem; }
@@ -491,7 +501,7 @@
             width: 100%; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
             padding: 12px 14px; font-size: 1rem; outline: none; color: var(--text-primary);
         }
-        .find-devotee-search-input:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(37,99,235,0.15); }
+        .find-devotee-search-input:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(var(--accent-rgb),0.15); }
         .find-devotee-hint { font-size: 0.8rem; color: var(--text-secondary); margin-top: 7px; }
         .find-devotee-results { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
         .find-devotee-result { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; background: var(--shade); }
@@ -644,7 +654,7 @@
              the transaction is still in progress, green once approved, red once declined. Zero
              JS changes needed. --}}
         .eft-modal-header {
-            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%);
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), var(--eft-head);
             color: white; padding: 18px 20px; font-weight: 800; letter-spacing: 0.06em;
             font-size: 0.95rem; text-transform: uppercase; flex-shrink: 0;
         }
@@ -797,7 +807,7 @@
              applies here even though the status box also uses the 'error' tint for both. These
              rules win over the .error-driven ones above whenever the override is visible. --}}
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header {
-            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), linear-gradient(135deg, #1D4ED8 0%, #3B82F6 100%);
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.18), transparent 60%), var(--eft-head);
         }
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-title-error,
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-icon-error { display: none; }
@@ -808,36 +818,41 @@
 
     </style>
 </head>
-<body>
+<body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}">
     @include('partials.test-banner')
-    <header class="pos-topbar">
-        <div class="pos-topbar-brand">
-            <img src="{{ $temple['admin_logo_icon'] ?? $temple['logo'] ?? '' }}" alt="" class="pos-topbar-logo">
-            <div class="pos-topbar-brand-text">
-                <div class="pos-topbar-temple-name">{{ $temple['name'] ?? 'Temple' }}</div>
-                @if(!empty($temple['subtitle']))
-                <div class="pos-topbar-temple-sub">{{ $temple['subtitle'] }}</div>
-                @endif
-            </div>
-        </div>
-
-        <div class="pos-topbar-event-title">
-            <span class="pos-flourish-line"></span>
-            <div class="pos-topbar-event-title-text">
-                <div class="pos-topbar-event-eyebrow">Donation Counter</div>
+    <nav class="pos-nav" aria-label="Counter">
+        <div class="pos-brand">
+            <img src="{{ $temple['admin_logo_icon'] ?? $temple['logo'] ?? '' }}" alt="" class="pos-brand-logo">
+            <div class="pos-brand-text">
+                <span class="pos-brand-eyebrow">Donation Counter</span>
                 <h1>{{ $event->event_name }}</h1>
-                @if(!empty($temple['eyebrow']))
-                <div class="pos-event-motto">{{ $temple['eyebrow'] }}</div>
-                @endif
+                <span class="pos-brand-sub">{{ $temple['name'] ?? 'Temple' }} · {{ auth()->user()->name }}</span>
             </div>
-            <span class="pos-flourish-line"></span>
         </div>
 
-        <div class="pos-topbar-actions">
+        <div class="pos-nav-tabs" role="tablist" aria-label="Counter views">
+            <button type="button" class="pos-nav-tab active" role="tab" aria-selected="true" data-view="entry" id="posTabEntry">
+                <i class="bi {{ $editDonation ? 'bi-arrow-repeat' : 'bi-plus-circle' }}"></i>{{ $editDonation ? 'Complete payment' : 'New entry' }}
+            </button>
+            @if($canEditCurrentTransactions)
+            <button type="button" class="pos-nav-tab" role="tab" aria-selected="false" data-view="pending" id="posPendingPaymentsBtn" title="Pending Transactions awaiting payment">
+                <i class="bi bi-hourglass-split"></i>Pending <span class="pos-nav-badge" id="posPendingCount"></span>
+            </button>
+            @endif
+        </div>
+
+        <div class="pos-nav-tools">
+            @if($canSettleCash)
+            <button type="button" class="pos-nav-tool" data-view="till" id="posSettleTillMenuBtn" title="Settle Till"><i class="bi bi-cash-stack"></i><span class="pos-nav-tool-label">Till</span></button>
+            @endif
+            {{-- Always visible, paired or not — the one way into terminal pairing a counter
+                 user can always reach (see EftTerminalAccess). The dot flags that nothing is
+                 paired yet. --}}
+            <button type="button" class="pos-nav-tool" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings"><i class="bi bi-credit-card-2-front"></i><span class="pos-nav-tool-label">Terminal</span></button>
             @if($switchableEvents->count())
             <div class="dropdown">
-                <button class="pos-topbar-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Event">
-                    <i class="bi bi-arrow-left-right"></i>
+                <button class="pos-nav-tool dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Event">
+                    <i class="bi bi-arrow-left-right"></i><span class="pos-nav-tool-label">Event</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li><h6 class="dropdown-header">Switch Event</h6></li>
@@ -847,57 +862,41 @@
                 </ul>
             </div>
             @endif
-            <!-- Always visible, regardless of whether a terminal is currently paired — the
-                 Switch button near Pay only ever shows up while "EFT Terminal" is the selected
-                 payment method (and that method stays disabled with nothing paired to pick), so
-                 it's not a reliable way in. This is the one entry point to terminal
-                 settings/pairing a pos-level user can always reach — see EftTerminalAccess's own
-                 docblock on why this tier is trusted to pair here. The gold dot flags that setup
-                 still needs attention (nothing paired yet); it clears once a terminal is paired,
-                 but the button itself never disappears. -->
-            <button type="button" class="pos-topbar-btn" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings"><img src="{{ asset('images/eft_terminal_icon.png') }}" alt="" class="pos-topbar-btn-icon-img"></button>
             <div class="dropdown">
-                <button class="pos-topbar-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
-                    <i class="bi bi-person-fill"></i>
+                <button class="pos-nav-tool dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
+                    <i class="bi bi-person-circle"></i><span class="pos-nav-tool-label">Account</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    @if($canSettleCash)
-                    <li><a class="dropdown-item" href="#" id="posSettleTillMenuBtn"><i class="bi bi-cash-stack me-2"></i>Settle Till</a></li>
-                    @endif
+                    <li><h6 class="dropdown-header">{{ auth()->user()->name }}</h6></li>
                     @if($canReturnToConsole)
-                    <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-gear-fill me-2"></i>Portal</a></li>
+                    <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
                     @endif
                     @if($canManagePosPin)
-                    <li><a class="dropdown-item" href="{{ route('pos.pin.edit') }}"><i class="bi bi-grid-3x3-gap-fill me-2"></i>Manage POS PIN</a></li>
+                    <li><a class="dropdown-item" href="{{ route('pos.pin.edit') }}"><i class="bi bi-grid-3x3-gap-fill"></i>Manage POS PIN</a></li>
                     @endif
-                    <li><a class="dropdown-item" href="{{ route('logout', ['from' => 'pos']) }}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{{ route('logout', ['from' => 'pos']) }}"><i class="bi bi-box-arrow-right"></i>Logout</a></li>
                 </ul>
             </div>
         </div>
-    </header>
+    </nav>
 
     <div class="pos-main">
         <div id="posEntryView">
         @if($editDonation)
-        <div style="max-width:1100px; margin:0 auto 16px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:14px; padding:12px 18px; display:flex; align-items:center; gap:10px; color:#1E40AF; font-weight:600; flex-wrap:wrap;">
-            <i class="bi bi-arrow-repeat" style="font-size:1.2rem;"></i>
-            <span style="flex:1; min-width:200px;">
-                Completing a pending transaction
-                {{-- Partial Pledge Payments: Pledged/Paid/Outstanding so staff see at a
-                     glance how much of this pledge is still owed before deciding the amount
-                     to take — same figures as the Admin Portal's own Pledge Summary. --}}
-                <span style="font-weight:400; font-size:0.85rem;">
-                    — Pledged {{ $temple['currency'] ?? '' }} {{ number_format($editDonation->amount, 2) }}
-                    · Paid {{ $temple['currency'] ?? '' }} {{ number_format($editDonation->total_paid, 2) }}
-                    · Outstanding {{ $temple['currency'] ?? '' }} {{ number_format($editDonation->outstanding_balance, 2) }}
-                </span>
+        <div class="pos-edit-banner" id="posEditBanner">
+            <i class="bi bi-arrow-repeat"></i>
+            <span>Completing a pending transaction</span>
+            {{-- Partial Pledge Payments: Pledged/Paid/Outstanding so staff see at a glance how
+                 much of this pledge is still owed — same figures as the portal's Pledge Summary. --}}
+            <span class="pos-edit-banner-figures">
+                <span>Pledged <b>{{ $temple['currency'] ?? '' }} {{ number_format($editDonation->amount, 2) }}</b></span>
+                <span>Paid <b>{{ $temple['currency'] ?? '' }} {{ number_format($editDonation->total_paid, 2) }}</b></span>
+                <span>Outstanding <b>{{ $temple['currency'] ?? '' }} {{ number_format($editDonation->outstanding_balance, 2) }}</b></span>
             </span>
             {{-- IS_EDITING is set from the server-rendered $editDonation, not from form state —
-                 the Donor Details card's own Clear button only resets fields, it can't drop out
-                 of edit mode. This is the only way back to a plain new entry. --}}
-            <a href="{{ route('admin.events.pos', $event->event_id) }}" style="flex-shrink:0; display:flex; align-items:center; gap:5px; padding:5px 11px; font-size:0.78rem; font-weight:700; color:#1E40AF; background:#fff; border:1.5px solid #BFDBFE; border-radius:7px; text-decoration:none;" title="Cancel completing this transaction and start a new entry">
-                <i class="bi bi-x-lg"></i>Close &amp; New Entry
-            </a>
+                 this is the way back to a plain new entry. --}}
+            <a href="{{ route('admin.events.pos', $event->event_id) }}" title="Cancel completing this transaction and start a new entry"><i class="bi bi-x-lg"></i>Close &amp; New Entry</a>
         </div>
         @endif
         <div class="pos-grid">
@@ -906,11 +905,6 @@
                     <div class="pos-card-title">
                         <span class="pos-step-badge">1</span>Donor Details
                         <span class="pos-card-title-actions">
-                            @if($canEditCurrentTransactions)
-                            <button type="button" class="pos-pending-trigger-btn" id="posPendingPaymentsBtn" title="Pending transactions awaiting completion">
-                                <i class="bi bi-clock-fill"></i><span class="pos-card-title-btn-label">Pending Transactions</span>
-                            </button>
-                            @endif
                             <button type="button" class="pos-card-title-clear-btn" id="posClearBtn" title="Clear form"><i class="bi bi-arrow-counterclockwise"></i><span class="pos-card-title-btn-label">Clear</span></button>
                         </span>
                     </div>
@@ -1034,6 +1028,31 @@
         </div>
         </div>
 
+        {{-- Pending — guest donations still waiting on payment (bank transfers not yet
+             confirmed, pledges, part-paid pledges). Fetched fresh from
+             PosDonationController::pendingPayments() whenever the tab opens; tapping a row
+             opens it in New entry (?edit_id=) to take the payment. --}}
+        @if($canEditCurrentTransactions)
+        <div class="pos-pending-view" id="posPendingView" hidden>
+            <div class="pos-panel">
+                <div class="pos-panel-head">
+                    <div>
+                        <h2>Pending Transactions</h2>
+                        <p>Bank transfers, pledges and part-paid pledges still waiting on payment. Tap one to take its payment.</p>
+                    </div>
+                    <div class="pos-panel-tools">
+                        <div class="pos-search">
+                            <i class="bi bi-search"></i>
+                            <input type="text" id="pendingTransactionsInput" placeholder="Search by name, mobile or email" autocomplete="off" aria-label="Search pending transactions">
+                        </div>
+                        <button type="button" class="pos-icon-btn" id="posPendingRefreshBtn" title="Refresh" aria-label="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>
+                </div>
+                <div id="pendingTransactionsResults"><div class="find-devotee-loading">Loading…</div></div>
+            </div>
+        </div>
+        @endif
+
         {{-- Settle Till — a full replacement view (swapped in by the Account menu's "Settle
              Till" item below) instead of the old popup, matching Ticket POS's own Till view.
              Re-fetched fresh every time it's opened (see the script near the bottom of this
@@ -1042,7 +1061,7 @@
         <div class="pos-settle-view" id="posSettleTillView">
             <div class="pos-view-header">
                 <h2><i class="bi bi-cash-stack me-2"></i>Settle Till</h2>
-                <button type="button" class="pos-view-back-btn" id="posSettleTillBackBtn"><i class="bi bi-arrow-left"></i>Back to Donations</button>
+                <button type="button" class="pos-view-back-btn" id="posSettleTillBackBtn"><i class="bi bi-arrow-left"></i>Back to new entry</button>
             </div>
             <div id="posSettleTillBody">
                 @include('admin.partials.cash-settlement-pane', ['context' => 'pos', 'scope' => 'event', 'eventId' => $event->event_id, 'cashPreview' => $cashPreview, 'cashBankings' => $cashBankings, 'cashSettlements' => $cashSettlements, 'canViewCashHistory' => $canViewCashHistory, 'currentTransactions' => $currentTransactions, 'lastSettlementDate' => $lastSettlementDate, 'canEditCurrentTransactions' => $canEditCurrentTransactions, 'temple' => $temple])
@@ -1080,31 +1099,6 @@
         </div>
     </div>
 
-    {{-- Pending Transactions — reuses the "Find Existing Devotee" popup's own shell/colour
-         theme (the devotee-lookup feature itself is disabled for now; this slot now opens
-         this instead), but as a wide single-line table rather than that popup's result
-         cards. Fetched fresh from PosDonationController::pendingPayments() every time it
-         opens AND after every donation save (see the JS below) — Save Donation is a plain
-         fetch() with no page reload, so a list rendered once at page load would keep
-         showing a transaction the operator just finished. Guest donations only; a Pending
-         devotee donation has no "complete in POS" action to offer here, same bar the
-         ?edit_id completion flow below already uses. --}}
-    @if($canEditCurrentTransactions)
-    <div class="find-devotee-overlay" id="pendingTransactionsOverlay">
-        <div class="find-devotee-modal pending-transactions-modal" role="dialog" aria-modal="true" aria-labelledby="pendingTransactionsTitle">
-            <div class="find-devotee-header">
-                <div class="find-devotee-header-title" id="pendingTransactionsTitle"><i class="bi bi-clock-fill"></i>Pending Transactions</div>
-                <button type="button" class="find-devotee-close-btn" id="pendingTransactionsCloseBtn" aria-label="Close">&times;</button>
-            </div>
-            <div class="find-devotee-body">
-                <input type="text" class="find-devotee-search-input" id="pendingTransactionsInput" placeholder="Search by name, mobile or email" autocomplete="off">
-                <div id="pendingTransactionsResults">
-                    <div class="find-devotee-loading">Loading…</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    @endif
 
     <div class="pos-confirm-overlay" id="posConfirmOverlay">
         <div class="pos-confirm-popup" role="dialog" aria-modal="true" aria-labelledby="posConfirmTitle">
@@ -1988,12 +1982,9 @@
 
         updatePosSummary();
 
-        // Pending Transactions — fetched fresh from the server every time the popup opens,
-        // never rendered once and left stale (Save Donation is a plain fetch() with no page
-        // reload, so a list built once at page load would keep showing a transaction the
-        // operator just finished). The button deliberately shows no count — keeping a
-        // number correct would mean refreshing it after every save/EFT-approval/etc, and a
-        // wrong number is worse than none; opening the popup is always accurate.
+        // Pending Transactions — fetched fresh from the server every time the Pending tab
+        // opens, never rendered once and left stale (Save Donation is a plain fetch() with no
+        // page reload). The count on the tab is refreshed after every save and once a minute.
         const PENDING_PAYMENTS_URL = @json(route('admin.events.pos.pending-payments', $event->event_id));
         let pendingFetchController = null;
         let pendingDebounceTimer = null;
@@ -2015,11 +2006,11 @@
             const resultsEl = document.getElementById('pendingTransactionsResults');
             if (!resultsEl) { return; }
             if (!results.length) {
-                resultsEl.innerHTML = '<div class="find-devotee-empty">No pending transactions right now.</div>';
+                resultsEl.innerHTML = '<div class="find-devotee-empty">No pending transactions match that search.</div>';
                 return;
             }
             resultsEl.innerHTML = '<div class="pt-table-wrap"><table class="pt-table"><thead><tr>'
-                + '<th>Date</th><th>Donor</th><th>Mobile</th><th>Email</th><th class="text-end">Amount</th><th aria-hidden="true"></th>'
+                + '<th>Date</th><th>Donor</th><th>Mobile</th><th>Email</th><th class="text-end">Still owed</th><th aria-hidden="true"></th>'
                 + '</tr></thead><tbody>'
                 + results.map(function (r) {
                     const meta = [r.date_time, r.masked_mobile, r.masked_email].filter(Boolean).map(escapeHtmlPos).join(' · ');
@@ -2039,91 +2030,99 @@
                 + '</tbody></table></div>';
         }
 
+        // ---- Counter views: New entry | Pending (tabs) and Till (tool button). One switch
+        // for all three so exactly one is ever on screen and the bar always shows which.
+        const posViews = {
+            entry: document.getElementById('posEntryView'),
+            pending: document.getElementById('posPendingView'),
+            till: document.getElementById('posSettleTillView'),
+        };
+        let posCurrentView = 'entry';
+        function showPosView(name) {
+            if (!posViews[name]) { name = 'entry'; }
+            posCurrentView = name;
+            if (posViews.entry) { posViews.entry.style.display = name === 'entry' ? '' : 'none'; }
+            if (posViews.pending) { posViews.pending.hidden = name !== 'pending'; }
+            if (posViews.till) { posViews.till.classList.toggle('active', name === 'till'); }
+            document.querySelectorAll('.pos-nav [data-view]').forEach(function (btn) {
+                const on = btn.dataset.view === name;
+                btn.classList.toggle('active', on);
+                if (btn.getAttribute('role') === 'tab') { btn.setAttribute('aria-selected', on ? 'true' : 'false'); }
+            });
+            window.scrollTo(0, 0);
+            if (name === 'pending') { openPendingView(); }
+            if (name === 'till' && typeof window.posOnTillOpen === 'function') { window.posOnTillOpen(); }
+        }
+        window.showPosView = showPosView;
+        document.querySelectorAll('.pos-nav [data-view]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                showPosView(this.dataset.view);
+            });
+        });
+
+        // ---- Pending tab: the list is fetched fresh each time the tab opens (and on Refresh),
+        // and the count on the tab is refreshed on load, after every save, and once a minute.
+        const PENDING_EMPTY_HTML = '<div class="pos-pending-empty"><i class="bi bi-check2-circle"></i><strong>Nothing pending</strong>Every bank transfer and pledge for this event has been paid.</div>';
+        function setPendingCount(n) {
+            const badge = document.getElementById('posPendingCount');
+            if (badge) { badge.textContent = n > 0 ? String(n) : ''; }
+        }
+        function refreshPendingCount() {
+            if (!document.getElementById('posPendingCount')) { return; }
+            fetch(PENDING_PAYMENTS_URL, { headers: { 'Accept': 'application/json' } })
+                .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
+                .then(function (data) { setPendingCount((data.results || []).length); })
+                .catch(function () {});
+        }
+        function loadPendingList(q, loadingText) {
+            const resultsEl = document.getElementById('pendingTransactionsResults');
+            if (!resultsEl) { return; }
+            resultsEl.innerHTML = '<div class="find-devotee-loading">' + (loadingText || 'Loading…') + '</div>';
+            fetchPendingPayments(q).then(function (results) {
+                if (results === null) { return; }
+                if (!q) { setPendingCount(results.length); }
+                if (!results.length && !q) { resultsEl.innerHTML = PENDING_EMPTY_HTML; return; }
+                renderPendingResults(results);
+            });
+        }
+        function openPendingView() {
+            const input = document.getElementById('pendingTransactionsInput');
+            if (input) { input.value = ''; }
+            loadPendingList('');
+            if (input && window.matchMedia('(min-width: 900px)').matches) { input.focus(); }
+        }
         (function () {
-            const openBtn = document.getElementById('posPendingPaymentsBtn');
-            const overlay = document.getElementById('pendingTransactionsOverlay');
-            const closeBtn = document.getElementById('pendingTransactionsCloseBtn');
             const input = document.getElementById('pendingTransactionsInput');
             const resultsEl = document.getElementById('pendingTransactionsResults');
-            const modalEl = overlay ? overlay.querySelector('.find-devotee-modal') : null;
-            if (!openBtn || !overlay) { return; }
-
-            // Anchors the dropdown to wherever the "Pending" button actually is on screen,
-            // right now — not the page's static layout — so it still lands correctly
-            // whether the button sits in its normal spot or has reflowed on a narrow phone.
-            // Clamped to the viewport on both axes: the table can be up to 960px wide, far
-            // wider than the button's own position would leave room for on the right, and
-            // its own max-height is capped to whatever space is actually left below it.
-            function positionDropdown() {
-                const margin = 12;
-                const btnRect = openBtn.getBoundingClientRect();
-                // Matched to the Donor Details card's own rendered width, not a fixed
-                // number — a dropdown wider than the form it hangs off reads as a mistake,
-                // spilling into the Donation Summary column beside it.
-                const card = openBtn.closest('.pos-card');
-                const anchorRect = card ? card.getBoundingClientRect() : btnRect;
-                const maxWidth = Math.min(anchorRect.width, window.innerWidth - margin * 2);
-                modalEl.style.maxWidth = maxWidth + 'px';
-                let left = Math.max(margin, Math.min(anchorRect.left, window.innerWidth - maxWidth - margin));
-                modalEl.style.left = left + 'px';
-                modalEl.style.top = (btnRect.bottom + 8) + 'px';
-                modalEl.style.maxHeight = Math.max(200, window.innerHeight - btnRect.bottom - 8 - margin) + 'px';
-            }
-
-            function openModal() {
-                overlay.classList.add('active');
-                if (modalEl) {
-                    modalEl.style.position = 'fixed';
-                    positionDropdown();
-                }
-                input.value = '';
-                resultsEl.innerHTML = '<div class="find-devotee-loading">Loading…</div>';
-                fetchPendingPayments('').then(function (results) {
-                    if (results === null) { return; }
-                    renderPendingResults(results);
-                });
-            }
-            function closeModal() { overlay.classList.remove('active'); }
-            window.addEventListener('resize', function () {
-                if (overlay.classList.contains('active') && modalEl) { positionDropdown(); }
-            });
-
-            openBtn.addEventListener('click', openModal);
-            closeBtn.addEventListener('click', closeModal);
-            overlay.addEventListener('click', function (e) { if (e.target === overlay) { closeModal(); } });
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && overlay.classList.contains('active')) { closeModal(); }
-            });
+            const refreshBtn = document.getElementById('posPendingRefreshBtn');
+            if (!resultsEl) { return; }
 
             // Tapping (or Enter/Space on) anywhere in a row opens that transaction — one
             // delegated listener, since the rows are re-rendered on every search.
             function openPendingRow(row) {
                 if (row && row.dataset.href) { window.location.href = row.dataset.href; }
             }
-            if (resultsEl) {
-                resultsEl.addEventListener('click', function (e) {
-                    openPendingRow(e.target.closest('.pt-row'));
-                });
-                resultsEl.addEventListener('keydown', function (e) {
-                    if (e.key !== 'Enter' && e.key !== ' ') { return; }
-                    const row = e.target.closest('.pt-row');
-                    if (row) { e.preventDefault(); openPendingRow(row); }
-                });
+            resultsEl.addEventListener('click', function (e) {
+                openPendingRow(e.target.closest('.pt-row'));
+            });
+            resultsEl.addEventListener('keydown', function (e) {
+                if (e.key !== 'Enter' && e.key !== ' ') { return; }
+                const row = e.target.closest('.pt-row');
+                if (row) { e.preventDefault(); openPendingRow(row); }
+            });
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', function () { loadPendingList(input ? input.value.trim() : ''); });
             }
-
-            if (input && resultsEl) {
+            if (input) {
                 input.addEventListener('input', function () {
                     const q = this.value.trim();
                     clearTimeout(pendingDebounceTimer);
-                    pendingDebounceTimer = setTimeout(function () {
-                        resultsEl.innerHTML = '<div class="find-devotee-loading">Searching…</div>';
-                        fetchPendingPayments(q).then(function (results) {
-                            if (results === null) { return; }
-                            renderPendingResults(results);
-                        });
-                    }, 300);
+                    pendingDebounceTimer = setTimeout(function () { loadPendingList(q, 'Searching…'); }, 300);
                 });
             }
+            refreshPendingCount();
+            setInterval(function () { if (!document.hidden) { refreshPendingCount(); } }, 60000);
         })();
 
         function resetPosForm() {
@@ -2145,6 +2144,14 @@
             // own declaration above for why this matters.
             currentEditDonationId = null;
             updatePosSummary();
+            const editBanner = document.getElementById('posEditBanner');
+            if (editBanner && !editBanner.hidden) {
+                editBanner.hidden = true;
+                const entryTab = document.getElementById('posTabEntry');
+                if (entryTab) { entryTab.innerHTML = '<i class="bi bi-plus-circle"></i>New entry'; }
+                try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+            }
+            refreshPendingCount();
         }
         document.getElementById('posClearBtn').addEventListener('click', function () {
             resetPosForm();
@@ -2663,19 +2670,11 @@
                     });
             }
 
-            if (menuBtn) {
-                menuBtn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    entryView.style.display = 'none';
-                    settleView.classList.add('active');
-                    refreshSettleTillPane();
-                });
-            }
+            // The Till button in the bar opens this view through showPosView(), which calls
+            // this hook so the figures are always fetched fresh.
+            window.posOnTillOpen = refreshSettleTillPane;
             if (backBtn) {
-                backBtn.addEventListener('click', function () {
-                    settleView.classList.remove('active');
-                    entryView.style.display = '';
-                });
+                backBtn.addEventListener('click', function () { window.showPosView('entry'); });
             }
         })();
     </script>
