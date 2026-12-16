@@ -1748,7 +1748,8 @@
 
             const saveBtn = document.getElementById('posSaveBtn');
             if (saveBtn) {
-                const amtSuffix = amt > 0 ? ' <span class="pos-save-btn-amount">' + escapeHtmlPos(amtText) + '</span>' : '';
+                // The total is already shown large in the summary above — the button just says what it does.
+                const amtSuffix = '';
                 if (selectedMethod === PLEDGE_METHOD) {
                     saveBtn.innerHTML = '<i class="bi bi-journal-bookmark-fill"></i><span>Record pledge</span>' + amtSuffix;
                 } else if (selectedMethod === 'EFT Terminal') {
