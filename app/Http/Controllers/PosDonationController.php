@@ -364,6 +364,8 @@ class PosDonationController extends Controller
             'id' => $row->id,
             'name' => $row->display_name,
             'date_time' => \Illuminate\Support\Carbon::parse($row->created_at)->format('d M, g:i A'),
+            // Calendar date for the Pending tab's This week / Last week filter.
+            'date' => \Illuminate\Support\Carbon::parse($row->created_at)->toDateString(),
             'masked_mobile' => $row->mobile ? $this->maskMobile($row->mobile) : null,
             'masked_email' => $row->email ? $this->maskEmail($row->email) : null,
             // The amount actually still owed, not the original full pledge — that's what

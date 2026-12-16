@@ -1380,11 +1380,10 @@
                     </div>
                 </div>
                 <div class="pos-pending-toolbar">
-                    <div class="pos-pending-chips" id="posPendingChips" role="tablist" aria-label="Filter pending payments">
+                    <div class="pos-pending-chips" id="posPendingChips" role="tablist" aria-label="Show pending payments from">
+                        <button type="button" class="pos-chip" data-kind="this-week">This week <b></b></button>
+                        <button type="button" class="pos-chip" data-kind="last-week">Last week <b></b></button>
                         <button type="button" class="pos-chip active" data-kind="all">All <b></b></button>
-                        <button type="button" class="pos-chip" data-kind="awaiting"><i class="bi bi-hourglass-split"></i>Awaiting confirmation <b></b></button>
-                        <button type="button" class="pos-chip" data-kind="pledge"><i class="bi bi-journal-bookmark"></i>Pledges <b></b></button>
-                        <button type="button" class="pos-chip" data-kind="part"><i class="bi bi-pie-chart"></i>Part-paid <b></b></button>
                     </div>
                     <div class="pos-panel-tools">
                         <div class="pos-search">
@@ -2421,35 +2420,48 @@
         function fmtMoneyPos(n) {
             return CURRENCY_CODE + ' ' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
+        // Which week a "YYYY-MM-DD" falls in, weeks starting Monday (local time).
+        function pendingPeriodOf(dateStr) {
+            if (!dateStr) { return 'older'; }
+            const p = dateStr.split('-');
+            const d = new Date(+p[0], +p[1] - 1, +p[2]);
+            const now = new Date();
+            const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+            const lastMonday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7);
+            if (d >= monday) { return 'this-week'; }
+            if (d >= lastMonday) { return 'last-week'; }
+            return 'older';
+        }
         function renderPendingResults(results) {
             const resultsEl = document.getElementById('pendingTransactionsResults');
             if (!resultsEl) { return; }
             pendingLastResults = results;
 
-            // Chip counts and the two headline figures always describe the whole list.
-            const counts = { all: results.length, awaiting: 0, pledge: 0, part: 0 };
-            let owed = 0;
-            results.forEach(function (r) { counts[r.kind] = (counts[r.kind] || 0) + 1; owed += Number(r.outstanding || 0); });
+            const counts = { all: results.length, 'this-week': 0, 'last-week': 0 };
+            results.forEach(function (r) { const k = pendingPeriodOf(r.date); counts[k] = (counts[k] || 0) + 1; });
             document.querySelectorAll('#posPendingChips .pos-chip').forEach(function (chip) {
-                const n = counts[chip.dataset.kind] || 0;
-                chip.querySelector('b').textContent = n;
-                chip.hidden = chip.dataset.kind !== 'all' && n === 0;
+                chip.querySelector('b').textContent = counts[chip.dataset.kind] || 0;
                 chip.classList.toggle('active', chip.dataset.kind === pendingKind);
             });
-            const stats = document.getElementById('posPendingStats');
-            if (stats) {
-                stats.hidden = !results.length;
-                document.getElementById('posPendingStatCount').textContent = results.length;
-                document.getElementById('posPendingStatOwed').textContent = fmtMoneyPos(owed);
-            }
 
             if (!results.length) {
+                const stats = document.getElementById('posPendingStats');
+                if (stats) { stats.hidden = true; }
                 resultsEl.innerHTML = '<div class="pos-pending-empty"><i class="bi bi-search"></i><strong>No matches</strong>No pending payment matches that search.</div>';
                 return;
             }
-            const shown = pendingKind === 'all' ? results : results.filter(function (r) { return r.kind === pendingKind; });
+            const shown = pendingKind === 'all' ? results : results.filter(function (r) { return pendingPeriodOf(r.date) === pendingKind; });
+            // The two headline figures describe what's listed below them.
+            const stats = document.getElementById('posPendingStats');
+            if (stats) {
+                let owed = 0;
+                shown.forEach(function (r) { owed += Number(r.outstanding || 0); });
+                stats.hidden = false;
+                document.getElementById('posPendingStatCount').textContent = shown.length;
+                document.getElementById('posPendingStatOwed').textContent = fmtMoneyPos(owed);
+            }
             if (!shown.length) {
-                resultsEl.innerHTML = '<div class="pos-pending-empty"><i class="bi bi-check2-circle"></i><strong>None in this group</strong>Choose another filter above.</div>';
+                resultsEl.innerHTML = '<div class="pos-pending-empty"><i class="bi bi-check2-circle"></i><strong>Nothing pending from ' + (pendingKind === 'this-week' ? 'this week' : 'last week') + '</strong>Tap All to see everything still waiting.</div>';
                 return;
             }
             const attr = function (s) { return escapeHtmlPos(s == null ? '' : String(s)).replace(/"/g, '&quot;'); };
@@ -2567,7 +2579,7 @@
                 if (!results.length && !q) {
                     const stats = document.getElementById('posPendingStats');
                     if (stats) { stats.hidden = true; }
-                    document.querySelectorAll('#posPendingChips .pos-chip').forEach(function (c) { c.hidden = c.dataset.kind !== 'all'; c.querySelector('b').textContent = '0'; });
+                    document.querySelectorAll('#posPendingChips .pos-chip').forEach(function (c) { c.querySelector('b').textContent = '0'; });
                     resultsEl.innerHTML = PENDING_EMPTY_HTML;
                     return;
                 }
