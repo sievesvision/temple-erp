@@ -998,9 +998,67 @@
             .pos-edit-banner { margin-bottom: 10px; padding: 9px 14px; }
         }
 
+        /* ================================================================
+           Register layout (desktop / tablet landscape): the screen splits edge to edge —
+           entry on the left, a full-height checkout panel docked to the right with the big
+           button pinned at its foot. Each side scrolls on its own; the page itself doesn't.
+           ================================================================ */
+        @media (min-width: 900px) {
+            body[data-pos-view="entry"] { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+            body[data-pos-view="entry"] .pos-main { padding: 0; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+            body[data-pos-view="entry"] #posEntryView { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+            body[data-pos-view="entry"] .pos-footer { padding: 6px 24px; }
+            .pos-edit-banner { max-width: none; margin: 0 !important; border-radius: 0; border-width: 0 0 1px; padding: 10px 28px; }
+
+            .pos-grid { max-width: none; flex: 1 1 auto; min-height: 0; gap: 0; align-items: stretch;
+                grid-template-columns: minmax(0, 1fr) clamp(380px, 33vw, 560px) !important; }
+            .pos-col-left { overflow-y: auto; padding: 20px 28px 24px; }
+            .pos-entry-card { min-height: 100%; display: flex; flex-direction: column; border-radius: 16px; }
+            .pos-entry-card .pos-section[aria-label="Details"] { flex: 1 0 auto; display: flex; flex-direction: column; }
+            .pos-entry-card .pos-section[aria-label="Details"] .pos-textarea { flex: 1 0 52px; resize: none; }
+
+            .pos-side { position: static !important; top: auto; overflow-y: auto; gap: 16px;
+                background: var(--white); border-left: 1px solid var(--border);
+                box-shadow: -8px 0 28px rgba(15,23,42,0.06); padding: 20px 22px 22px; }
+            .pos-side .pos-method-card { border: none; box-shadow: none; padding: 0; background: transparent; }
+            .pos-side .pos-actions-row { margin-top: auto; }
+            .pos-save-btn { min-height: 84px; font-size: 1.4rem; border-radius: 14px; }
+
+            /* No helper sentences — the titles say enough on a till. */
+            .pos-card-subtitle { display: none; }
+            .pos-card-title { margin-bottom: 14px; }
+            .pos-card-header-row { margin-bottom: 14px; align-items: center; }
+            .pos-card-header-row .pos-card-title { margin-bottom: 0; }
+
+            /* Big touch keys for the amount, like a register keypad. */
+            .pos-quick-amounts { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 14px; }
+            .pos-quick-amount-btn, .pos-tier-quick-btn { min-height: 80px; font-size: 1.55rem; border-radius: 14px; }
+            .pos-amount-input-wrap { min-height: 80px; border-radius: 14px; }
+            .pos-amount-input-wrap input { font-size: 1.8rem; font-weight: 800; }
+            .pos-amount-prefix { font-size: 1.2rem; padding: 0 22px; }
+            .pos-textarea { min-height: 52px; }
+        }
+        .pos-quick-amount-btn, .pos-tier-quick-btn { background: var(--white); border: 1.5px solid var(--border); box-shadow: 0 1px 2px rgba(15,23,42,0.05); }
+        .pos-quick-amount-btn:hover, .pos-tier-quick-btn:hover { border-color: rgba(var(--primary-rgb),0.45); }
+        /* Wide screens: name, mobile and email on one line. */
+        @media (min-width: 1200px) {
+            .pos-section[aria-label="Donor details"] { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 12px; align-content: start; }
+            .pos-section[aria-label="Donor details"] > .pos-card-title,
+            .pos-section[aria-label="Donor details"] > .pos-card-subtitle,
+            .pos-section[aria-label="Donor details"] > .pos-anon-row { grid-column: 1 / -1; }
+            .pos-section[aria-label="Donor details"] > .pos-row.two-col { display: contents; }
+            .pos-section[aria-label="Donor details"] .pos-row { margin-bottom: 0; }
+        }
+        @media (min-width: 900px) and (max-height: 860px) {
+            .pos-quick-amount-btn, .pos-tier-quick-btn { min-height: 64px; font-size: 1.35rem; }
+            .pos-amount-input-wrap { min-height: 66px; }
+            .pos-save-btn { min-height: 70px; }
+            .pos-side { padding: 14px 18px 16px; gap: 12px; }
+            .pos-col-left { padding: 14px 20px 16px; }
+        }
     </style>
 </head>
-<body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}">
+<body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
     @include('partials.test-banner')
     <nav class="pos-nav" aria-label="Counter">
         <div class="pos-brand">
@@ -2296,6 +2354,7 @@
         function showPosView(name) {
             if (!posViews[name]) { name = 'entry'; }
             posCurrentView = name;
+            document.body.dataset.posView = name;
             if (posViews.entry) { posViews.entry.style.display = name === 'entry' ? '' : 'none'; }
             if (posViews.pending) { posViews.pending.hidden = name !== 'pending'; }
             if (posViews.till) { posViews.till.classList.toggle('active', name === 'till'); }
