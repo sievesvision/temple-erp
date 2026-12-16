@@ -1012,8 +1012,10 @@
 
             .pos-grid { max-width: none; flex: 1 1 auto; min-height: 0; gap: 0; align-items: stretch;
                 grid-template-columns: minmax(0, 1fr) clamp(380px, 33vw, 560px) !important; }
-            .pos-col-left { overflow-y: auto; padding: 20px 28px 24px; }
-            .pos-entry-card { min-height: 100%; display: flex; flex-direction: column; border-radius: 16px; }
+            /* The entry panel fills its half edge to edge — no gutter, no rounded card. */
+            .pos-col-left { overflow-y: auto; padding: 0; background: var(--white); }
+            .pos-entry-card { min-height: 100%; display: flex; flex-direction: column; border: none; border-radius: 0; box-shadow: none; }
+            .pos-section { padding-left: 28px; padding-right: 28px; }
             .pos-entry-card .pos-section[aria-label="Details"] { flex: 1 0 auto; display: flex; flex-direction: column; }
             .pos-entry-card .pos-section[aria-label="Details"] .pos-textarea { flex: 1 0 52px; resize: none; }
 
@@ -1054,7 +1056,6 @@
             .pos-amount-input-wrap { min-height: 66px; }
             .pos-save-btn { min-height: 70px; }
             .pos-side { padding: 14px 18px 16px; gap: 12px; }
-            .pos-col-left { padding: 14px 20px 16px; }
         }
     </style>
 </head>
