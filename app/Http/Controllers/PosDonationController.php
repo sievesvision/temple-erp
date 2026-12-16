@@ -369,6 +369,14 @@ class PosDonationController extends Controller
             // The amount actually still owed, not the original full pledge — that's what
             // the operator needs to see before deciding to select this one to complete.
             'amount' => number_format((float) $row->outstanding_balance, 2),
+            // For the Pending tab's filter chips, badges and progress bar.
+            'kind' => ((float) ($row->total_paid ?? 0)) > 0 ? 'part' : ($row->payment_status === 'Pledge' ? 'pledge' : 'awaiting'),
+            'method' => $row->payment_method ?: null,
+            'outstanding' => round((float) $row->outstanding_balance, 2),
+            'pledged' => number_format((float) $row->amount, 2),
+            'paid' => number_format((float) ($row->total_paid ?? 0), 2),
+            'paid_ratio' => (float) $row->amount > 0 ? round(min(1, ((float) ($row->total_paid ?? 0)) / (float) $row->amount), 3) : 0,
+            'purpose' => $row->purpose ?: null,
             'edit_url' => route('admin.events.pos', $event->event_id) . '?edit_id=' . $row->id,
         ])->values();
 

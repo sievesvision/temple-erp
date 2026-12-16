@@ -1057,6 +1057,87 @@
             .pos-save-btn { min-height: 70px; }
             .pos-side { padding: 14px 18px 16px; gap: 12px; }
         }
+        /* ================================================================
+           Pending payments — same edge-to-edge register look as New donation: one white
+           panel filling the screen, filter chips with counts, and one clear row per donor
+           with what kind of payment it is, how much is still owed and a "Take payment" cue.
+           ================================================================ */
+        .pos-pending-title h2 { font-size: 1.35rem; }
+        .pos-pending-stats { display: flex; gap: 10px; }
+        .pos-pending-stats[hidden] { display: none; }
+        .pos-pending-stats > div { display: flex; flex-direction: column; padding: 8px 16px; border-radius: 12px; background: var(--summary-bg); border: 1px solid var(--summary-border); min-width: 110px; }
+        .pos-pending-stats span { font-size: 0.74rem; font-weight: 700; color: var(--summary-label); text-transform: uppercase; letter-spacing: 0.04em; }
+        .pos-pending-stats strong { font-size: 1.3rem; font-weight: 800; color: var(--maroon); font-variant-numeric: tabular-nums; line-height: 1.2; }
+        .pos-pending-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+        .pos-pending-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+        .pos-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--white); color: var(--text-primary); font-weight: 700; font-size: 0.9rem; }
+        .pos-chip[hidden] { display: none; }
+        .pos-chip i { color: var(--maroon); }
+        .pos-chip b { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: var(--shade); font-size: 0.78rem; text-align: center; }
+        .pos-chip:hover { border-color: rgba(var(--primary-rgb),0.45); }
+        .pos-chip.active { background: var(--maroon); border-color: var(--maroon); color: #fff; }
+        .pos-chip.active i { color: #fff; }
+        .pos-chip.active b { background: rgba(255,255,255,0.2); color: #fff; }
+
+        .pp-list { display: flex; flex-direction: column; gap: 10px; container-type: inline-size; }
+        .pp-row {
+            display: grid; grid-template-columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) minmax(150px, auto) auto;
+            align-items: center; gap: 16px; padding: 14px 18px; border-radius: 14px;
+            border: 1.5px solid var(--border); background: var(--white);
+        }
+        .pp-row:hover { border-color: rgba(var(--primary-rgb),0.45); background: rgba(var(--primary-rgb),0.025); }
+        .pp-avatar { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(var(--primary-rgb),0.08); color: var(--maroon); font-weight: 800; font-size: 1.15rem; }
+        .pp-who { display: flex; flex-direction: column; min-width: 0; }
+        .pp-who strong { font-size: 1.05rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pp-who span { font-size: 0.82rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pp-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+        .pp-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+        .pp-badge-awaiting { background: var(--banner-bg); color: var(--banner-text); border: 1px solid var(--banner-border); }
+        .pp-badge-pledge { background: #F5F3FF; color: #5B21B6; border: 1px solid #DDD6FE; }
+        .pp-badge-part { background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; }
+        .pp-date { font-size: 0.78rem; color: var(--text-secondary); display: inline-flex; gap: 5px; align-items: center; }
+        .pp-owed { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+        .pp-owed > span { font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+        .pp-owed strong { font-size: 1.25rem; font-weight: 800; color: var(--maroon); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .pp-progress { width: 140px; height: 6px; border-radius: 99px; background: var(--shade); overflow: hidden; margin-top: 5px; }
+        .pp-progress span { display: block; height: 100%; background: #2563EB; border-radius: 99px; }
+        .pp-progress-text { font-size: 0.72rem; color: var(--text-secondary); margin-top: 3px; white-space: nowrap; }
+        .pp-go { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--maroon); color: #fff; font-weight: 800; font-size: 0.95rem; white-space: nowrap; }
+        .pp-row:hover .pp-go { filter: brightness(1.1); }
+
+        @container (max-width: 760px) {
+            .pp-row { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "av who owed" "av kind owed" "go go go"; gap: 4px 12px; padding: 12px 14px; }
+            .pp-avatar { grid-area: av; width: 44px; height: 44px; align-self: start; }
+            .pp-who { grid-area: who; }
+            .pp-kind { grid-area: kind; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+            .pp-owed { grid-area: owed; align-self: start; }
+            .pp-progress { width: 100px; }
+            .pp-go { grid-area: go; justify-content: center; margin-top: 8px; min-height: 46px; background: rgba(var(--primary-rgb),0.07); color: var(--maroon); }
+        }
+
+        .pp-date { white-space: nowrap; }
+        @container (max-width: 460px) {
+            .pp-row { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "av who" "av kind" "av owed" "go go"; }
+            .pp-avatar { width: 40px; height: 40px; font-size: 1rem; }
+            .pp-owed { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; text-align: left; margin-top: 4px; }
+            .pp-owed strong { font-size: 1.15rem; }
+            .pp-progress { width: 100%; }
+        }
+        @media (max-width: 480px) {
+            .pos-pending-stats strong { font-size: 1.05rem; }
+            .pos-pending-stats > div { padding: 6px 12px; min-width: 0; }
+        }
+        @media (min-width: 900px) {
+            body[data-pos-view="pending"] .pos-main { padding: 0; display: flex; flex-direction: column; }
+            body[data-pos-view="pending"] .pos-pending-view { max-width: none; flex: 1 0 auto; display: flex; flex-direction: column; }
+            body[data-pos-view="pending"] .pos-pending-view .pos-panel { flex: 1 0 auto; border: none; border-radius: 0; box-shadow: none; padding: 22px 28px 28px; }
+        }
+        @media (max-width: 640px) {
+            .pos-pending-stats { width: 100%; }
+            .pos-pending-stats > div { flex: 1; }
+            .pos-pending-chips { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 2px; }
+            .pos-chip { flex-shrink: 0; min-height: 40px; padding: 0 13px; font-size: 0.85rem; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1289,14 +1370,26 @@
         <div class="pos-pending-view" id="posPendingView" hidden>
             <div class="pos-panel">
                 <div class="pos-panel-head">
-                    <div>
-                        <h2>Pending Transactions</h2>
-                        <p>Bank transfers, pledges and part-paid pledges still waiting on payment. Tap one to take its payment.</p>
+                    <div class="pos-pending-title">
+                        <h2>Pending payments</h2>
+                        <p>Tap a donor to take their payment.</p>
+                    </div>
+                    <div class="pos-pending-stats" id="posPendingStats" hidden>
+                        <div><span>Waiting</span><strong id="posPendingStatCount">0</strong></div>
+                        <div><span>Still owed</span><strong id="posPendingStatOwed">{{ $temple['currency'] ?? '' }} 0.00</strong></div>
+                    </div>
+                </div>
+                <div class="pos-pending-toolbar">
+                    <div class="pos-pending-chips" id="posPendingChips" role="tablist" aria-label="Filter pending payments">
+                        <button type="button" class="pos-chip active" data-kind="all">All <b></b></button>
+                        <button type="button" class="pos-chip" data-kind="awaiting"><i class="bi bi-hourglass-split"></i>Awaiting confirmation <b></b></button>
+                        <button type="button" class="pos-chip" data-kind="pledge"><i class="bi bi-journal-bookmark"></i>Pledges <b></b></button>
+                        <button type="button" class="pos-chip" data-kind="part"><i class="bi bi-pie-chart"></i>Part-paid <b></b></button>
                     </div>
                     <div class="pos-panel-tools">
                         <div class="pos-search">
                             <i class="bi bi-search"></i>
-                            <input type="text" id="pendingTransactionsInput" placeholder="Search by name, mobile or email" autocomplete="off" aria-label="Search pending transactions">
+                            <input type="text" id="pendingTransactionsInput" placeholder="Search name, mobile or email" autocomplete="off" aria-label="Search pending transactions">
                         </div>
                         <button type="button" class="pos-icon-btn" id="posPendingRefreshBtn" title="Refresh" aria-label="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
                     </div>
@@ -2317,33 +2410,80 @@
                 .catch(function (err) { return (err && err.name === 'AbortError') ? null : []; });
         }
 
+        // The last fetched list, so the filter chips can re-filter without another request.
+        let pendingLastResults = [];
+        let pendingKind = 'all';
+        const PENDING_KIND = {
+            awaiting: { label: 'Awaiting confirmation', icon: 'bi-hourglass-split' },
+            pledge: { label: 'Pledge', icon: 'bi-journal-bookmark' },
+            part: { label: 'Part-paid', icon: 'bi-pie-chart' },
+        };
+        function fmtMoneyPos(n) {
+            return CURRENCY_CODE + ' ' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
         function renderPendingResults(results) {
             const resultsEl = document.getElementById('pendingTransactionsResults');
             if (!resultsEl) { return; }
+            pendingLastResults = results;
+
+            // Chip counts and the two headline figures always describe the whole list.
+            const counts = { all: results.length, awaiting: 0, pledge: 0, part: 0 };
+            let owed = 0;
+            results.forEach(function (r) { counts[r.kind] = (counts[r.kind] || 0) + 1; owed += Number(r.outstanding || 0); });
+            document.querySelectorAll('#posPendingChips .pos-chip').forEach(function (chip) {
+                const n = counts[chip.dataset.kind] || 0;
+                chip.querySelector('b').textContent = n;
+                chip.hidden = chip.dataset.kind !== 'all' && n === 0;
+                chip.classList.toggle('active', chip.dataset.kind === pendingKind);
+            });
+            const stats = document.getElementById('posPendingStats');
+            if (stats) {
+                stats.hidden = !results.length;
+                document.getElementById('posPendingStatCount').textContent = results.length;
+                document.getElementById('posPendingStatOwed').textContent = fmtMoneyPos(owed);
+            }
+
             if (!results.length) {
-                resultsEl.innerHTML = '<div class="find-devotee-empty">No pending transactions match that search.</div>';
+                resultsEl.innerHTML = '<div class="pos-pending-empty"><i class="bi bi-search"></i><strong>No matches</strong>No pending payment matches that search.</div>';
                 return;
             }
-            resultsEl.innerHTML = '<div class="pt-table-wrap"><table class="pt-table"><thead><tr>'
-                + '<th>Date</th><th>Donor</th><th>Mobile</th><th>Email</th><th class="text-end">Still owed</th><th aria-hidden="true"></th>'
-                + '</tr></thead><tbody>'
-                + results.map(function (r) {
-                    const meta = [r.date_time, r.masked_mobile, r.masked_email].filter(Boolean).map(escapeHtmlPos).join(' · ');
-                    // escapeHtmlPos() doesn't touch quotes — fine for text, not for attributes.
-                    const attr = function (s) { return escapeHtmlPos(s).replace(/"/g, '&quot;'); };
-                    return '<tr class="pt-row" tabindex="0" role="link" data-href="' + attr(r.edit_url) + '"'
-                        + ' aria-label="Complete pending transaction for ' + attr(r.name) + ', ' + CURRENCY_CODE + ' ' + attr(r.amount) + '">'
-                        + '<td class="pt-date">' + escapeHtmlPos(r.date_time) + '</td>'
-                        + '<td class="pt-name">' + escapeHtmlPos(r.name) + '</td>'
-                        + '<td class="pt-masked pt-mobile">' + escapeHtmlPos(r.masked_mobile || '—') + '</td>'
-                        + '<td class="pt-masked pt-email">' + escapeHtmlPos(r.masked_email || '—') + '</td>'
-                        + '<td class="text-end pt-amount">' + CURRENCY_CODE + ' ' + escapeHtmlPos(r.amount) + '</td>'
-                        + '<td class="pt-meta">' + meta + '</td>'
-                        + '<td class="text-end pt-chevron-cell" aria-hidden="true"><i class="bi bi-chevron-right"></i></td>'
-                        + '</tr>';
-                }).join('')
-                + '</tbody></table></div>';
+            const shown = pendingKind === 'all' ? results : results.filter(function (r) { return r.kind === pendingKind; });
+            if (!shown.length) {
+                resultsEl.innerHTML = '<div class="pos-pending-empty"><i class="bi bi-check2-circle"></i><strong>None in this group</strong>Choose another filter above.</div>';
+                return;
+            }
+            const attr = function (s) { return escapeHtmlPos(s == null ? '' : String(s)).replace(/"/g, '&quot;'); };
+            resultsEl.innerHTML = '<div class="pp-list" role="list">' + shown.map(function (r) {
+                const k = PENDING_KIND[r.kind] || PENDING_KIND.awaiting;
+                const kindLabel = r.kind === 'awaiting' && r.method ? (methodLabel(r.method) + ' · awaiting') : k.label;
+                const contact = [r.masked_mobile, r.masked_email].filter(Boolean).map(escapeHtmlPos).join(' · ');
+                const initial = escapeHtmlPos(((r.name || '?').trim().charAt(0) || '?').toUpperCase());
+                const progress = r.kind === 'part'
+                    ? '<div class="pp-progress"><span style="width:' + Math.round((r.paid_ratio || 0) * 100) + '%"></span></div>'
+                      + '<div class="pp-progress-text">' + CURRENCY_CODE + ' ' + escapeHtmlPos(r.paid) + ' paid of ' + escapeHtmlPos(r.pledged) + '</div>'
+                    : '';
+                return '<div class="pt-row pp-row" role="listitem" tabindex="0" data-href="' + attr(r.edit_url) + '"'
+                    + ' aria-label="Take payment from ' + attr(r.name) + ', ' + CURRENCY_CODE + ' ' + attr(r.amount) + ' still owed">'
+                    + '<span class="pp-avatar" aria-hidden="true">' + initial + '</span>'
+                    + '<div class="pp-who"><strong>' + escapeHtmlPos(r.name) + '</strong>'
+                    +   '<span>' + (contact || 'No contact details') + '</span></div>'
+                    + '<div class="pp-kind"><span class="pp-badge pp-badge-' + attr(r.kind) + '"><i class="bi ' + k.icon + '"></i>' + escapeHtmlPos(kindLabel) + '</span>'
+                    +   '<span class="pp-date"><i class="bi bi-clock"></i>' + escapeHtmlPos(r.date_time) + '</span></div>'
+                    + '<div class="pp-owed"><span>Still owed</span><strong>' + CURRENCY_CODE + ' ' + escapeHtmlPos(r.amount) + '</strong>' + progress + '</div>'
+                    + '<span class="pp-go">Take payment<i class="bi bi-arrow-right"></i></span>'
+                    + '</div>';
+            }).join('') + '</div>';
         }
+        (function () {
+            const chips = document.getElementById('posPendingChips');
+            if (!chips) { return; }
+            chips.addEventListener('click', function (e) {
+                const chip = e.target.closest('.pos-chip');
+                if (!chip) { return; }
+                pendingKind = chip.dataset.kind;
+                renderPendingResults(pendingLastResults);
+            });
+        })();
 
         // ---- Counter views: New entry | Pending (tabs) and Till (tool button). One switch
         // for all three so exactly one is ever on screen and the bar always shows which.
@@ -2424,11 +2564,18 @@
             fetchPendingPayments(q).then(function (results) {
                 if (results === null) { return; }
                 if (!q) { setPendingCount(results.length); }
-                if (!results.length && !q) { resultsEl.innerHTML = PENDING_EMPTY_HTML; return; }
+                if (!results.length && !q) {
+                    const stats = document.getElementById('posPendingStats');
+                    if (stats) { stats.hidden = true; }
+                    document.querySelectorAll('#posPendingChips .pos-chip').forEach(function (c) { c.hidden = c.dataset.kind !== 'all'; c.querySelector('b').textContent = '0'; });
+                    resultsEl.innerHTML = PENDING_EMPTY_HTML;
+                    return;
+                }
                 renderPendingResults(results);
             });
         }
         function openPendingView() {
+            pendingKind = 'all';
             const input = document.getElementById('pendingTransactionsInput');
             if (input) { input.value = ''; }
             loadPendingList('');
