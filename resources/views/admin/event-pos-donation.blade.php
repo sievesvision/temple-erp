@@ -1325,6 +1325,89 @@
             .pos-summary-total-value { font-size: 2.4rem; }
             .pos-save-btn { font-size: 1.15rem; min-height: 60px; padding: 0 20px; }
         }
+        /* Total pledged: one compact row under the amount tiles, not a second big keypad field. */
+        .pos-pledge-amount-wrap { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+        .pos-pledge-amount-wrap[hidden] { display: none; }
+        .pos-pledge-amount-label { flex: 1 1 auto; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+        .pos-pledge-amount-title { display: inline-flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 500; color: var(--ink); }
+        .pos-pledge-amount-title i { color: var(--ink-2); }
+        .pos-pledge-amount-hint { font-size: 0.85rem; font-weight: 400; color: var(--ink-2); }
+        .pos-amount-input-wrap.pos-pledge-input-wrap { flex: 0 0 220px; min-height: 48px !important; border-radius: 10px; }
+        .pos-pledge-input-wrap .pos-amount-prefix { font-size: 0.95rem; padding: 0 12px; }
+        .pos-pledge-input-wrap input { font-size: 1.2rem !important; font-weight: 600 !important; }
+        .pos-summary-rows dd.pos-summary-pledge small { margin-left: 6px; font-size: 0.85em; font-weight: 400; color: var(--ink-2); }
+        @media (max-width: 560px) {
+            .pos-pledge-amount-wrap { flex-direction: column; align-items: stretch; gap: 8px; }
+            .pos-amount-input-wrap.pos-pledge-input-wrap { flex-basis: auto; }
+        }
+
+        /* Short laptop screens (e.g. 1366×768, or 1536×864 at 125% scaling): one more step
+           tighter so the whole entry — pledge row included — and the button fit without scrolling. */
+        @media (min-width: 900px) and (max-height: 780px) {
+            .pos-nav { min-height: 60px; padding: 6px 20px; }
+            .pos-brand-logo { width: 40px; height: 40px; }
+            .pos-nav-tool { height: 42px; }
+            .pos-avatar { width: 34px; height: 34px; }
+            .pos-rail { flex-basis: 96px; padding: 12px 10px; }
+            .pos-rail-btn { padding: 10px 4px; }
+            .pos-rail-btn i { font-size: 1.45rem; }
+            .pos-col-left { padding: 14px 26px 18px; }
+            .pos-page-head { margin: 0 0 10px; }
+            .pos-page-head h2 { font-size: 1.4rem; }
+            .pos-entry-card { gap: 10px; }
+            .pos-entry-card .pos-section { padding: 12px 18px 14px; }
+            .pos-card-title { font-size: 1.1rem; margin-bottom: 8px; }
+            .pos-card-header-row { margin-bottom: 10px; }
+            .pos-field-stack { gap: 4px; }
+            .pos-field-inline-label { font-size: 0.92rem; }
+            .pos-field-inline-input { height: 42px; font-size: 1rem; }
+            .pos-row { margin-bottom: 8px; gap: 8px 18px; }
+            .pos-switch input { width: 48px; height: 28px; }
+            .pos-switch input::before { width: 22px; height: 22px; }
+            .pos-switch input:checked::before { transform: translateX(20px); }
+            .pos-quick-amounts { gap: 10px; }
+            .pos-quick-amount-btn, .pos-tier-quick-btn { min-height: 54px; font-size: 1.3rem; }
+            .pos-quick-custom { font-size: 1.1rem; }
+            .pos-amount-input-wrap { min-height: 54px; }
+            .pos-amount-input-wrap input { font-size: 1.4rem; }
+            .pos-pledge-amount-wrap { margin-top: 10px; padding-top: 10px; }
+            .pos-amount-input-wrap.pos-pledge-input-wrap { min-height: 42px !important; }
+            .pos-note-toggle { padding: 11px 18px; font-size: 1rem; }
+            .pos-side { padding: 14px 20px 16px; gap: 10px; }
+            .pos-summary-label, .pos-side .pos-method-card .pos-card-title { font-size: 1.15rem; }
+            .pos-summary-total-value { font-size: 2.3rem; }
+            .pos-summary-total-center { margin: 2px 0 6px; }
+            .pos-summary-card { padding-bottom: 10px; }
+            .pos-summary-rows { gap: 3px 16px; font-size: 0.95rem; }
+            .pos-side .pos-method-card .pos-card-title { margin-bottom: 8px; }
+            .pos-method-row { gap: 7px; }
+            .pos-method-btn, .pos-method-btn.active { min-height: 44px; }
+            .pos-method-btn .pos-method-icon-badge i { font-size: 1.3rem; }
+            .pos-method-name { font-size: 1.02rem; }
+            .pos-method-btn::after, .pos-method-btn.active::after { width: 24px; height: 24px; }
+            .pos-method-note, .pos-method-note strong, .pos-method-note span { font-size: 0.9rem; }
+            .pos-save-btn { min-height: 56px; font-size: 1.2rem; }
+        }
+        /* Wide but short (1366×768-class laptops): name, mobile and email share one row,
+           and the checkout list tightens a notch more. */
+        @media (min-width: 1200px) and (max-height: 780px) {
+            .pos-section[aria-label="Donor details"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 18px; }
+            .pos-section[aria-label="Donor details"] > :not(.pos-row) { grid-column: 1 / -1; }
+            .pos-section[aria-label="Donor details"] > .pos-row { margin-bottom: 4px; }
+        }
+        @media (min-width: 900px) and (max-height: 700px) {
+            .pos-col-left { padding-top: 10px; padding-bottom: 12px; }
+            .pos-page-head { margin-bottom: 6px; }
+            .pos-page-head h2 { font-size: 1.25rem; }
+            .pos-page-clear { padding: 4px 8px; }
+            .pos-quick-amount-btn, .pos-tier-quick-btn { min-height: 50px; }
+            .pos-summary-total-value { font-size: 2rem; }
+            .pos-method-row { gap: 6px; }
+            .pos-method-btn, .pos-method-btn.active { min-height: 40px; }
+            .pos-side { gap: 8px; padding-top: 10px; }
+            .pos-save-btn { min-height: 52px; }
+            .pos-edit-banner { padding: 7px 24px; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1506,9 +1589,10 @@
                          so leaving it alone always means "pledge total = amount paid now". --}}
                     <div id="posPledgeAmountWrap" class="pos-pledge-amount-wrap" hidden>
                         <label class="pos-pledge-amount-label" for="posPledgeAmount">
-                            Pledge Amount <span class="pos-pledge-amount-hint">(total promised — only if more than the amount above)</span>
+                            <span class="pos-pledge-amount-title"><i class="bi bi-journal-bookmark"></i>Total pledged</span>
+                            <span class="pos-pledge-amount-hint">Optional — only if they promise more than today's payment</span>
                         </label>
-                        <div class="pos-amount-input-wrap">
+                        <div class="pos-amount-input-wrap pos-pledge-input-wrap">
                             <span class="pos-amount-prefix">{{ $temple['currency'] ?? '$' }}</span>
                             <input type="text" inputmode="decimal" id="posPledgeAmount" placeholder="Same as amount">
                         </div>
@@ -1532,6 +1616,7 @@
                     <dl class="pos-summary-rows">
                         <dt>Donor</dt><dd id="posSummaryName">Not entered yet</dd>
                         <dt>Category</dt><dd id="posSummaryCategory">General donation</dd>
+                        <dt class="pos-summary-pledge" hidden>Pledged</dt><dd class="pos-summary-pledge" id="posSummaryPledge" hidden></dd>
                     </dl>
                 </div>
 
@@ -2062,6 +2147,22 @@
                     pledgeAmountInput.value = amountInput.value;
                 }
             }
+            updatePledgeSummary();
+        }
+
+        // Summary row: "Pledged $1,001.00 · $800.00 later" when today's payment is part of a
+        // bigger pledge; hidden otherwise.
+        function updatePledgeSummary() {
+            const dd = document.getElementById('posSummaryPledge');
+            if (!dd) { return; }
+            const paying = parseFloat(amountInput.value) || 0;
+            const pledged = (pledgeAmountWrap && !pledgeAmountWrap.hidden) ? (parseFloat((pledgeAmountInput.value || '').trim()) || 0) : 0;
+            const show = pledged > paying && paying > 0;
+            document.querySelectorAll('.pos-summary-pledge').forEach(function (el) { el.hidden = !show; });
+            if (show) {
+                const money = function (n) { return '$' + n.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+                dd.innerHTML = money(pledged) + ' <small>' + money(pledged - paying) + ' later</small>';
+            }
         }
         document.getElementById('posGuestName').addEventListener('input', updatePosSummary);
 
@@ -2304,6 +2405,7 @@
             bindDecimalSanitizer(pledgeAmountInput);
             pledgeAmountInput.addEventListener('input', function () {
                 pledgeAmountTouched = pledgeAmountInput.value.trim() !== '';
+                updatePledgeSummary();
             });
             purposeValue = 'Event Donation';
             window.posResetTiers = function () {

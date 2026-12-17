@@ -3242,6 +3242,9 @@
                         syncAllPill(g);
                     });
                     if (settlementSelect) { settlementSelect.value = ''; }
+                    // Only All Time stays lit — the period picked before (This Month etc.)
+                    // used to stay highlighted alongside it.
+                    pills.forEach(function (b) { b.classList.remove('active'); });
                     const allPill = pillsWrap.querySelector('[data-range="all"]');
                     if (allPill) { allPill.classList.add('active'); }
                     setQuickRange('all');

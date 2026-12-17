@@ -220,6 +220,32 @@
 .ec-body .donations-pill-group select.donations-date-input { min-width: 190px; padding-right: 30px; -webkit-appearance: none; appearance: none;
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23475569' viewBox='0 0 16 16'%3E%3Cpath d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708'/%3E%3C/svg%3E") no-repeat right 10px center; }
 
+/* Filter panel: one aligned row per filter — label in a fixed column on the left,
+   choices on the right — so every group lines up regardless of how many pills it has. */
+.ec-body .donations-filter-card.ec-filters { padding: 16px 20px 18px; }
+.ec-filters__head { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #eef2f6; }
+.ec-body .ec-filters .donations-pill-groups { display: flex; flex-direction: column; gap: 12px; margin: 0 0 12px; }
+.ec-body .ec-filters .donations-pill-group,
+.ec-body .ec-filters .donations-filter-row-combined { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 8px 16px; margin: 0; flex: none; }
+.ec-body .ec-filters .donations-filter-row-combined { grid-template-columns: 132px auto minmax(0, 1fr); padding-top: 12px; border-top: 1px solid #eef2f6; }
+.ec-body .ec-filters .donations-filter-row-combined > .donations-pill-group-label { flex: none; }
+.ec-body .ec-filters .donations-pill-group-label { font-size: 12.5px; font-weight: 600; color: #475569; }
+.ec-body .ec-filters .donations-filter-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ec-body .ec-filters .ec-daterange { justify-self: end; }
+.ec-body .ec-filters .donations-pill-group select.donations-date-input { width: 240px; min-width: 0; }
+/* Date chips use the same selected look as the other groups. */
+.ec-body .ec-filters .donations-filter-row-combined .donations-filter-pills button.active { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+@media (max-width: 1100px) {
+  .ec-body .ec-filters .donations-filter-row-combined { grid-template-columns: 132px minmax(0, 1fr); }
+  .ec-body .ec-filters .ec-daterange { grid-column: 2; justify-self: start; }
+}
+@media (max-width: 640px) {
+  .ec-body .ec-filters .donations-pill-group,
+  .ec-body .ec-filters .donations-filter-row-combined { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ec-body .ec-filters .ec-daterange { grid-column: auto; }
+  .ec-body .ec-filters .donations-pill-group select.donations-date-input { width: 100%; }
+}
+
 .ec-table-card { overflow: hidden; }
 .ec-dt-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; }
 .ec-dt-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
