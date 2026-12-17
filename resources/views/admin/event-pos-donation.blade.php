@@ -1408,6 +1408,27 @@
             .pos-save-btn { min-height: 52px; }
             .pos-edit-banner { padding: 7px 24px; }
         }
+        /* Rail foot: Till and the card terminal (with a ready / not-set-up dot). */
+        .pos-rail-tools { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+        .pos-rail-terminal-icon { position: relative; display: inline-flex; }
+        .pos-rail-dot { position: absolute; top: -2px; right: -6px; width: 11px; height: 11px; border-radius: 50%; background: #22A06B; border: 2px solid #fff; }
+        .pos-rail-terminal.pos-topbar-btn-setup .pos-rail-dot { background: #F59E0B; }
+        .pos-rail-terminal.pos-topbar-btn-setup::after { display: none; }
+        .pos-rail-terminal-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.74rem; color: var(--ink-2); margin-top: -3px; }
+        .pos-rail-terminal.pos-topbar-btn-setup .pos-rail-terminal-name { color: #B45309; }
+        .pos-menu-section { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+        .pos-menu-current { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--maroon); }
+        .pos-phone-only { display: none; }
+        .pos-nav .dropdown-menu { min-width: 240px; padding: 6px; border-radius: 12px; border-color: var(--line); box-shadow: 0 10px 30px rgba(15,23,42,0.12); }
+        .pos-nav .dropdown-item, .pos-menu-current { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; }
+        .pos-nav .dropdown-item i, .pos-menu-current i { width: 18px; text-align: center; font-size: 1.05rem; flex-shrink: 0; }
+        @media (min-width: 900px) and (max-height: 780px) {
+            .pos-rail-tools { gap: 6px; padding-top: 8px; }
+        }
+        @media (max-width: 899px) {
+            .pos-rail-tools { display: none; }
+            .pos-nav .pos-phone-only { display: list-item; list-style: none; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1424,37 +1445,27 @@
 
         <span class="pos-nav-rule" aria-hidden="true"></span>
         <div class="pos-nav-tools">
-            @if($canSettleCash)
-            <button type="button" class="pos-nav-tool" data-view="till" id="posSettleTillMenuBtn" title="Settle Till"><i class="bi bi-cash-stack"></i><span class="pos-nav-tool-label">Till</span></button>
-            @endif
-            {{-- Always visible, paired or not — the one way into terminal pairing a counter
-                 user can always reach (see EftTerminalAccess). The dot flags that nothing is
-                 paired yet. --}}
-            <button type="button" class="pos-nav-tool" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings"><i class="bi bi-credit-card-2-front"></i><span class="pos-nav-tool-label">Terminal</span></button>
-            @if($switchableEvents->count())
-            <div class="dropdown pos-nav-event">
-                <button class="pos-nav-tool dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch Event">
-                    <i class="bi bi-arrow-left-right"></i><span class="pos-nav-tool-label">Event</span>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    <li><h6 class="dropdown-header">Switch Event</h6></li>
-                    @foreach($switchableEvents as $switchEvent)
-                    <li><a class="dropdown-item" href="{{ route('admin.events.pos', $switchEvent->event_id) }}">{{ $switchEvent->event_name }}</a></li>
-                    @endforeach
-                </ul>
-            </div>
-            @endif
             <div class="dropdown">
                 <button class="pos-nav-tool dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
                     <span class="pos-avatar" aria-hidden="true">{{ collect(preg_split('/\s+/', trim(auth()->user()->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') }}</span><span class="pos-nav-tool-label">{{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->first() }}</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li><h6 class="dropdown-header">{{ auth()->user()->name }}</h6></li>
+                    @if($switchableEvents->count())
+                    <li><h6 class="dropdown-header pos-menu-section">Current event</h6></li>
+                    <li><span class="dropdown-item-text pos-menu-current"><i class="bi bi-check2"></i>{{ $event->event_name }}</span></li>
+                    <li><h6 class="dropdown-header pos-menu-section">Switch to</h6></li>
                     @foreach($switchableEvents as $switchEvent)
-                    @if($loop->first)<li class="pos-narrow-only"><h6 class="dropdown-header">Switch Event</h6></li>@endif
-                    <li class="pos-narrow-only"><a class="dropdown-item" href="{{ route('admin.events.pos', $switchEvent->event_id) }}"><i class="bi bi-arrow-left-right"></i>{{ $switchEvent->event_name }}</a></li>
-                    @if($loop->last)<li class="pos-narrow-only"><hr class="dropdown-divider"></li>@endif
+                    <li><a class="dropdown-item" href="{{ route('admin.events.pos', $switchEvent->event_id) }}"><i class="bi bi-arrow-left-right"></i>{{ $switchEvent->event_name }}</a></li>
                     @endforeach
+                    <li><hr class="dropdown-divider"></li>
+                    @endif
+                    {{-- Phones: the rail is a two-tab strip there, so Till and Terminal live here. --}}
+                    @if($canSettleCash)
+                    <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="till"><i class="bi bi-cash-stack"></i>Settle till</a></li>
+                    @endif
+                    <li class="pos-phone-only"><a class="dropdown-item" href="#" id="posEftSettingsMenuItem"><i class="bi bi-credit-card-2-front"></i>Terminal settings</a></li>
+                    <li class="pos-phone-only"><hr class="dropdown-divider"></li>
                     @if($canReturnToConsole)
                     <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
                     @endif
@@ -1480,6 +1491,21 @@
             <i class="bi bi-clock-history"></i><span>Pending</span><span class="pos-nav-badge" id="posPendingCount"></span>
         </button>
         @endif
+        {{-- Counter tools at the foot of the rail: counting the till, and the card terminal
+             with a live ready / not-set-up dot. Always visible, paired or not — the one way
+             into terminal pairing a counter user can always reach (see EftTerminalAccess). --}}
+        <div class="pos-rail-tools">
+            @if($canSettleCash)
+            <button type="button" class="pos-rail-btn" data-view="till" id="posSettleTillMenuBtn" title="Settle Till">
+                <i class="bi bi-cash-stack"></i><span>Till</span>
+            </button>
+            @endif
+            <button type="button" class="pos-rail-btn pos-rail-terminal" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings">
+                <span class="pos-rail-terminal-icon"><i class="bi bi-credit-card-2-front"></i><span class="pos-rail-dot" aria-hidden="true"></span></span>
+                <span>Terminal</span>
+                <small class="pos-rail-terminal-name" id="posRailTerminalName"></small>
+            </button>
+        </div>
     </nav>
     <div class="pos-main">
         <div id="posEntryView">
@@ -2011,11 +2037,19 @@
         const posEftSettingsTopbarBtn = document.getElementById('posEftSettingsTopbarBtn');
         function updateEftSettingsTopbarBtn() {
             if (!posEftSettingsTopbarBtn) { return; }
-            posEftSettingsTopbarBtn.classList.toggle('pos-topbar-btn-setup', !eftTerminalAvailable());
+            const ready = eftTerminalAvailable();
+            posEftSettingsTopbarBtn.classList.toggle('pos-topbar-btn-setup', !ready);
+            const nameEl = document.getElementById('posRailTerminalName');
+            if (nameEl) { nameEl.textContent = ready ? currentTerminalLabel() : 'Not set up'; }
+            posEftSettingsTopbarBtn.title = ready ? ('Card terminal: ' + currentTerminalLabel()) : 'Card terminal not set up — tap to pair';
         }
         updateEftSettingsTopbarBtn();
         if (posEftSettingsTopbarBtn) {
             posEftSettingsTopbarBtn.addEventListener('click', function () { openEftTerminalSettingsModal(); });
+        }
+        const posEftSettingsMenuItem = document.getElementById('posEftSettingsMenuItem');
+        if (posEftSettingsMenuItem) {
+            posEftSettingsMenuItem.addEventListener('click', function (e) { e.preventDefault(); openEftTerminalSettingsModal(); });
         }
 
         // Payment methods that confirm money on the spot ("PAY now") versus ones that only
