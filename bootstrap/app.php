@@ -29,6 +29,11 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->route() && in_array($request->route()->getName(), $posRoutes, true)) {
                 return route('pos.login');
             }
+            // Inside the SSVK Counter Android app, a timed-out session always goes to the
+            // counter PIN login, not the general one.
+            if (str_contains((string) $request->userAgent(), 'SsvkCounterApp')) {
+                return route('pos.login');
+            }
             return route('login');
         });
 
