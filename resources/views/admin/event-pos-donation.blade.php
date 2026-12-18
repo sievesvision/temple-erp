@@ -1750,6 +1750,19 @@
         @media (max-width: 899px) {
             .pos-nav .pos-brand-logo { background: transparent; box-shadow: none; }
         }
+        /* Payment method on the left, amount on the right (side by side only). */
+        @media (min-width: 481px) {
+            .pos-pay-row > .pos-method-section { order: -1; }
+        }
+        /* Total pledged input wide enough for its "Same as amount" placeholder. */
+        .pos-pay-row .pos-pledge-amount-wrap:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(175px, 200px); }
+        .pos-pledge-input-wrap input::placeholder { font-size: 0.95rem; font-weight: 500; }
+        .pos-pay-row .pos-pledge-amount-title { white-space: nowrap; }
+        /* Pledge reads "Pledge  pay later", same wording as the portal's New transaction. */
+        .pos-method-btn.pos-method-pledge .pos-method-sub { display: inline !important; margin-left: 2px; padding: 0; background: none; font-size: 0.85rem; font-weight: 400; color: var(--ink-2); }
+        .pos-method-btn.pos-method-pledge.active .pos-method-sub { color: inherit; opacity: 0.8; }
+        .pos-method-btn.pos-method-pledge { border-style: dashed !important; }
+        .pos-method-btn.pos-method-pledge.active { border-style: solid !important; }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
