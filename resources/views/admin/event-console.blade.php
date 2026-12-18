@@ -1446,110 +1446,124 @@
                      _settlementLabel the table's own row loop already computed per row. --}}
                 @foreach($rows as $row)
                 @php $rowModalId = 'donationDetail' . $row->donation_type . $row->id; @endphp
-                <div class="modal fade" id="{{ $rowModalId }}" tabindex="-1" aria-hidden="true">
+                @php
+                    $tdCur = ($temple['currency'] ?? 'AUD') === 'AUD' ? '$' : (($temple['currency'] ?? '') . ' ');
+                    $tdMoney = fn ($v) => $tdCur . number_format((float) $v, 2);
+                    $tdMethod = fn ($m) => $m === 'Bank' ? 'Bank Transfer' : $m;
+                    $tdParts = preg_split('/\s+/', trim((string) $row->display_name));
+                    $tdInitials = mb_strtoupper(mb_substr($tdParts[0] ?? '?', 0, 1) . (count($tdParts) > 1 ? mb_substr(end($tdParts), 0, 1) : ''));
+                    $tdStatusLabel = match ($row->payment_status) { 'Paid' => 'Completed', 'Pending' => 'Awaiting payment', default => $row->payment_status };
+                    $tdPaidPct = $row->amount > 0 ? min(100, round($row->total_paid / $row->amount * 100)) : 0;
+                    $tdNote = $row->donation_type === 'devotee' ? ($row->remarks ?? null) : ($row->purpose_details ?? null);
+                @endphp
+                <div class="modal fade td-modal" id="{{ $rowModalId }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-                        <div class="modal-content" style="border-radius:20px; border:1px solid rgba(184,134,58,0.15);">
-                            <div class="modal-header">
-                                <h5 class="modal-title fw-bold">
-                                    {{ $row->display_name }}
-                                    <span class="text-muted small fw-normal ms-1">{{ $row->donation_type === 'devotee' ? 'Devotee' : 'Guest' }} · {{ $row->display_id }}</span>
-                                </h5>
+                        <div class="modal-content">
+                            <div class="modal-header td-head">
+                                <span class="td-avatar" aria-hidden="true">{{ $tdInitials }}</span>
+                                <div class="td-who">
+                                    <h5 class="modal-title">{{ $row->display_name }}</h5>
+                                    <p>{{ $row->donation_type === 'devotee' ? 'Devotee' : 'Guest' }} · {{ $row->display_id }} · {{ date('d M Y, g:i A', strtotime($row->created_at)) }}</p>
+                                </div>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
-                            <div class="modal-body">
-                                <div class="donation-detail-grid">
-                                    <div><span class="ddl">Amount</span><span class="ddv fw-bold">{{ $temple['currency'] ?? '' }} {{ number_format($row->amount, 2) }}</span></div>
-                                    <div><span class="ddl">Status</span><span class="ddv"><span class="status-pill status-{{ strtolower($row->payment_status) }}">{{ $row->payment_status === 'Paid' ? 'Completed' : $row->payment_status }}</span></span></div>
-                                    <div><span class="ddl">Payment Method</span><span class="ddv">{{ $row->payment_method ?? 'Not selected (Pledge)' }}@if($row->_eftProvider) · {{ $row->_eftProvider }}@if($row->_eftTerminalLabel) ({{ $row->_eftTerminalLabel }})@endif @endif</span></div>
-                                    <div><span class="ddl">Date &amp; Time</span><span class="ddv">{{ date('d M Y, g:i A', strtotime($row->created_at)) }}</span></div>
-                                    <div><span class="ddl">Settlement</span><span class="ddv">{{ $row->_settlementLabel ?? 'Current (Unsettled)' }}</span></div>
-                                    @if($row->mobile || $row->email)
-                                    <div><span class="ddl">Contact</span><span class="ddv">{{ $row->mobile }}@if($row->mobile && $row->email) · @endif{{ $row->email }}</span></div>
-                                    @endif
-                                    <div><span class="ddl">Transaction ID</span><span class="ddv">{{ $row->transaction_id ?: '—' }}@if(!empty($row->linkly_txn_ref))<div class="text-muted small">Linkly: {{ $row->linkly_txn_ref }}</div>@endif</span></div>
-                                    @if($row->payment_status === 'Paid')
-                                    {{-- Deterministic from the donation's own type+id (see
-                                         DonationReceiptService::receiptNumber()) — the exact
-                                         number the receipt email itself was sent with, not a
-                                         separately stored/editable field. --}}
-                                    <div><span class="ddl">Receipt ID</span><span class="ddv">{{ \App\Services\DonationReceiptService::receiptNumber($row->donation_type === 'devotee' ? 'D' : 'G', $row->id) }}</span></div>
-                                    @endif
-                                    @if($row->purpose && $row->purpose !== 'Event Donation')
-                                    <div><span class="ddl">Purpose</span><span class="ddv">{{ $row->purpose }}</span></div>
-                                    @endif
-                                </div>
-                                {{-- Partial Pledge Payments — compact summary + history, shown for every
-                                     donation (not just an in-progress pledge) so Pledged/Paid/Outstanding
-                                     is always visible at a glance; a donation paid in one shot still has
-                                     exactly one payment row (every pre-existing donation was backfilled
-                                     with one), so this never shows an empty/broken state for old data. --}}
-                                <div class="donation-detail-pledge">
-                                    <div class="ddl mb-2">Pledge Summary</div>
-                                    <div class="donation-detail-grid">
-                                        <div><span class="ddl">Pledged</span><span class="ddv fw-bold">{{ number_format($row->amount, 2) }}</span></div>
-                                        <div><span class="ddl">Paid</span><span class="ddv fw-bold text-success">{{ number_format($row->total_paid, 2) }}</span></div>
-                                        <div><span class="ddl">Outstanding</span><span class="ddv fw-bold{{ $row->outstanding_balance > 0 ? ' text-warning' : '' }}">{{ number_format($row->outstanding_balance, 2) }}</span></div>
-                                        <div><span class="ddl">Pledge Status</span><span class="ddv"><span class="status-pill status-{{ strtolower(str_replace(' ', '-', $row->donation_status)) }}">{{ $row->donation_status }}</span></span></div>
+                            <div class="modal-body td-body">
+                                <section class="td-hero">
+                                    <div class="td-hero-top">
+                                        <span class="td-amount">{{ $tdMoney($row->amount) }}</span>
+                                        <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $row->payment_status)) }}">{{ $tdStatusLabel }}</span>
                                     </div>
-                                    <div class="pledge-progress-bar"><div class="pledge-progress-fill" style="width: {{ $row->amount > 0 ? min(100, round($row->total_paid / $row->amount * 100)) : 0 }}%"></div></div>
-
-                                    <div class="ddl mt-3 mb-1">Payment History</div>
-                                    @if($row->payments->isEmpty())
-                                    <p class="text-muted small mb-0">No payments recorded yet.</p>
-                                    @else
-                                    <div class="table-responsive">
-                                        <table class="pledge-payment-history">
-                                            <thead><tr><th>Date &amp; Time</th><th>Reference</th><th>Amount</th><th>Method</th><th>Status</th><th></th></tr></thead>
-                                            <tbody>
-                                                @foreach($row->payments as $p)
-                                                <tr>
-                                                    <td>{{ $p->received_at ? date('d M Y, g:i A', strtotime($p->received_at)) : '—' }}</td>
-                                                    <td>{{ $p->transaction_id ?: '—' }}</td>
-                                                    <td>{{ number_format($p->amount, 2) }}</td>
-                                                    <td>{{ $p->payment_method ?? '—' }}</td>
-                                                    <td><span class="status-pill status-{{ strtolower($p->payment_status) }}">{{ $p->payment_status }}</span></td>
-                                                    <td class="text-end">
-                                                        {{-- Per-payment confirm — needed whenever more than one payment can be
-                                                             Pending at once (approveGuestDonation()/approveDevoteeDonation()'s
-                                                             own "Confirm & Send Receipt" button only handles exactly one). --}}
-                                                        @if($canEditDonation && $p->payment_status === 'Pending')
-                                                        <form action="{{ route('admin.donations.cancelPendingPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this pending payment? Use this when the money will not arrive this way, for example the donor paid by another method.')">
-                                                            @csrf
-                                                            <button type="submit" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:0.72rem;" title="This payment will not arrive: cancel it">Cancel</button>
-                                                        </form>
-                                                        <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm this payment was received?')">
-                                                            @csrf
-                                                            <button type="submit" class="btn-action-approve" style="padding:4px 10px; font-size:0.72rem;" title="Confirm this payment was received">
-                                                                <i class="bi bi-check-circle-fill"></i> Confirm
-                                                            </button>
-                                                        </form>
-                                                        @endif
-                                                    </td>
-                                                </tr>
-                                                @endforeach
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                    @endif
-
-                                    @if($canEditDonation && $row->outstanding_balance > 0 && $row->donation_status !== 'Cancelled')
-                                    <button type="button" class="btn-action-edit mt-2" data-bs-toggle="modal" data-bs-target="#addPaymentModal{{ $row->donation_type }}{{ $row->id }}">
-                                        <i class="bi bi-plus-circle"></i> Add Payment
-                                    </button>
-                                    @endif
-                                </div>
-                                @if($options->isNotEmpty())
-                                <div class="donation-detail-breakdown">
-                                    <div class="ddl mb-1">Breakdown</div>
-                                    @foreach($options as $opt)
-                                        @if(($row->option_amounts[$opt->id] ?? 0) > 0)
-                                        <div class="d-flex justify-content-between py-1 border-bottom"><span>{{ $opt->label }}</span><span class="fw-bold">{{ number_format($row->option_amounts[$opt->id], 2) }}</span></div>
+                                    @if($row->payment_status !== 'Cancelled')
+                                    <div class="td-progress" aria-hidden="true"><span style="width: {{ $tdPaidPct }}%"></span></div>
+                                    <div class="td-progress-meta">
+                                        <span>Paid <b class="text-success">{{ $tdMoney($row->total_paid) }}</b></span>
+                                        @if($row->outstanding_balance > 0)
+                                        <span>Still owed <b class="td-owed">{{ $tdMoney($row->outstanding_balance) }}</b></span>
+                                        @else
+                                        <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill"></i> Paid in full</span>
                                         @endif
-                                    @endforeach
-                                    @if($row->other_amount > 0)
-                                    <div class="d-flex justify-content-between py-1"><span>Other</span><span class="fw-bold">{{ number_format($row->other_amount, 2) }}</span></div>
+                                    </div>
                                     @endif
-                                </div>
+                                </section>
+
+                                <section class="td-section">
+                                    <h6>Details</h6>
+                                    <dl class="td-list">
+                                        <dt>Payment method</dt>
+                                        <dd>{{ $row->payment_method ? $tdMethod($row->payment_method) : 'Pledge — pay later' }}@if($row->_eftProvider)<small>{{ $row->_eftProvider }}@if($row->_eftTerminalLabel) · {{ $row->_eftTerminalLabel }}@endif</small>@endif</dd>
+                                        @if($row->purpose && $row->purpose !== 'Event Donation')
+                                        <dt>Purpose</dt><dd>{{ $row->purpose }}</dd>
+                                        @endif
+                                        @if($row->mobile)<dt>Mobile</dt><dd>{{ $row->mobile }}</dd>@endif
+                                        @if($row->email)<dt>Email</dt><dd class="td-break">{{ $row->email }}</dd>@endif
+                                        <dt>Transaction ID</dt>
+                                        <dd class="td-break">{{ $row->transaction_id ?: '—' }}@if(!empty($row->linkly_txn_ref))<small>Linkly: {{ $row->linkly_txn_ref }}</small>@endif</dd>
+                                        @if($row->payment_status === 'Paid')
+                                        {{-- Deterministic from the donation's own type+id (see
+                                             DonationReceiptService::receiptNumber()) — the exact number
+                                             the receipt email itself was sent with. --}}
+                                        <dt>Receipt ID</dt><dd>{{ \App\Services\DonationReceiptService::receiptNumber($row->donation_type === 'devotee' ? 'D' : 'G', $row->id) }}</dd>
+                                        @endif
+                                        <dt>Settlement</dt><dd>{{ $row->_settlementLabel ?? 'Current (unsettled)' }}</dd>
+                                        @if($tdNote)<dt>Note</dt><dd>{{ $tdNote }}</dd>@endif
+                                    </dl>
+                                </section>
+
+                                {{-- Every payment against this donation (Partial Pledge Payments). A donation
+                                     paid in one go still has exactly one payment row. --}}
+                                <section class="td-section">
+                                    <div class="td-section-head">
+                                        <h6>Payments</h6>
+                                        @if($canEditDonation && $row->outstanding_balance > 0 && $row->donation_status !== 'Cancelled')
+                                        <button type="button" class="td-link-btn" data-bs-toggle="modal" data-bs-target="#addPaymentModal{{ $row->donation_type }}{{ $row->id }}"><i class="bi bi-plus-lg"></i>Add payment</button>
+                                        @endif
+                                    </div>
+                                    @if($row->payments->isEmpty())
+                                    <p class="td-empty">No payments yet.</p>
+                                    @else
+                                    <ul class="td-pays">
+                                        @foreach($row->payments as $p)
+                                        <li class="td-pay">
+                                            <div class="td-pay-main">
+                                                <strong>{{ $tdMoney($p->amount) }}</strong>
+                                                <span>{{ $p->payment_method ? $tdMethod($p->payment_method) : '—' }}</span>
+                                            </div>
+                                            <span class="status-pill status-{{ strtolower($p->payment_status) }}">{{ $p->payment_status === 'Pending' ? 'Awaiting' : $p->payment_status }}</span>
+                                            <div class="td-pay-sub">{{ $p->received_at ? date('d M Y, g:i A', strtotime($p->received_at)) : '—' }}@if($p->transaction_id) · <span class="td-break">{{ $p->transaction_id }}</span>@endif</div>
+                                            {{-- Per-payment confirm — needed whenever more than one payment can be
+                                                 Pending at once (the footer's "Confirm & Send Receipt" handles one). --}}
+                                            @if($canEditDonation && $p->payment_status === 'Pending')
+                                            <div class="td-pay-actions">
+                                                <form action="{{ route('admin.donations.cancelPendingPayment', $p->id) }}" method="POST" onsubmit="return confirm('Cancel this pending payment? Use this when the money will not arrive this way, for example the donor paid by another method.')">
+                                                    @csrf
+                                                    <button type="submit" class="td-btn" title="This payment will not arrive: cancel it">Cancel</button>
+                                                </form>
+                                                <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" onsubmit="return confirm('Confirm this payment was received?')">
+                                                    @csrf
+                                                    <button type="submit" class="td-btn td-btn-ok" title="Confirm this payment was received"><i class="bi bi-check2"></i>Confirm received</button>
+                                                </form>
+                                            </div>
+                                            @endif
+                                        </li>
+                                        @endforeach
+                                    </ul>
+                                    @endif
+                                </section>
+
+                                @if($options->isNotEmpty())
+                                <section class="td-section">
+                                    <h6>Breakdown</h6>
+                                    <dl class="td-list">
+                                        @foreach($options as $opt)
+                                            @if(($row->option_amounts[$opt->id] ?? 0) > 0)
+                                            <dt>{{ $opt->label }}</dt><dd>{{ $tdMoney($row->option_amounts[$opt->id]) }}</dd>
+                                            @endif
+                                        @endforeach
+                                        @if($row->other_amount > 0)
+                                        <dt>Other</dt><dd>{{ $tdMoney($row->other_amount) }}</dd>
+                                        @endif
+                                    </dl>
+                                </section>
                                 @endif
                             </div>
                             <div class="modal-footer flex-wrap justify-content-start">
@@ -1630,125 +1644,119 @@
                 <!-- ADD TRANSACTION (the former standalone "New Donation" pane, now a modal
                      reachable from the All Transactions pane's own "Add New Transaction"
                      button — see pane-table's header below). -->
-                <div class="modal fade" id="addTransactionModal" tabindex="-1" aria-hidden="true">
+                <div class="modal fade qe-modal" id="addTransactionModal" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
-                        <div class="modal-content" style="border-radius:20px; border:1px solid rgba(184,134,58,0.15);">
-                            <div class="modal-header">
-                                <h5 class="modal-title fw-bold"><i class="bi bi-heart-fill me-2"></i>Add Transaction</h5>
+                        <div class="modal-content">
+                            <div class="modal-header qe-head">
+                                <div>
+                                    <h5 class="modal-title">New transaction</h5>
+                                    <p>Record a donation received outside the counter.</p>
+                                </div>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
-                            <div class="modal-body">
-                        <div class="card-panel" style="box-shadow:none; border:none; padding:0;">
-                            <div class="mode-toggle">
-                                <button type="button" id="qeToggleDevotee"><i class="bi bi-person-check-fill me-1"></i>Existing Devotee</button>
-                                <button type="button" class="active" id="qeToggleGuest"><i class="bi bi-person-heart me-1"></i>Guest</button>
-                            </div>
+                            <div class="modal-body qe-body">
+                                <div class="qe-seg" role="tablist" aria-label="Donor type">
+                                    <button type="button" class="active" id="qeToggleGuest"><i class="bi bi-person"></i>Guest</button>
+                                    <button type="button" id="qeToggleDevotee"><i class="bi bi-person-check"></i>Existing devotee</button>
+                                </div>
 
-                            <div id="qeDevoteeFields" style="display:none;">
-                                <div class="field-row two-col">
-                                    <div class="field-group devotee-combobox-wrap">
-                                        <label class="field-label">Search Devotee <span class="required">*</span></label>
-                                        <i class="bi bi-search field-icon"></i>
-                                        <input type="text" id="qeDevoteeSearch" placeholder="Name, email, or mobile...">
-                                        <input type="hidden" id="qeDevoteeId">
-                                        <div class="devotee-combobox-results" id="qeDevoteeResults"></div>
+                                <section class="qe-card">
+                                    <h6 class="qe-card-title">Donor</h6>
+                                    <div id="qeDevoteeFields" style="display:none;">
+                                        <div class="qe-grid">
+                                            <div class="qe-field devotee-combobox-wrap">
+                                                <label for="qeDevoteeSearch">Find devotee <span class="required">*</span></label>
+                                                <input type="text" id="qeDevoteeSearch" placeholder="Name, email or mobile">
+                                                <input type="hidden" id="qeDevoteeId">
+                                                <div class="devotee-combobox-results" id="qeDevoteeResults"></div>
+                                            </div>
+                                            <div class="qe-field">
+                                                <label for="qeDonationDateDevotee">Date <span class="required">*</span></label>
+                                                <input type="date" id="qeDonationDateDevotee">
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="field-group">
-                                        <label class="field-label">Donation Date <span class="required">*</span></label>
-                                        <i class="bi bi-calendar3 field-icon"></i>
-                                        <input type="date" id="qeDonationDateDevotee">
+                                    <div id="qeGuestFields">
+                                        <div class="qe-grid">
+                                            <div class="qe-field">
+                                                <label for="qeGuestName">Full name <span class="required">*</span></label>
+                                                <input type="text" id="qeGuestName" placeholder="Donor's full name">
+                                            </div>
+                                            <div class="qe-field">
+                                                <label for="qeDonationDate">Date <span class="required">*</span></label>
+                                                <input type="date" id="qeDonationDate">
+                                            </div>
+                                            <div class="qe-field">
+                                                <label for="qeGuestEmail">Email{!! $event->require_donor_email ? ' <span class="required">*</span>' : ' <small>(optional)</small>' !!}</label>
+                                                <input type="email" id="qeGuestEmail" placeholder="example@email.com">
+                                            </div>
+                                            <div class="qe-field">
+                                                <label for="qeGuestMobile">Mobile{!! $event->require_donor_mobile ? ' <span class="required">*</span>' : ' <small>(optional)</small>' !!}</label>
+                                                <input type="text" id="qeGuestMobile" placeholder="04XX XXX XXX">
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            </div>
+                                </section>
 
-                            <div id="qeGuestFields">
-                                <div class="field-row two-col">
-                                    <div class="field-group">
-                                        <label class="field-label">Donor Name <span class="required">*</span></label>
-                                        <i class="bi bi-person field-icon"></i>
-                                        <input type="text" id="qeGuestName" placeholder="Enter full name">
+                                <div class="qe-pay-row">
+                                    {{-- How it was paid. A pledge is not a payment method: it means
+                                         nothing has been paid yet, so it is offered here as the
+                                         "pay later" choice (same as the counter), never as a status. --}}
+                                    <section class="qe-card">
+                                        <h6 class="qe-card-title">Payment</h6>
+                                        <div class="qe-methods" id="qeMethodList" role="radiogroup" aria-label="How was it paid"></div>
+                                        <select id="qePaymentMethod" hidden aria-hidden="true" tabindex="-1"></select>
+                                        <select id="qePaymentStatus" hidden aria-hidden="true" tabindex="-1">
+                                            <option value="Pending" selected>Pending</option>
+                                            <option value="Paid">Completed</option>
+                                            <option value="Pledge">Pledge</option>
+                                        </select>
+                                        <div id="qePaymentMethodRow">
+                                            <div class="qe-field">
+                                                <label>Money received?</label>
+                                                <div class="qe-received" id="qeReceived">
+                                                    <button type="button" data-status="Paid"><i class="bi bi-check2-circle"></i>Received</button>
+                                                    <button type="button" data-status="Pending"><i class="bi bi-hourglass-split"></i>Awaiting confirmation</button>
+                                                </div>
+                                            </div>
+                                            <div class="qe-field">
+                                                <label for="qeTransactionId">Reference <small>(optional)</small></label>
+                                                <input type="text" id="qeTransactionId" placeholder="Transaction or cheque number">
+                                            </div>
+                                        </div>
+                                        <p class="qe-hint" id="qePledgeHint" style="display:none;">
+                                            <i class="bi bi-journal-bookmark"></i>Recorded as promised. Add payments later from the transaction, as the donor pays.
+                                        </p>
+                                    </section>
+
+                                    <section class="qe-card">
+                                        <h6 class="qe-card-title">Amount</h6>
+                                        <!-- Event has configured donation types: pick one or more, total is computed. -->
+                                        <div id="qeTiersWrap" style="display:none;">
+                                            <div id="qeTiers"></div>
+                                            <div class="tier-total-row"><span>Total</span><span id="qeTierTotal">{{ $temple['currency'] ?? '' }} 0.00</span></div>
+                                        </div>
+                                        <!-- No donation types configured: quick amounts and an amount field. -->
+                                        <div id="qeSimpleAmountWrap">
+                                            <div class="qe-amount-input">
+                                                <span>{{ ($temple['currency'] ?? 'AUD') === 'AUD' ? '$' : ($temple['currency'] ?? '') }}</span>
+                                                <input type="text" inputmode="decimal" id="qeAmount" placeholder="0.00" aria-label="Amount">
+                                            </div>
+                                            <div class="quick-amount-row qe-quick" id="qeQuickAmounts"></div>
+                                        </div>
+                                    </section>
+                                </div>
+
+                                <section class="qe-card">
+                                    <div class="qe-field">
+                                        <label for="qeDetails">Note <small>(optional)</small></label>
+                                        <textarea id="qeDetails" rows="2" placeholder="e.g. In memory of..., family name, special request"></textarea>
                                     </div>
-                                    <div class="field-group">
-                                        <label class="field-label">Donation Date <span class="required">*</span></label>
-                                        <i class="bi bi-calendar3 field-icon"></i>
-                                        <input type="date" id="qeDonationDate">
-                                    </div>
-                                </div>
-                                <div class="field-row two-col">
-                                    <div class="field-group">
-                                        <label class="field-label">Email{{ $event->require_donor_email ? ' *' : ' (Optional)' }}</label>
-                                        <i class="bi bi-envelope field-icon"></i>
-                                        <input type="email" id="qeGuestEmail" placeholder="example@email.com">
-                                    </div>
-                                    <div class="field-group">
-                                        <label class="field-label">Mobile{{ $event->require_donor_mobile ? ' *' : ' (Optional)' }}</label>
-                                        <i class="bi bi-telephone field-icon"></i>
-                                        <input type="text" id="qeGuestMobile" placeholder="04XX XXX XXX">
-                                    </div>
-                                </div>
+                                </section>
                             </div>
-
-                            <div class="section-title"><span class="icon-badge-sm"><i class="bi bi-currency-dollar"></i></span>Donation Amount</div>
-
-                            <!-- Event has configured donation types: pick one or more, total is computed. -->
-                            <div id="qeTiersWrap" style="display:none;">
-                                <div id="qeTiers"></div>
-                                <div class="tier-total-row"><span>Total</span><span id="qeTierTotal">{{ $temple['currency'] ?? '' }} 0.00</span></div>
-                            </div>
-
-                            <!-- No donation types configured: a plain, compact amount field. -->
-                            <div id="qeSimpleAmountWrap">
-                                <div class="quick-amount-row" id="qeQuickAmounts"></div>
-                                <div class="field-group compact" style="margin-top:10px;">
-                                    <label class="field-label">Amount (AUD)</label>
-                                    <i class="bi bi-currency-dollar field-icon"></i>
-                                    <input type="text" inputmode="decimal" id="qeAmount" placeholder="0.00">
-                                </div>
-                            </div>
-
-                            <div class="section-title"><span class="icon-badge-sm"><i class="bi bi-file-earmark-text-fill"></i></span>Additional Information</div>
-                            <div class="field-row">
-                                <div class="field-group">
-                                    <textarea id="qeDetails" rows="2" placeholder="e.g. In memory of..., Family name..., Special request..."></textarea>
-                                </div>
-                            </div>
-
-                            <div class="section-title"><span class="icon-badge-sm"><i class="bi bi-credit-card-fill"></i></span>Payment Details</div>
-                            <div class="field-row">
-                                <div class="field-group">
-                                    <label class="field-label">Status</label>
-                                    <i class="bi bi-check2-circle field-icon"></i>
-                                    <select id="qePaymentStatus">
-                                        <option value="Pending" selected>Pending</option>
-                                        <option value="Paid">Completed</option>
-                                        <option value="Pledge">Pledge (no payment yet)</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="field-row two-col" id="qePaymentMethodRow">
-                                <div class="field-group">
-                                    <label class="field-label">Payment Method</label>
-                                    <i class="bi bi-wallet2 field-icon"></i>
-                                    <select id="qePaymentMethod"></select>
-                                </div>
-                                <div class="field-group">
-                                    <label class="field-label">Reference (Optional)</label>
-                                    <i class="bi bi-hash field-icon"></i>
-                                    <input type="text" id="qeTransactionId" placeholder="Transaction / cheque no.">
-                                </div>
-                            </div>
-                            {{-- A pledge is just the donor's promise to pay later — no method
-                                 chosen yet, so the field above is hidden rather than asking the
-                                 operator to pick one that doesn't apply. --}}
-                            <p class="text-muted small" id="qePledgeHint" style="display:none; margin-top:-6px;">
-                                <i class="bi bi-info-circle me-1"></i>No payment method needed for a pledge — it can be added later once the donor pays.
-                            </p>
-
-                            <div class="form-actions">
-                                <button type="button" class="btn-reset" id="qeResetBtn"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button>
-                                <button type="button" class="btn-save" id="qeSaveBtn"><i class="bi bi-save2-fill me-2"></i>Save Donation</button>
-                            </div>
-                        </div>
+                            <div class="modal-footer qe-foot">
+                                <button type="button" class="qe-reset" id="qeResetBtn"><i class="bi bi-arrow-counterclockwise"></i>Clear</button>
+                                <button type="button" class="qe-save" id="qeSaveBtn"><span id="qeSaveLabel">Save donation</span><i class="bi bi-arrow-right"></i></button>
                             </div>
                         </div>
                     </div>
@@ -3613,13 +3621,59 @@
         const paymentMethodRow = document.getElementById('qePaymentMethodRow');
         const pledgeHint = document.getElementById('qePledgeHint');
 
+        // Payment: one list of ways to pay plus "Pledge — pay later" (same idea as the
+        // counter). Picking a method shows "Money received?"; picking Pledge hides it.
+        const methodList = document.getElementById('qeMethodList');
+        const receivedWrap = document.getElementById('qeReceived');
+        const saveLabel = document.getElementById('qeSaveLabel');
+        const QE_METHOD_ICONS = { 'Cash': 'bi-cash-coin', 'Bank Transfer': 'bi-bank', 'Cheque': 'bi-card-text', 'Stripe': 'bi-credit-card', 'EFT Manual': 'bi-credit-card-2-front' };
+        let qeMethod = null;
+        function qeAddMethodTile(value, label, icon, extraClass) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'qe-method' + (extraClass ? ' ' + extraClass : '');
+            b.dataset.value = value;
+            b.setAttribute('role', 'radio');
+            b.innerHTML = '<i class="bi ' + icon + '"></i><span>' + label + '</span>';
+            b.addEventListener('click', function () { selectQeMethod(value); });
+            methodList.appendChild(b);
+        }
+        Array.from(paymentSelect.options).forEach(function (o) {
+            qeAddMethodTile(o.value, o.textContent, QE_METHOD_ICONS[o.value] || 'bi-wallet2');
+        });
+        qeAddMethodTile('__pledge', 'Pledge <small>pay later</small>', 'bi-journal-bookmark', 'qe-method-pledge');
+
+        function setQeStatus(status) {
+            paymentStatusSelect.value = status;
+            receivedWrap.querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.status === status); });
+            syncPledgeVisibility();
+        }
+        function selectQeMethod(value) {
+            qeMethod = value;
+            methodList.querySelectorAll('.qe-method').forEach(function (b) {
+                const on = b.dataset.value === value;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-checked', on ? 'true' : 'false');
+            });
+            if (value === '__pledge') { setQeStatus('Pledge'); return; }
+            paymentSelect.value = value;
+            // Every portal entry starts as awaiting confirmation (as before); staff tap
+            // "Received" once the money is confirmed. Switching away from Pledge resets to it.
+            if (paymentStatusSelect.value === 'Pledge') { setQeStatus('Pending'); } else { setQeStatus(paymentStatusSelect.value); }
+        }
+        receivedWrap.querySelectorAll('button').forEach(function (b) {
+            b.addEventListener('click', function () { setQeStatus(b.dataset.status); });
+        });
+
         function syncPledgeVisibility() {
             const isPledge = paymentStatusSelect.value === 'Pledge';
             paymentMethodRow.style.display = isPledge ? 'none' : '';
             pledgeHint.style.display = isPledge ? '' : 'none';
+            if (saveLabel) {
+                saveLabel.textContent = isPledge ? 'Record pledge'
+                    : (paymentStatusSelect.value === 'Paid' ? 'Save as received' : 'Save as awaiting payment');
+            }
         }
-        paymentStatusSelect.addEventListener('change', syncPledgeVisibility);
-        syncPledgeVisibility();
 
         function resetQuickEntry() {
             devoteeSearch.value = '';
@@ -3646,8 +3700,8 @@
             const today = new Date().toISOString().slice(0, 10);
             donationDateInput.value = today;
             donationDateDevoteeInput.value = today;
-            paymentStatusSelect.value = 'Pending';
-            syncPledgeVisibility();
+            setQeStatus('Pending');
+            selectQeMethod(paymentSelect.options.length ? paymentSelect.options[0].value : '__pledge');
             selections = [];
             purposeValue = 'Event Donation';
         }

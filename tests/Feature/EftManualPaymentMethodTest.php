@@ -94,6 +94,7 @@ class EftManualPaymentMethodTest extends TestCase
 
         $response->assertOk();
         $response->assertSee("eftManualOpt.value = 'EFT Manual'", false);
-        $response->assertSee("paymentStatusSelect.value = 'Pending'", false);
+        // New transactions start as awaiting confirmation (Pending) for every method.
+        $response->assertSee("setQeStatus('Pending');", false);
     }
 }
