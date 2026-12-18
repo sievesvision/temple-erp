@@ -152,3 +152,8 @@
     .eft-info-banner { flex-wrap: wrap; }
     .eft-info-banner-help { margin-left: 0; }
 }
+
+/* Rename form, shown under a terminal's summary row from its "…" menu */
+.terminal-rename-form { padding: 12px 18px 16px 76px; border-top: 1px dashed #e5e7eb; }
+.terminal-rename-form[hidden] { display: none; }
+@media (max-width: 640px) { .terminal-rename-form { padding-left: 18px; } }
