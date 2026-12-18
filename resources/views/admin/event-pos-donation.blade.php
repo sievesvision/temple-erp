@@ -1715,6 +1715,15 @@
         @media (max-width: 899px) {
             .pos-view-title h2 { font-size: 1.5rem; }
         }
+        /* Till and Card terminal fill the work area (left-aligned with the header), not a
+           centred 1400px column. */
+        @media (min-width: 900px) {
+            .pos-view-header, .pos-settle-view #posSettleTillBody, .pos-terminal-view { max-width: none; margin-left: 0; margin-right: 0; }
+            .pos-view-header { margin-bottom: 18px; }
+        }
+        @media (min-width: 900px) and (max-height: 780px) {
+            .pos-view-header { margin-bottom: 10px; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
