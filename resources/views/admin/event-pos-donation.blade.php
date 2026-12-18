@@ -1724,6 +1724,45 @@
         @media (min-width: 900px) and (max-height: 780px) {
             .pos-view-header { margin-bottom: 10px; }
         }
+        /* ================================================================
+           Frame v6: sandalwood top bar, and the portal's dark navy for the sidebar (same
+           gradient as the event portal), selected item in the brand colour.
+           ================================================================ */
+        :root { --bar-sand: #EBDDC5; --bar-sand-line: #DCCAAB; --rail-dark: #0b1b36; --rail-hover: rgba(255,255,255,0.08); --rail-icon: rgba(255,255,255,0.72); }
+        body.pos-theme-navy { --bar-sand: #E1E8F1; --bar-sand-line: #CDD7E4; --rail-dark: #0b1b36; --rail-hover: rgba(255,255,255,0.08); --rail-icon: rgba(255,255,255,0.72); }
+        .pos-rail { background: linear-gradient(180deg, #0b1b36 0%, #0f2447 100%); }
+        .pos-rail-btn { color: var(--rail-icon); }
+        .pos-rail-btn:hover { background: var(--rail-hover); color: #fff; }
+        .pos-rail-btn.active, .pos-rail-btn.active:hover { background: var(--maroon); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+        .pos-rail-collapse { color: rgba(255,255,255,0.6); }
+        .pos-rail-collapse:hover { background: var(--rail-hover); color: #fff; }
+        .pos-rail-terminal-name { color: rgba(255,255,255,0.55); }
+        .pos-rail-terminal.pos-topbar-btn-setup .pos-rail-terminal-name { color: #FBBF24; }
+        .pos-rail-dot { border-color: #0b1b36; }
+        .pos-rail-btn .pos-nav-badge { box-shadow: 0 0 0 2px #0b1b36; }
+        .pos-rail-logo img { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }
+
+        .pos-nav { background: var(--bar-sand) !important; }
+        @media (min-width: 900px) { .pos-nav { box-shadow: inset 0 -1px 0 var(--bar-sand-line); } }
+        .pos-nav .pos-nav-tool:hover, .pos-nav .pos-nav-tool[aria-expanded="true"] { background: rgba(0,0,0,0.05); }
+        .pos-brand-sub { color: #6B5A48; }
+        body.pos-theme-navy .pos-brand-sub { color: var(--ink-2); }
+        @media (max-width: 899px) {
+            .pos-nav .pos-brand-logo { background: transparent; box-shadow: none; }
+        }
+        /* Payment method on the left, amount on the right (side by side only). */
+        @media (min-width: 481px) {
+            .pos-pay-row > .pos-method-section { order: -1; }
+        }
+        /* Total pledged input wide enough for its "Same as amount" placeholder. */
+        .pos-pay-row .pos-pledge-amount-wrap:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(175px, 200px); }
+        .pos-pledge-input-wrap input::placeholder { font-size: 0.95rem; font-weight: 500; }
+        .pos-pay-row .pos-pledge-amount-title { white-space: nowrap; }
+        /* Pledge reads "Pledge  pay later", same wording as the portal's New transaction. */
+        .pos-method-btn.pos-method-pledge .pos-method-sub { display: inline !important; margin-left: 2px; padding: 0; background: none; font-size: 0.85rem; font-weight: 400; color: var(--ink-2); }
+        .pos-method-btn.pos-method-pledge.active .pos-method-sub { color: inherit; opacity: 0.8; }
+        .pos-method-btn.pos-method-pledge { border-style: dashed !important; }
+        .pos-method-btn.pos-method-pledge.active { border-style: solid !important; }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">

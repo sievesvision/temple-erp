@@ -2247,6 +2247,44 @@ class DonationController extends Controller
     }
 
     /**
+     * Correct the donor's name, email and mobile on a guest donation — allowed whatever the
+     * donation's state (Paid, part-paid, EFT Terminal), because these details don't touch
+     * the money: amount, method and status stay locked exactly as updateGuestDonation()
+     * enforces. Used by the portal transaction view's "Edit donor" form.
+     */
+    public function updateGuestDonor(Request $request, $id)
+    {
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+
+        $donation = DB::table('donations_without_logins')->where('id', $id)->first();
+        if (!$donation || !$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
+            $msg = $donation ? 'Unauthorized access.' : 'Donation not found.';
+            return $request->wantsJson()
+                ? response()->json(['success' => false, 'message' => $msg], $donation ? 403 : 404)
+                : redirect()->back()->with('error', $msg);
+        }
+
+        $validated = $request->validate([
+            'donor_name' => 'required|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'mobile' => 'nullable|string|max:20',
+        ]);
+
+        $fields = [
+            'donor_name' => trim($validated['donor_name']),
+            'email' => ($validated['email'] ?? null) ?: null,
+            'mobile' => ($validated['mobile'] ?? null) ?: null,
+        ];
+        DB::table('donations_without_logins')->where('id', $id)->update($fields + ['updated_at' => now()]);
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'message' => 'Donor details updated.'] + $fields);
+        }
+        return redirect()->back()->with('success', 'Donor details updated.');
+    }
+
+    /**
      * Raw field update for one guest donation row — now only called from
      * updateGuestDonation() (the admin's manual edit form); the POS/EFT completion paths
      * moved to DonationPaymentService::recordPayment() under Partial Pledge Payments, since

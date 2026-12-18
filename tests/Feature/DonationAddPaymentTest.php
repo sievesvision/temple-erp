@@ -127,8 +127,9 @@ class DonationAddPaymentTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.events.portal', $eventId));
 
         $response->assertOk();
-        $response->assertSee('Pledge Summary', false);
-        $response->assertSee('No payments recorded yet.', false);
+        // Transaction view: paid / still-owed bar and the Payments list.
+        $response->assertSee('Still owed', false);
+        $response->assertSee('No payments yet.', false);
         $response->assertSee(route('admin.donations.addPaymentGuest', $donationId), false);
     }
 

@@ -85,7 +85,7 @@ class EftManualPaymentMethodTest extends TestCase
         ]);
     }
 
-    public function test_the_portal_add_transaction_modal_offers_eft_manual_and_defaults_to_pending(): void
+    public function test_the_portal_add_transaction_modal_offers_eft_manual_and_saves_it_as_received(): void
     {
         $admin = $this->admin();
         $eventId = $this->makeEvent();
@@ -94,6 +94,8 @@ class EftManualPaymentMethodTest extends TestCase
 
         $response->assertOk();
         $response->assertSee("eftManualOpt.value = 'EFT Manual'", false);
-        $response->assertSee("paymentStatusSelect.value = 'Pending'", false);
+        // Only a bank transfer can be awaiting confirmation; EFT Manual (like cash) is money
+        // already received, so it is saved as received (Paid).
+        $response->assertSee("setQeStatus(isBank ? 'Pending' : 'Paid');", false);
     }
 }

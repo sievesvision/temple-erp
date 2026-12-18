@@ -106,7 +106,10 @@ class DonationPledgeTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.events.portal', $eventId));
 
         $response->assertOk();
-        $response->assertSee('Pledge (no payment yet)', false);
+        // Pledge is offered as the "pay later" choice next to the payment methods
+        // (as on the counter), saved as payment_status=Pledge.
+        $response->assertSee('<option value="Pledge">Pledge</option>', false);
+        $response->assertSee("qeAddMethodTile('__pledge'", false);
         $response->assertSee('qePledgeHint', false);
     }
 }
