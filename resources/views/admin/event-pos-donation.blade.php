@@ -1572,6 +1572,51 @@
             .pos-user-text, .pos-nav .pos-user-btn .pos-user-caret { display: none; }
             .pos-nav .pos-user-btn { padding: 4px; }
         }
+        /* ================================================================
+           Frame v4 — temple palette: a sandalwood sidebar running the full height of the
+           screen (logo at its top), a warm off-white work area, and kumkum maroon for the
+           buttons and the selected item. Slim (icons only) by default.
+           ================================================================ */
+        :root { --rail-dark: #F6EFE3; --rail-line: #E6DAC6; --rail-hover: #EEE3D0; --rail-icon: #5C4A3D; --work-bg: #F7F5F1; }
+        body.pos-theme-navy { --rail-dark: #EEF2F7; --rail-line: #DAE2ED; --rail-hover: #E2E8F1; --rail-icon: #334155; --work-bg: #F4F5F8; }
+        .pos-rail { background: var(--rail-dark); border-right: 1px solid var(--rail-line); }
+        .pos-rail-btn { color: var(--rail-icon); }
+        .pos-rail-btn:hover { background: var(--rail-hover); color: var(--ink); }
+        .pos-rail-btn.active, .pos-rail-btn.active:hover { background: var(--maroon); color: #fff; box-shadow: 0 3px 10px rgba(var(--primary-rgb),0.22); }
+        .pos-rail-collapse { color: var(--rail-icon); }
+        .pos-rail-logo { display: none; }
+
+        @media (min-width: 900px) {
+            body { --rail-w: 116px; padding-left: var(--rail-w); }
+            body.pos-rail-collapsed { --rail-w: 72px; }
+            .pos-rail, body.pos-rail-collapsed .pos-rail {
+                position: fixed; top: 0; bottom: 0; left: 0; z-index: 35; width: var(--rail-w); flex: none;
+                overflow-x: hidden; overflow-y: auto; padding: 0 10px 12px;
+            }
+            body.pos-rail-collapsed .pos-rail { padding-left: 8px; padding-right: 8px; }
+            #ssvk-test-banner ~ .pos-shell .pos-rail { top: 28px; }
+            .pos-rail-logo { display: flex; align-items: center; justify-content: center; height: 56px; flex-shrink: 0; margin: 0 -10px 8px; border-bottom: 1px solid var(--rail-line); }
+            body.pos-rail-collapsed .pos-rail-logo { margin: 0 -8px 8px; }
+            .pos-rail-logo img { height: 44px; width: auto; max-width: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(92,74,61,0.18)); }
+
+            /* Top bar: plain white now that the sidebar carries the logo. */
+            .pos-nav { background: #fff !important; padding-left: 24px; box-shadow: inset 0 -1px 0 var(--line); }
+            .pos-nav .pos-brand-logo { display: none; }
+
+            /* Footer sits beside the sidebar, aligned with the work area. */
+            .pos-footer-bar { background: #fff; border-top: 1px solid var(--line); }
+            .pos-footer, body[data-pos-view="entry"] .pos-footer { padding: 5px 24px; min-height: 30px; }
+            .pos-footer-powered-top { font-size: 0.72rem; }
+            .pos-footer-powered-top img { height: 14px; }
+            .pos-footer-date { font-size: 0.76rem; font-weight: 600; }
+            .pos-footer-time { font-size: 0.74rem; }
+        }
+        @media (min-width: 900px) and (max-height: 780px) {
+            body { --rail-w: 96px; }
+            body.pos-rail-collapsed { --rail-w: 72px; }
+            .pos-rail-logo { height: 50px; }
+            .pos-rail-logo img { height: 38px; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1630,7 +1675,8 @@
     {{-- New donation | Pending — the counter's two jobs, as a rail down the left
          (a tab strip under the bar on phones). --}}
     <nav class="pos-rail" role="tablist" aria-label="Counter views">
-        <button type="button" class="pos-rail-btn active" role="tab" aria-selected="true" data-view="entry" id="posTabEntry">
+        <div class="pos-rail-logo" aria-hidden="true"><img src="{{ $temple['admin_logo_icon'] ?? $temple['logo'] ?? '' }}" alt=""></div>
+        <button type="button" class="pos-rail-btn active" role="tab" aria-selected="true" data-view="entry" id="posTabEntry" title="{{ $editDonation ? 'Complete payment' : 'New donation' }}">
             <i class="bi {{ $editDonation ? 'bi-arrow-repeat' : 'bi-plus-circle' }}"></i><span>{{ $editDonation ? 'Payment' : 'New' }}</span>
         </button>
         @if($canEditCurrentTransactions)
@@ -1668,8 +1714,9 @@
                 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
                 btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
             }
-            var saved = false;
-            try { saved = localStorage.getItem(KEY) === '1'; } catch (e) {}
+            // Slim is the default; only an explicit "expanded" choice widens it.
+            var saved = true;
+            try { saved = localStorage.getItem(KEY) !== '0'; } catch (e) {}
             apply(saved);
             btn.addEventListener('click', function () {
                 var on = !document.body.classList.contains('pos-rail-collapsed');
