@@ -151,6 +151,9 @@ class PosDonationController extends Controller
                     'paired' => $t->isPairedFor($linklyMode),
                     'status' => $status['state'],
                     'status_at' => $status['at']?->diffForHumans(),
+                    // The terminal ID printed on the device / receipts (SCI terminals), so staff
+                    // can match the counter to the physical terminal.
+                    'tid' => $t->sci_tid ?: null,
                 ];
             })
             ->values();
