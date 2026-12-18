@@ -1276,10 +1276,18 @@
                                     $oEmail = $ot->meta['email'] ?? null;
                                     $oMobile = $ot->meta['mobile'] ?? null;
                                     $orphanModalId = 'eftDetail' . $orow->provider . $ot->id;
+                                    // A refund points back at the purchase it reversed (original_transaction_id);
+                                    // that purchase carries the donation it paid for. Stashed on $orow so the
+                                    // detail modal below shows the same thing without recomputing.
+                                    $orow->_orig = $oIsRefund ? $ot->originalTransaction : null;
+                                    $orow->_origRow = ($orow->_orig && $orow->_orig->donation_id)
+                                        ? $rows->first(fn ($r) => $r->donation_type === $orow->_orig->donation_type && (int) $r->id === (int) $orow->_orig->donation_id)
+                                        : null;
+                                    if ($orow->_origRow && !$oDonorName) { $oDonorName = $orow->_origRow->display_name; $oEmail = $oEmail ?: $orow->_origRow->email; $oMobile = $oMobile ?: $orow->_origRow->mobile; }
                                 @endphp
                                 <tr data-donation-date="{{ $ot->created_at->format('Y-m-d') }}"
                                     data-timestamp="{{ $ot->created_at->format('Y-m-d H:i:s') }}"
-                                    data-search="{{ strtolower(($oDonorName ?? '') . ' ' . ($oEmail ?? '') . ' ' . ($oMobile ?? '')) }}"
+                                    data-search="{{ strtolower(($oDonorName ?? '') . ' ' . ($oEmail ?? '') . ' ' . ($oMobile ?? '') . ' ' . ($orow->_origRow->display_id ?? '') . ' ' . ($oRef ?? '')) }}"
                                     data-type="eft"
                                     data-donation-id=""
                                     data-name="{{ strtolower($oDonorName ?? '') }}"
@@ -1303,6 +1311,7 @@
                                     <td>{{ $ot->created_at->format('d M Y') }}<div class="text-muted small">{{ $ot->created_at->format('g:i A') }}</div></td>
                                     <td class="col-name col-contact">
                                         <span class="ec-cell-main">{{ $oDonorName ?: '—' }} <span class="text-muted small text-capitalize">({{ $oIsRefund ? 'Refund' : 'Attempt' }})</span></span>
+                                        @if($oIsRefund)<span class="ec-cell-sub ec-refund-of">{{ $orow->_origRow ? 'Refund of ' . $orow->_origRow->display_id : ($orow->_orig ? 'Refund of a card payment on ' . $orow->_orig->created_at->format('d M Y') : 'Original payment not linked') }}</span>@endif
                                         @if($oMobile)<span class="ec-cell-sub">{{ $oMobile }}</span>@endif
                                         @if($oEmail)<span class="ec-cell-sub contact-email" title="{{ $oEmail }}">{{ $oEmail }}</span>@endif
                                     </td>
@@ -1663,34 +1672,76 @@
                     $oMobile = $ot->meta['mobile'] ?? null;
                     $orphanModalId = 'eftDetail' . $orow->provider . $ot->id;
                 @endphp
-                <div class="modal fade" id="{{ $orphanModalId }}" tabindex="-1" aria-hidden="true">
+                @php
+                    $oCur = ($temple['currency'] ?? 'AUD') === 'AUD' ? '$' : (($temple['currency'] ?? '') . ' ');
+                    $oOrig = $orow->_orig ?? null;
+                    $oOrigRow = $orow->_origRow ?? null;
+                    if ($oOrigRow && !$oDonorName) { $oDonorName = $oOrigRow->display_name; $oEmail = $oEmail ?: $oOrigRow->email; $oMobile = $oMobile ?: $oOrigRow->mobile; }
+                    $oOrigRef = $oOrig ? ($orow->provider === 'linkly' ? $oOrig->pos_txn_ref : ($oOrig->sci_transaction_id ?: $oOrig->client_ref)) : null;
+                @endphp
+                <div class="modal fade td-modal" id="{{ $orphanModalId }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-                        <div class="modal-content" style="border-radius:20px; border:1px solid rgba(184,134,58,0.15);">
-                            <div class="modal-header">
-                                <h5 class="modal-title fw-bold">
-                                    {{ $oDonorName ?: 'EFT Terminal' }}
-                                    <span class="text-muted small fw-normal ms-1 text-capitalize">{{ $oIsRefund ? 'Refund' : 'Attempt' }}</span>
-                                </h5>
+                        <div class="modal-content">
+                            <div class="modal-header td-head">
+                                <span class="td-avatar{{ $oIsRefund ? ' td-avatar-refund' : '' }}" aria-hidden="true"><i class="bi {{ $oIsRefund ? 'bi-arrow-counterclockwise' : 'bi-credit-card-2-front' }}"></i></span>
+                                <div class="td-who">
+                                    <h5 class="modal-title">{{ $oIsRefund ? 'Card refund' : 'Card attempt' }}{{ $oDonorName ? ' · ' . $oDonorName : '' }}</h5>
+                                    <p>{{ $ot->created_at->format('d M Y, g:i A') }} · {{ $oProvider }}@if($oTerminalLabel) · {{ $oTerminalLabel }}@endif</p>
+                                </div>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
-                            <div class="modal-body">
-                                <div class="donation-detail-grid">
-                                    <div><span class="ddl">Amount</span><span class="ddv fw-bold">{{ $ot->amount !== null ? ($temple['currency'] ?? '') . ' ' . number_format($ot->amount, 2) : '—' }}</span></div>
-                                    <div><span class="ddl">Status</span><span class="ddv"><span class="status-pill status-{{ $oPillClass }}">{{ $oIsRefund ? 'Refunded' : ucfirst(strtolower($oStatusWord)) }}</span></span></div>
-                                    <div><span class="ddl">Payment Method</span><span class="ddv">EFT Terminal · {{ $oProvider }}@if($oTerminalLabel) ({{ $oTerminalLabel }})@endif</span></div>
-                                    <div><span class="ddl">Date &amp; Time</span><span class="ddv">{{ $ot->created_at->format('d M Y, g:i A') }}</span></div>
-                                    @if($oMobile || $oEmail)
-                                    <div><span class="ddl">Contact</span><span class="ddv">{{ $oMobile }}@if($oMobile && $oEmail) · @endif{{ $oEmail }}</span></div>
+                            <div class="modal-body td-body">
+                                <section class="td-hero">
+                                    <div class="td-hero-top">
+                                        <span class="td-amount">{{ $ot->amount !== null ? ($oIsRefund ? '−' : '') . $oCur . number_format($ot->amount, 2) : '—' }}</span>
+                                        <span class="status-pill status-{{ $oPillClass }}">{{ $oIsRefund ? ($oPillClass === 'paid' ? 'Refunded' : ucfirst(strtolower($oStatusWord))) : ucfirst(strtolower($oStatusWord)) }}</span>
+                                    </div>
+                                </section>
+
+                                @if($oIsRefund)
+                                <section class="td-section">
+                                    <div class="td-section-head">
+                                        <h6>Refund of</h6>
+                                        @if($oOrigRow)
+                                        <button type="button" class="td-link-btn" onclick="(function(b){var cur=bootstrap.Modal.getInstance(b.closest('.modal')); if(cur){cur.hide();} bootstrap.Modal.getOrCreateInstance(document.getElementById('donationDetail{{ $oOrigRow->donation_type }}{{ $oOrigRow->id }}')).show();})(this)"><i class="bi bi-box-arrow-up-right"></i>Open donation</button>
+                                        @endif
+                                    </div>
+                                    @if($oOrigRow)
+                                    <dl class="td-list">
+                                        <dt>Donation</dt><dd>{{ $oOrigRow->display_id }}</dd>
+                                        <dt>Donor</dt><dd>{{ $oOrigRow->display_name }}</dd>
+                                        <dt>Donation amount</dt><dd>{{ $oCur . number_format($oOrigRow->amount, 2) }}</dd>
+                                        <dt>Card payment</dt><dd>{{ $oCur . number_format($oOrig->amount, 2) }}<small>{{ $oOrig->created_at->format('d M Y, g:i A') }}</small></dd>
+                                        <dt>Payment reference</dt><dd class="td-break">{{ $oOrigRef ?: '—' }}</dd>
+                                    </dl>
+                                    @elseif($oOrig)
+                                    <dl class="td-list">
+                                        <dt>Card payment</dt><dd>{{ $oCur . number_format($oOrig->amount, 2) }}<small>{{ $oOrig->created_at->format('d M Y, g:i A') }}</small></dd>
+                                        <dt>Payment reference</dt><dd class="td-break">{{ $oOrigRef ?: '—' }}</dd>
+                                    </dl>
+                                    <p class="td-empty mt-2 mb-0">That card payment isn't linked to a donation in this event.</p>
+                                    @else
+                                    <p class="td-empty mb-0">The terminal didn't record which payment this refund reversed.</p>
                                     @endif
-                                    <div><span class="ddl">Reference</span><span class="ddv">{{ $oRef ?: '—' }}</span></div>
-                                </div>
+                                </section>
+                                @endif
+
+                                <section class="td-section">
+                                    <h6>Details</h6>
+                                    <dl class="td-list">
+                                        <dt>Method</dt><dd>EFT Terminal<small>{{ $oProvider }}@if($oTerminalLabel) · {{ $oTerminalLabel }}@endif</small></dd>
+                                        <dt>{{ $oIsRefund ? 'Refund reference' : 'Reference' }}</dt><dd class="td-break">{{ $oRef ?: '—' }}</dd>
+                                        @if($oMobile)<dt>Mobile</dt><dd>{{ $oMobile }}</dd>@endif
+                                        @if($oEmail)<dt>Email</dt><dd class="td-break">{{ $oEmail }}</dd>@endif
+                                    </dl>
+                                </section>
                             </div>
                             <div class="modal-footer flex-wrap justify-content-start">
                                 @if($oRef)
-                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText('{{ $oRef }}'); showToast('Reference copied to clipboard');"><i class="bi bi-clipboard"></i> Copy Reference</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText('{{ $oRef }}'); showToast('Reference copied to clipboard');"><i class="bi bi-clipboard"></i> Copy reference</button>
                                 @endif
                                 @if($orow->provider === 'cba_sci' && ($ot->merchant_receipt || $ot->customer_receipt))
-                                <button type="button" class="btn btn-sm btn-outline-secondary" title="View Receipt" onclick="viewSciReceipt({{ $ot->id }})"><i class="bi bi-receipt"></i> View Receipt</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" title="View Receipt" onclick="viewSciReceipt({{ $ot->id }})"><i class="bi bi-receipt"></i> View receipt</button>
                                 @endif
                             </div>
                         </div>

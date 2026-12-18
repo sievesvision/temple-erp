@@ -487,3 +487,5 @@
 .ec-body .ec-row-actions { display: inline-flex; align-items: center; gap: 6px; }
 .ec-body .ec-refund-btn { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border: 1px solid #fecaca; border-radius: 6px; background: #fff; color: #dc2626; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ec-body .ec-refund-btn:hover { background: #fef2f2; border-color: #f87171; }
+.ec-body .td-avatar-refund { background: #fef2f2; color: #dc2626; font-size: 17px; }
+.ec-body .ec-refund-of { color: #dc2626 !important; font-weight: 600; }
