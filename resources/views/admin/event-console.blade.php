@@ -700,8 +700,16 @@
                             ? !in_array($t->status, ['approved', 'initiated', 'in_progress'], true)
                             : !($t->result_financial_status === 'APPROVED' || in_array($t->status, ['PENDING', 'AWAITING_POS'], true));
                     })->count() : 0;
+                    // One entry per actual person: a guest is their name plus email (or mobile), so
+                    // different people who share an address — family members, or a staff email typed
+                    // at the counter — aren't merged under whichever name came first. The "doesn't
+                    // want to share any details" placeholder (The well wisher / admin@hasq.org) is
+                    // many unrelated anonymous gifts, not one donor, so it's left out.
                     $ecTopDonors = $ecPaidRows
-                        ->groupBy(fn ($r) => $r->donation_type === 'devotee' ? 'd' . $r->devotee_id : 'g' . strtolower(trim($r->email ?: $r->mobile ?: $r->display_name)))
+                        ->reject(fn ($r) => $r->donation_type === 'guest' && strtolower(trim((string) $r->email)) === 'admin@hasq.org' && strtolower(trim((string) $r->display_name)) === 'the well wisher')
+                        ->groupBy(fn ($r) => $r->donation_type === 'devotee'
+                            ? 'd' . $r->devotee_id
+                            : 'g' . mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $r->display_name))) . '|' . strtolower(trim((string) ($r->email ?: $r->mobile ?: ''))))
                         ->map(fn ($g) => (object) ['name' => $g->first()->display_name, 'total' => $g->sum($ecReceivedOf), 'count' => $g->count()])
                         ->sortByDesc('total')->take(5)->values();
                     $ecTopDonorMax = $ecTopDonors->max('total') ?: 1;
@@ -919,7 +927,7 @@
                                 <li>
                                     <span class="dash-bars__label" title="{{ $d->name }}">{{ $d->name }}</span>
                                     <span class="dash-bars__track"><span class="dash-bars__fill c{{ $i % 7 }}" style="width:{{ round(100 * $d->total / $ecTopDonorMax) }}%"></span></span>
-                                    <span class="dash-bars__val">{{ $ecMoney($d->total, 0) }}@if($d->count > 1)<small>× {{ $d->count }}</small>@endif</span>
+                                    <span class="dash-bars__val">{{ $ecMoney($d->total, 0) }}@if($d->count > 1)<small>{{ $d->count }} gifts</small>@endif</span>
                                 </li>
                                 @endforeach
                             </ul>
