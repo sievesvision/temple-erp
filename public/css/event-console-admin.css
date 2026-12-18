@@ -476,3 +476,5 @@
 .ec-body .td-link-btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: #2563eb; font-size: 13px; font-weight: 600; padding: 2px 4px; border-radius: 6px; }
 .ec-body .td-link-btn:hover { background: #eff6ff; }
 .ec-body .td-modal .modal-footer { padding: 12px 20px; border-top: 1px solid #e2e8f0; gap: 8px; }
+.ec-body .ec-dt-add { height: 38px; flex-shrink: 0; }
+.ec-body .qe-field[hidden] { display: none; }

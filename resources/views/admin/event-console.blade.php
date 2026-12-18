@@ -974,9 +974,6 @@
                         <div class="page-header-actions d-flex gap-2">
                             <button type="button" class="dash-btn ec-icon-only" title="Refresh" aria-label="Refresh" onclick="try { localStorage.setItem('consoleActivePane', 'pane-table'); } catch (e) {} location.reload();"><i class="bi bi-arrow-clockwise"></i></button>
                             <a href="{{ route('admin.donations.export', ['event_id' => $event->event_id]) }}" class="dash-btn"><i class="bi bi-file-earmark-excel"></i>Export to Excel</a>
-                            @if($canAddDonation)
-                            <button type="button" class="dash-btn dash-btn--primary" data-bs-toggle="modal" data-bs-target="#addTransactionModal"><i class="bi bi-plus-lg"></i>Add New Transaction</button>
-                            @endif
                         </div>
                     </div>
 
@@ -1168,6 +1165,9 @@
                                 <i class="bi bi-search"></i>
                                 <input type="text" id="donationsSearchInput" placeholder="Search name, email or mobile…" aria-label="Search">
                             </div>
+                            @if($canAddDonation)
+                            <button type="button" class="dash-btn dash-btn--primary ec-dt-add" data-bs-toggle="modal" data-bs-target="#addTransactionModal"><i class="bi bi-plus-lg"></i>Add transaction</button>
+                            @endif
                         </div>
                         <div class="table-scroll-wrap">
                         <table class="console-table" id="donationsTable">
@@ -1381,6 +1381,9 @@
                                 <i class="bi bi-search"></i>
                                 <input type="text" id="paymentsSearchInput" placeholder="Search name or reference…" aria-label="Search">
                             </div>
+                            @if($canAddDonation)
+                            <button type="button" class="dash-btn dash-btn--primary ec-dt-add" data-bs-toggle="modal" data-bs-target="#addTransactionModal"><i class="bi bi-plus-lg"></i>Add transaction</button>
+                            @endif
                         </div>
                         <div class="table-scroll-wrap">
                         <table class="console-table" id="paymentsTable">
@@ -1712,7 +1715,7 @@
                                             <option value="Pledge">Pledge</option>
                                         </select>
                                         <div id="qePaymentMethodRow">
-                                            <div class="qe-field">
+                                            <div class="qe-field" id="qeReceivedField">
                                                 <label>Money received?</label>
                                                 <div class="qe-received" id="qeReceived">
                                                     <button type="button" data-status="Paid"><i class="bi bi-check2-circle"></i>Received</button>
@@ -3657,9 +3660,11 @@
             });
             if (value === '__pledge') { setQeStatus('Pledge'); return; }
             paymentSelect.value = value;
-            // Every portal entry starts as awaiting confirmation (as before); staff tap
-            // "Received" once the money is confirmed. Switching away from Pledge resets to it.
-            if (paymentStatusSelect.value === 'Pledge') { setQeStatus('Pending'); } else { setQeStatus(paymentStatusSelect.value); }
+            // Only a bank transfer can be waiting on confirmation (defaults to that; staff
+            // can mark it received). Every other method is money in hand: saved as received.
+            const isBank = value === 'Bank Transfer';
+            document.getElementById('qeReceivedField').hidden = !isBank;
+            setQeStatus(isBank ? 'Pending' : 'Paid');
         }
         receivedWrap.querySelectorAll('button').forEach(function (b) {
             b.addEventListener('click', function () { setQeStatus(b.dataset.status); });
@@ -3700,7 +3705,6 @@
             const today = new Date().toISOString().slice(0, 10);
             donationDateInput.value = today;
             donationDateDevoteeInput.value = today;
-            setQeStatus('Pending');
             selectQeMethod(paymentSelect.options.length ? paymentSelect.options[0].value : '__pledge');
             selections = [];
             purposeValue = 'Event Donation';
