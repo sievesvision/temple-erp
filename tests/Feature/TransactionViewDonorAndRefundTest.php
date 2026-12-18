@@ -48,6 +48,16 @@ class TransactionViewDonorAndRefundTest extends TestCase
         ]);
     }
 
+    public function test_saving_in_the_background_returns_the_new_details_as_json(): void
+    {
+        $id = $this->eftDonation($this->event());
+
+        $this->actingAs($this->admin())
+            ->postJson(route('admin.donations.updateGuestDonor', $id), ['donor_name' => 'Json Name', 'email' => '', 'mobile' => '0422222222'])
+            ->assertOk()
+            ->assertJson(['success' => true, 'donor_name' => 'Json Name', 'email' => null, 'mobile' => '0422222222']);
+    }
+
     public function test_a_devotee_cannot_edit_donor_details(): void
     {
         $eventId = $this->event();
@@ -74,6 +84,29 @@ class TransactionViewDonorAndRefundTest extends TestCase
         $html = $this->actingAs($admin)->get(route('admin.events.portal', $eventId))->assertOk()->getContent();
 
         $this->assertStringContainsString(route('admin.donations.updateGuestDonor', $id), $html);
-        $this->assertStringContainsString('openEftRefundModal(' . $txn->id . ',', $html);
+        // Refund sits on the transaction's own row actions (Pledges table), not in the view.
+        $this->assertSame(1, substr_count($html, 'openEftRefundModal(' . $txn->id . ','));
+    }
+
+    public function test_a_card_payment_row_in_the_payments_table_offers_refund_for_that_payment(): void
+    {
+        $admin = $this->admin();
+        $eventId = $this->event();
+        $id = $this->eftDonation($eventId);
+        $txn = LinklyTransaction::create([
+            'pos_txn_ref' => 'EFT-OK-002', 'client_ref' => 'client-ok-2', 'linkly_session_id' => 'session-ok-2',
+            'txn_type' => 'purchase', 'event_id' => $eventId, 'eft_terminal_id' => null,
+            'donation_type' => 'guest', 'donation_id' => $id, 'amount' => 101.00, 'currency_code' => 'AUD',
+            'status' => 'approved', 'initiated_by' => $admin->id,
+        ]);
+        DB::table('donation_payments')->insert([
+            'donation_type' => 'guest', 'donation_id' => $id, 'amount' => 101, 'payment_method' => 'EFT Terminal',
+            'payment_status' => 'Completed', 'linkly_transaction_id' => $txn->id, 'received_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $html = $this->actingAs($admin)->get(route('admin.events.portal', $eventId))->assertOk()->getContent();
+
+        // Once on the pledge row (single card payment) and once on the payment row.
+        $this->assertSame(2, substr_count($html, 'openEftRefundModal(' . $txn->id . ','));
     }
 }

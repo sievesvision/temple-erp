@@ -2258,11 +2258,11 @@ class DonationController extends Controller
         $activeRole = session('active_role', $user->role ?? null);
 
         $donation = DB::table('donations_without_logins')->where('id', $id)->first();
-        if (!$donation) {
-            return redirect()->back()->with('error', 'Donation not found.');
-        }
-        if (!$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
-            return redirect()->back()->with('error', 'Unauthorized access.');
+        if (!$donation || !$user || !$this->canManageDonationForEvent($user, $activeRole, $donation->event_id)) {
+            $msg = $donation ? 'Unauthorized access.' : 'Donation not found.';
+            return $request->wantsJson()
+                ? response()->json(['success' => false, 'message' => $msg], $donation ? 403 : 404)
+                : redirect()->back()->with('error', $msg);
         }
 
         $validated = $request->validate([
@@ -2271,13 +2271,16 @@ class DonationController extends Controller
             'mobile' => 'nullable|string|max:20',
         ]);
 
-        DB::table('donations_without_logins')->where('id', $id)->update([
+        $fields = [
             'donor_name' => trim($validated['donor_name']),
             'email' => ($validated['email'] ?? null) ?: null,
             'mobile' => ($validated['mobile'] ?? null) ?: null,
-            'updated_at' => now(),
-        ]);
+        ];
+        DB::table('donations_without_logins')->where('id', $id)->update($fields + ['updated_at' => now()]);
 
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'message' => 'Donor details updated.'] + $fields);
+        }
         return redirect()->back()->with('success', 'Donor details updated.');
     }
 

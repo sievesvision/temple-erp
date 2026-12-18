@@ -1069,6 +1069,7 @@
                                 $p->donation_type = $row->donation_type;
                                 $p->mobile = $row->mobile;
                                 $p->email = $row->email;
+                                $p->_row = $row;
                                 return $p;
                             });
                         })->sortByDesc(fn ($p) => $p->received_at ?? $p->created_at)->values();
@@ -1242,7 +1243,16 @@
                                     <td><span class="status-pill status-{{ strtolower($row->payment_status) }}">{{ $row->payment_status === 'Paid' ? 'Completed' : $row->payment_status }}</span></td>
                                     <td><span class="settlement-badge{{ $row->settlement_id ? '' : ' current' }}" title="{{ $row->_settlementLabel ? 'Settled in ' . $row->_settlementLabel : 'Current (Unsettled)' }}">{{ $row->_settlementLabel ?? 'Unsettled' }}</span></td>
                                     <td class="text-end" onclick="event.stopPropagation();">
+                                        <div class="ec-row-actions">
+                                        @if($row->_canRefund && $row->payments->where('payment_method', 'EFT Terminal')->count() <= 1)
+                                        @if($row->_linklyTxn)
+                                        <button type="button" class="ec-refund-btn" title="Refund this card payment" onclick="openEftRefundModal({{ $row->_linklyTxn->id }}, {{ $row->amount }})"><i class="bi bi-arrow-counterclockwise"></i>Refund</button>
+                                        @elseif($row->_sciTxn)
+                                        <button type="button" class="ec-refund-btn" title="Refund this card payment" onclick="openSciRefundModal('{{ $row->_sciTxn->sci_transaction_id }}', {{ $row->amount }}, {{ $row->_sciTxn->eft_terminal_id }})"><i class="bi bi-arrow-counterclockwise"></i>Refund</button>
+                                        @endif
+                                        @endif
                                         <button type="button" class="btn-view-donation" data-bs-toggle="modal" data-bs-target="#{{ $rowModalId }}"><i class="bi bi-eye"></i><span class="visually-hidden">View</span></button>
+                                        </div>
                                     </td>
                                 </tr>
                                 @empty
@@ -1400,6 +1410,22 @@
                             </thead>
                             <tbody>
                                 @forelse($allPayments as $p)
+                                @php
+                                    // Refund lives on the exact card-terminal payment it refunds: the payment's
+                                    // own terminal transaction must be this donation's approved purchase that
+                                    // _canRefund already vetted (not refunded yet). Older card donations whose
+                                    // single payment row predates the terminal link fall back to the donation's.
+                                    $pr = $p->_row ?? null;
+                                    $pEftPayments = $pr ? $pr->payments->where('payment_method', 'EFT Terminal')->count() : 0;
+                                    $pRefund = null;
+                                    if ($pr && $pr->_canRefund && $p->payment_method === 'EFT Terminal' && $p->payment_status === 'Completed') {
+                                        if ($pr->_linklyTxn && ((int) $p->linkly_transaction_id === (int) $pr->_linklyTxn->id || (!$p->linkly_transaction_id && $pEftPayments === 1))) {
+                                            $pRefund = "openEftRefundModal({$pr->_linklyTxn->id}, " . (float) $p->amount . ")";
+                                        } elseif ($pr->_sciTxn && ((int) $p->sci_transaction_id === (int) $pr->_sciTxn->id || (!$p->sci_transaction_id && $pEftPayments === 1))) {
+                                            $pRefund = "openSciRefundModal('" . e($pr->_sciTxn->sci_transaction_id) . "', " . (float) $p->amount . ", " . (int) $pr->_sciTxn->eft_terminal_id . ")";
+                                        }
+                                    }
+                                @endphp
                                 <tr data-payment-date="{{ $p->received_at ? date('Y-m-d', strtotime($p->received_at)) : date('Y-m-d', strtotime($p->created_at)) }}"
                                     data-search="{{ strtolower(($p->donor_name ?? '') . ' ' . ($p->transaction_id ?? '')) }}"
                                     data-method="{{ strtolower($p->payment_method ?? '') }}"
@@ -1412,6 +1438,9 @@
                                     <td>{{ $p->payment_method ?? '—' }}</td>
                                     <td><span class="status-pill status-{{ strtolower($p->payment_status) }}">{{ $p->payment_status }}</span></td>
                                     <td class="text-end">
+                                        @if($pRefund)
+                                        <button type="button" class="ec-refund-btn" title="Refund this card payment" onclick="{{ $pRefund }}"><i class="bi bi-arrow-counterclockwise"></i>Refund</button>
+                                        @endif
                                         @if($canEditDonation && $p->payment_status === 'Pending')
                                         <form action="{{ route('admin.donations.cancelPendingPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this pending payment? Use this when the money will not arrive this way, for example the donor paid by another method.')">
                                             @csrf
@@ -1603,11 +1632,6 @@
                             </div>
                             <div class="modal-footer flex-wrap justify-content-start">
                                 @include('admin.partials.donation-actions', ['row' => $row])
-                                @if($row->_canRefund && $row->_linklyTxn)
-                                <button type="button" class="btn btn-sm btn-outline-danger" title="Refund" onclick="openEftRefundModal({{ $row->_linklyTxn->id }}, {{ $row->amount }})"><i class="bi bi-arrow-counterclockwise"></i> Refund</button>
-                                @elseif($row->_canRefund && $row->_sciTxn)
-                                <button type="button" class="btn btn-sm btn-outline-danger" title="Refund" onclick="openSciRefundModal('{{ $row->_sciTxn->sci_transaction_id }}', {{ $row->amount }}, {{ $row->_sciTxn->eft_terminal_id }})"><i class="bi bi-arrow-counterclockwise"></i> Refund</button>
-                                @endif
                                 @if($row->_sciTxn && ($row->_sciTxn->merchant_receipt || $row->_sciTxn->customer_receipt))
                                 <button type="button" class="btn btn-sm btn-outline-secondary" title="View Receipt" onclick="viewSciReceipt({{ $row->_sciTxn->id }})"><i class="bi bi-receipt"></i></button>
                                 @endif
@@ -3820,6 +3844,58 @@
 
         @endif
 
+        @if($canEditDonation)
+        const tdToast = function (msg, isError) { if (typeof showToast === 'function') { showToast(msg, isError); } else if (isError) { alert(msg); } };
+        // Transaction view → Edit donor: saved in the background, then the popup closes and
+        // that donation's row is updated in place (no reload, so the table keeps its order).
+        document.querySelectorAll('.td-donor-form').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const btn = form.querySelector('[type=submit]');
+                btn.disabled = true;
+                fetch(form.action, { method: 'POST', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: new FormData(form) })
+                    .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, d: d }; }); })
+                    .then(function (r) {
+                        btn.disabled = false;
+                        if (!r.ok || !r.d.success) {
+                            const err = r.d.errors ? Object.values(r.d.errors)[0][0] : (r.d.message || 'Could not save.');
+                            tdToast(err, true);
+                            return;
+                        }
+                        const esc = function (v) { const el = document.createElement('div'); el.textContent = v || ''; return el.innerHTML; };
+                        const section = form.closest('.td-donor');
+                        const modal = form.closest('.modal');
+                        const vals = section.querySelectorAll('.td-donor-view dd');
+                        vals[0].textContent = r.d.donor_name;
+                        vals[1].textContent = r.d.email || '—';
+                        vals[2].textContent = r.d.mobile || '—';
+                        const title = modal.querySelector('.td-who .modal-title');
+                        if (title) { title.textContent = r.d.donor_name; }
+                        const parts = r.d.donor_name.trim().split(/\s+/);
+                        const av = modal.querySelector('.td-avatar');
+                        if (av) { av.textContent = ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase(); }
+                        section.classList.remove('editing');
+                        // The table row(s) that open this popup.
+                        document.querySelectorAll('tr[data-bs-target="#' + modal.id + '"]').forEach(function (tr) {
+                            const cell = tr.querySelector('.col-contact');
+                            if (cell) {
+                                cell.innerHTML = '<span class="ec-cell-main">' + esc(r.d.donor_name) + '</span>'
+                                    + (r.d.mobile ? '<span class="ec-cell-sub">' + esc(r.d.mobile) + '</span>' : '')
+                                    + (r.d.email ? '<span class="ec-cell-sub contact-email" title="' + esc(r.d.email) + '">' + esc(r.d.email) + '</span>' : '');
+                            }
+                            tr.dataset.name = r.d.donor_name.toLowerCase();
+                            tr.dataset.search = (r.d.donor_name + ' ' + (r.d.email || '') + ' ' + (r.d.mobile || '')).toLowerCase();
+                        });
+                        const inst = bootstrap.Modal.getInstance(modal);
+                        if (inst) { inst.hide(); }
+                        tdToast(r.d.message || 'Donor details updated.');
+                    })
+                    .catch(function () { btn.disabled = false; tdToast('Network error — please try again.', true); });
+            });
+        });
+
+        @endif
+
         @if($canEditEvent)
         // ---------- All Transactions pane: EFT refund modals ----------
         let eftRefundTransactionId = null;
@@ -3827,7 +3903,17 @@
         const eftRefundModalEl = document.getElementById('eftRefundModal');
         const eftRefundBsModal = eftRefundModalEl ? new bootstrap.Modal(eftRefundModalEl) : null;
 
+        // Opening a refund closes any transaction view that's open, so the refund
+        // dialog is never left underneath another popup.
+        function closeOpenDetailModals() {
+            document.querySelectorAll('.modal.show').forEach(function (m) {
+                if (m.id === 'eftRefundModal' || m.id === 'sciRefundModal') { return; }
+                const inst = bootstrap.Modal.getInstance(m);
+                if (inst) { inst.hide(); }
+            });
+        }
         function openEftRefundModal(transactionId, amount) {
+            closeOpenDetailModals();
             eftRefundTransactionId = transactionId;
             eftRefundPollCancelled = false;
             document.getElementById('eftRefundAmount').value = Number(amount).toFixed(2);
@@ -3998,6 +4084,7 @@
         const sciRefundFlow = SciActionFramework.createFlow(sciRefundFlowCfg);
 
         function openSciRefundModal(transactionId, amount, originalTerminalId) {
+            if (typeof closeOpenDetailModals === 'function') { closeOpenDetailModals(); }
             sciRefundOriginalTransactionId = transactionId;
             sciRefundNeedsReload = false;
             document.getElementById('sciRefundAmount').value = Number(amount).toFixed(2);
