@@ -66,6 +66,7 @@
             <div class="dropdown">
                 <button type="button" class="btn-terminal-more" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots"></i></button>
                 <ul class="dropdown-menu dropdown-menu-end">
+                    <li><button type="button" class="dropdown-item" onclick="var f=document.getElementById('renameTerminal{{ $terminal->id }}'); f.hidden=false; f.querySelector('input[name=label]').select();">Rename</button></li>
                     @if(!$terminal->is_default)
                     <li>
                         <form action="{{ route('admin.eft-terminals.setDefault', $terminal) }}" method="POST">
@@ -95,6 +96,20 @@
         </div>
         @endif
     </div>
+    @if($canAct)
+    {{-- Rename: the name staff see on the counters (top-bar chip, terminal chooser). Only the
+         label changes; the pairing is untouched. --}}
+    <form id="renameTerminal{{ $terminal->id }}" class="terminal-rename-form" method="POST" action="{{ route('admin.eft-terminals.update', $terminal) }}" hidden>
+        @csrf
+        <label class="form-label small mb-1" for="renameTerminalInput{{ $terminal->id }}">Terminal name</label>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="text" id="renameTerminalInput{{ $terminal->id }}" name="label" value="{{ $terminal->label }}" maxlength="60" required class="form-control rounded-3" style="max-width:320px;">
+            <button type="submit" class="btn btn-sm btn-primary rounded-3 px-3">Save</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3" onclick="this.closest('form').hidden=true;">Cancel</button>
+        </div>
+        <div class="form-text">Short and easy to match to the device, e.g. "KB-1 Main Hall". Renaming doesn't affect the pairing.</div>
+    </form>
+    @endif
 
     {{-- Just the pairing controls — everything else here (label, TID/key, provider, mode) is
          already shown on the summary row above, and Set default/Unpair/Remove live in its "…"
