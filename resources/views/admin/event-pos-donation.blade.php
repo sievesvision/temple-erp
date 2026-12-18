@@ -1801,6 +1801,29 @@
         .pos-term-option-text { display: flex; flex-direction: column; gap: 2px; }
         .pos-term-option-text b { font-size: 1.02rem; font-weight: 600; }
         .pos-term-option-text small { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 0.82rem; }
+        /* Card terminal chip in the top bar */
+        .pos-term-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 420px; height: 40px; padding: 0 14px; margin-right: 10px; border: 1px solid rgba(0,0,0,0.10); border-radius: 999px; background: rgba(255,255,255,0.65); color: var(--ink); font-size: 0.92rem; }
+        .pos-term-chip[hidden] { display: none; }
+        .pos-term-chip:hover { background: #fff; }
+        .pos-term-chip > i:first-child { font-size: 1.1rem; color: var(--ink-2); }
+        .pos-term-chip-label { color: var(--ink-2); white-space: nowrap; }
+        .pos-term-chip-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pos-term-chip-caret { font-size: 0.75rem; color: var(--ink-2); }
+        .pos-term-chip { max-width: min(620px, 48vw); }
+        /* Give the terminal name room: the temple name steps aside on narrower screens. */
+        @media (max-width: 1500px) { body:has(.pos-term-chip:not([hidden])) .pos-brand-sub { display: none; } }
+        @media (max-width: 1180px) { .pos-term-chip-label { display: none; } }
+        @media (max-width: 899px) { .pos-term-chip { display: none !important; } }
+        /* Summary: a long terminal name wraps instead of being cut off. */
+        .pos-term-current { align-items: flex-start; }
+        .pos-term-current .pos-term-dot { margin-top: 0.45em; }
+        .pos-term-current b { white-space: normal; overflow: visible; text-align: left; overflow-wrap: anywhere; }
+        /* Its own full-width line under Payment: "Terminal", then the name, then Change. */
+        .pos-summary-rows dt.pos-summary-terminal { display: none !important; }
+        .pos-summary-rows dd.pos-summary-terminal:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; margin-top: 4px; padding: 10px 12px; border-radius: 8px; background: var(--work-bg); text-align: left; }
+        .pos-summary-rows dd.pos-summary-terminal::before { content: 'Card terminal'; grid-row: 1; grid-column: 1; color: var(--ink-2); font-weight: 400; font-size: 0.88em; }
+        .pos-summary-rows dd.pos-summary-terminal .pos-term-change { grid-row: 1; grid-column: 2; }
+        .pos-summary-rows dd.pos-summary-terminal .pos-term-current { grid-row: 2; grid-column: 1 / -1; font-size: 1.05em; }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1816,6 +1839,14 @@
 
         <span class="pos-nav-rule" aria-hidden="true"></span>
         <div class="pos-nav-tools">
+            {{-- The card terminal this tablet charges on, always in view; tap to change. --}}
+            <button type="button" class="pos-term-chip" id="posTermChip" hidden title="Card terminal for this tablet: tap to change">
+                <i class="bi bi-credit-card-2-front"></i>
+                <span class="pos-term-chip-label">Card terminal</span>
+                <span class="pos-term-dot" id="posTermChipDot"></span>
+                <b class="pos-term-chip-name" id="posTermChipName"></b>
+                <i class="bi bi-chevron-down pos-term-chip-caret"></i>
+            </button>
             <div class="dropdown">
                 <button class="pos-nav-tool pos-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
                     <span class="pos-avatar" aria-hidden="true">{{ collect(preg_split('/\s+/', trim(auth()->user()->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') }}</span>
@@ -2503,8 +2534,19 @@
             const ready = eftTerminalAvailable();
             posEftSettingsTopbarBtn.classList.toggle('pos-topbar-btn-setup', !ready);
             const nameEl = document.getElementById('posRailTerminalName');
-            if (nameEl) { nameEl.textContent = ready ? currentTerminalLabel() : 'Not set up'; }
+            if (nameEl) { nameEl.textContent = ready ? '' : 'Not set up'; }
             posEftSettingsTopbarBtn.title = ready ? ('Card terminal: ' + currentTerminalLabel()) : 'Card terminal not set up — tap to pair';
+            // Top-bar chip: the terminal in use, by name, with its status.
+            const chip = document.getElementById('posTermChip');
+            const t = defaultTerminal();
+            if (chip) {
+                chip.hidden = !t || !ENABLED_PAYMENT_METHODS.includes('EFT Terminal');
+                if (t) {
+                    document.getElementById('posTermChipName').textContent = t.label;
+                    document.getElementById('posTermChipDot').className = 'pos-term-dot is-' + (t.status || 'unknown');
+                    chip.title = 'Card payments on this tablet go to ' + t.label + (EFT_TERMINALS.filter(function (x) { return x.paired; }).length > 1 ? ' (tap to change)' : '');
+                }
+            }
         }
         updateEftSettingsTopbarBtn();
 
@@ -2613,6 +2655,7 @@
             bootstrap.Modal.getOrCreateInstance(document.getElementById('posTerminalModal')).show();
         }
         document.getElementById('posTerminalChangeBtn').addEventListener('click', openTerminalChooser);
+        document.getElementById('posTermChip').addEventListener('click', openTerminalChooser);
 
         function updatePosSummary() {
             syncPledgeTile();
