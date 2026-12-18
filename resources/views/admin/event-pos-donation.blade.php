@@ -1776,6 +1776,31 @@
             body.pos-touch .pos-section[aria-label="Donor details"] { grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr); }
             body.pos-touch .pos-section[aria-label="Donor details"] .pos-row.two-col { grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.62fr); }
         }
+        /* Card terminal: summary row, and the chooser */
+        .pos-summary-rows dd.pos-summary-terminal { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+        .pos-summary-rows dd.pos-summary-terminal[hidden], .pos-summary-rows dt.pos-summary-terminal[hidden] { display: none; }
+        .pos-term-current { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+        .pos-term-current b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pos-term-dot { width: 9px; height: 9px; border-radius: 50%; background: #9CA3AF; flex-shrink: 0; display: inline-block; }
+        .pos-term-dot.is-online { background: #22A06B; }
+        .pos-term-dot.is-offline { background: #DC2626; }
+        .pos-term-change { border: 1px solid var(--line); background: #fff; color: var(--maroon); font-size: 0.85rem; font-weight: 600; padding: 3px 10px; border-radius: 6px; flex-shrink: 0; }
+        .pos-term-change:hover { background: rgba(var(--primary-rgb),0.06); }
+        .pos-term-change[hidden] { display: none; }
+        .pos-term-modal { border: 0; border-radius: 12px; }
+        .pos-term-modal .modal-header { align-items: flex-start; }
+        .pos-term-modal .modal-title { font-weight: 700; color: var(--ink); }
+        .pos-term-modal .modal-header p { margin: 4px 0 0; font-size: 0.9rem; color: var(--ink-2); }
+        .pos-term-list { display: flex; flex-direction: column; gap: 8px; }
+        .pos-term-option { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: left; color: var(--ink); }
+        .pos-term-option > i { font-size: 1.4rem; color: var(--ink-2); }
+        .pos-term-option::after { content: ''; margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #C9C9D0; flex-shrink: 0; }
+        .pos-term-option.active { border-color: var(--maroon); background: rgba(var(--primary-rgb),0.06); }
+        .pos-term-option.active > i { color: var(--maroon); }
+        .pos-term-option.active::after { border: 7px solid var(--maroon); }
+        .pos-term-option-text { display: flex; flex-direction: column; gap: 2px; }
+        .pos-term-option-text b { font-size: 1.02rem; font-weight: 600; }
+        .pos-term-option-text small { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 0.82rem; }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -2049,6 +2074,11 @@
                         <dt>Donor</dt><dd id="posSummaryName">Not entered yet</dd>
                         <dt>Category</dt><dd id="posSummaryCategory">General donation</dd>
                         <dt>Payment</dt><dd id="posSummaryMethod">&mdash;</dd>
+                        <dt class="pos-summary-terminal" hidden>Terminal</dt>
+                        <dd class="pos-summary-terminal" hidden>
+                            <span class="pos-term-current"><span class="pos-term-dot" id="posSummaryTerminalDot"></span><b id="posSummaryTerminal"></b></span>
+                            <button type="button" class="pos-term-change" id="posTerminalChangeBtn">Change</button>
+                        </dd>
                         <dt class="pos-summary-pledge" hidden>Pledged</dt><dd class="pos-summary-pledge" id="posSummaryPledge" hidden></dd>
                     </dl>
                 </div>
@@ -2147,6 +2177,24 @@
             </div>
         </div>
     </footer>
+
+    {{-- Card terminal chooser: which paired terminal this tablet charges on (saved on the device). --}}
+    <div class="modal fade" id="posTerminalModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content pos-term-modal">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title">Card terminal for this tablet</h5>
+                        <p>Card payments on this tablet are charged on the terminal you choose. It's remembered on this tablet.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="pos-term-list" id="posTerminalList" role="radiogroup" aria-label="Card terminals"></div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div class="pos-toast" id="posToast"></div>
 
@@ -2349,8 +2397,17 @@
         // browser override any more. With a station only ever having one terminal plugged in,
         // a picker just added a tap for no real choice; if the flagged-default one isn't paired,
         // fall back to any other paired terminal rather than refusing to work entirely.
+        // Which card terminal this tablet charges on. A choice made here (Change) is saved on
+        // this device and wins; otherwise the register's / operator's default from the server.
+        const POS_TERMINAL_KEY = 'posEftTerminalId';
+        function savedTerminalId() {
+            try { return parseInt(localStorage.getItem(POS_TERMINAL_KEY), 10) || null; } catch (e) { return null; }
+        }
         function defaultTerminal() {
-            return EFT_TERMINALS.find(function (t) { return t.is_default && t.paired; })
+            const sid = savedTerminalId();
+            const saved = sid ? EFT_TERMINALS.find(function (t) { return t.id === sid && t.paired; }) : null;
+            return saved
+                || EFT_TERMINALS.find(function (t) { return t.is_default && t.paired; })
                 || EFT_TERMINALS.find(function (t) { return t.paired; })
                 || null;
         }
@@ -2516,6 +2573,47 @@
             document.getElementById('posMethodNoteText').textContent = text;
         }
 
+        // Terminal row in the summary (Card only) and the chooser.
+        const TERMINAL_STATUS_TEXT = { online: 'Ready', offline: 'Offline', unknown: 'Not checked yet' };
+        function updateTerminalSummary() {
+            const t = defaultTerminal();
+            const show = selectedMethod === 'EFT Terminal' && !!t;
+            document.querySelectorAll('.pos-summary-terminal').forEach(function (el) { el.hidden = !show; });
+            if (!t) { return; }
+            document.getElementById('posSummaryTerminal').textContent = t.label;
+            const dot = document.getElementById('posSummaryTerminalDot');
+            dot.className = 'pos-term-dot is-' + (t.status || 'unknown');
+            dot.title = TERMINAL_STATUS_TEXT[t.status] || '';
+            const change = document.getElementById('posTerminalChangeBtn');
+            if (change) { change.hidden = EFT_TERMINALS.filter(function (x) { return x.paired; }).length < 2; }
+        }
+        function openTerminalChooser() {
+            const list = document.getElementById('posTerminalList');
+            const current = defaultTerminal();
+            list.innerHTML = '';
+            EFT_TERMINALS.filter(function (t) { return t.paired; }).forEach(function (t) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'pos-term-option' + (current && current.id === t.id ? ' active' : '');
+                b.setAttribute('role', 'radio');
+                b.setAttribute('aria-checked', current && current.id === t.id ? 'true' : 'false');
+                b.innerHTML = '<i class="bi bi-credit-card-2-front"></i>'
+                    + '<span class="pos-term-option-text"><b>' + escapeHtmlPos(t.label) + '</b>'
+                    + '<small><span class="pos-term-dot is-' + escapeHtmlPos(t.status || 'unknown') + '"></span>'
+                    + escapeHtmlPos(TERMINAL_STATUS_TEXT[t.status] || '') + (t.status_at ? ' · ' + escapeHtmlPos(t.status_at) : '') + '</small></span>';
+                b.addEventListener('click', function () {
+                    try { localStorage.setItem(POS_TERMINAL_KEY, String(t.id)); } catch (e) {}
+                    bootstrap.Modal.getInstance(document.getElementById('posTerminalModal')).hide();
+                    if (typeof updateEftSettingsTopbarBtn === 'function') { updateEftSettingsTopbarBtn(); }
+                    updatePosSummary();
+                    showToast('Card payments will be charged on ' + t.label + '.');
+                });
+                list.appendChild(b);
+            });
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('posTerminalModal')).show();
+        }
+        document.getElementById('posTerminalChangeBtn').addEventListener('click', openTerminalChooser);
+
         function updatePosSummary() {
             syncPledgeTile();
             const amt = parseFloat((amountInput.value || '').trim()) || 0;
@@ -2544,6 +2642,7 @@
                 summaryCategory.textContent = (!purpose || purpose === 'Event Donation') ? 'General donation' : purpose;
             }
             updateMethodNote();
+            updateTerminalSummary();
             const mobileTotal = document.getElementById('posMobileTotal');
             const mobileMethod = document.getElementById('posMobileMethod');
             if (mobileTotal) { mobileTotal.textContent = amtText; }
