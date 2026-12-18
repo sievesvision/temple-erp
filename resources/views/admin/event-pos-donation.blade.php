@@ -1824,6 +1824,9 @@
         .pos-summary-rows dd.pos-summary-terminal::before { content: 'Card terminal'; grid-row: 1; grid-column: 1; color: var(--ink-2); font-weight: 400; font-size: 0.88em; }
         .pos-summary-rows dd.pos-summary-terminal .pos-term-change { grid-row: 1; grid-column: 2; }
         .pos-summary-rows dd.pos-summary-terminal .pos-term-current { grid-row: 2; grid-column: 1 / -1; font-size: 1.05em; }
+        .pos-term-names { display: flex; flex-direction: column; min-width: 0; }
+        .pos-term-tid { font-size: 0.82em; color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+        .pos-term-tid[hidden] { display: none; }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -2107,7 +2110,7 @@
                         <dt>Payment</dt><dd id="posSummaryMethod">&mdash;</dd>
                         <dt class="pos-summary-terminal" hidden>Terminal</dt>
                         <dd class="pos-summary-terminal" hidden>
-                            <span class="pos-term-current"><span class="pos-term-dot" id="posSummaryTerminalDot"></span><b id="posSummaryTerminal"></b></span>
+                            <span class="pos-term-current"><span class="pos-term-dot" id="posSummaryTerminalDot"></span><span class="pos-term-names"><b id="posSummaryTerminal"></b><small class="pos-term-tid" id="posSummaryTerminalTid" hidden></small></span></span>
                             <button type="button" class="pos-term-change" id="posTerminalChangeBtn">Change</button>
                         </dd>
                         <dt class="pos-summary-pledge" hidden>Pledged</dt><dd class="pos-summary-pledge" id="posSummaryPledge" hidden></dd>
@@ -2623,6 +2626,9 @@
             document.querySelectorAll('.pos-summary-terminal').forEach(function (el) { el.hidden = !show; });
             if (!t) { return; }
             document.getElementById('posSummaryTerminal').textContent = t.label;
+            const tidEl = document.getElementById('posSummaryTerminalTid');
+            tidEl.textContent = t.tid ? 'Terminal ID ' + t.tid : '';
+            tidEl.hidden = !t.tid;
             const dot = document.getElementById('posSummaryTerminalDot');
             dot.className = 'pos-term-dot is-' + (t.status || 'unknown');
             dot.title = TERMINAL_STATUS_TEXT[t.status] || '';
@@ -2641,6 +2647,7 @@
                 b.setAttribute('aria-checked', current && current.id === t.id ? 'true' : 'false');
                 b.innerHTML = '<i class="bi bi-credit-card-2-front"></i>'
                     + '<span class="pos-term-option-text"><b>' + escapeHtmlPos(t.label) + '</b>'
+                    + (t.tid ? '<small>Terminal ID ' + escapeHtmlPos(t.tid) + '</small>' : '')
                     + '<small><span class="pos-term-dot is-' + escapeHtmlPos(t.status || 'unknown') + '"></span>'
                     + escapeHtmlPos(TERMINAL_STATUS_TEXT[t.status] || '') + (t.status_at ? ' · ' + escapeHtmlPos(t.status_at) : '') + '</small></span>';
                 b.addEventListener('click', function () {

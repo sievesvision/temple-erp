@@ -146,6 +146,9 @@ class PosDonationController extends Controller
                 return [
                     'id' => $t->id,
                     'label' => $t->label,
+                    // The terminal ID printed on the device / receipts (SCI terminals), so staff
+                    // can match the counter to the physical terminal.
+                    'tid' => $t->sci_tid ?: null,
                     'provider' => $t->provider,
                     'is_default' => $t->id === $myDefaultTerminalId,
                     'paired' => $t->isPairedFor($linklyMode),
