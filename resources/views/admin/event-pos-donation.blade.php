@@ -1343,7 +1343,7 @@
 
         /* Short laptop screens (e.g. 1366×768, or 1536×864 at 125% scaling): one more step
            tighter so the whole entry — pledge row included — and the button fit without scrolling. */
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-nav { min-height: 60px; padding: 6px 20px; }
             .pos-brand-logo { width: 40px; height: 40px; }
             .pos-nav-tool { height: 42px; }
@@ -1390,7 +1390,7 @@
         }
         /* Wide but short (1366×768-class laptops): name, mobile and email share one row,
            and the checkout list tightens a notch more. */
-        @media (min-width: 1200px) and (max-height: 780px) {
+        @media (min-width: 1200px) and (max-height: 900px) {
             .pos-section[aria-label="Donor details"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 18px; }
             .pos-section[aria-label="Donor details"] > :not(.pos-row) { grid-column: 1 / -1; }
             .pos-section[aria-label="Donor details"] > .pos-row { margin-bottom: 4px; }
@@ -1422,7 +1422,7 @@
         .pos-nav .dropdown-menu { min-width: 240px; padding: 6px; border-radius: 12px; border-color: var(--line); box-shadow: 0 10px 30px rgba(15,23,42,0.12); }
         .pos-nav .dropdown-item, .pos-menu-current { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; }
         .pos-nav .dropdown-item i, .pos-menu-current i { width: 18px; text-align: center; font-size: 1.05rem; flex-shrink: 0; }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-rail-tools { gap: 6px; padding-top: 8px; }
         }
         @media (max-width: 899px) {
@@ -1512,7 +1512,7 @@
             .pos-nav .pos-brand-logo { width: 44px; height: 44px; margin: 0 calc((var(--rail-w) - 44px) / 2); padding: 4px; border-radius: 11px; background: #fff; box-shadow: none; }
             .pos-rail { padding-top: 14px; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-nav { --rail-w: 96px; min-height: 50px; padding-top: 3px; padding-bottom: 3px; }
             .pos-nav .pos-brand-logo { width: 40px; height: 40px; margin: 0 calc((var(--rail-w) - 40px) / 2); }
         }
@@ -1611,7 +1611,7 @@
             .pos-footer-date { font-size: 0.76rem; font-weight: 600; }
             .pos-footer-time { font-size: 0.74rem; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             body { --rail-w: 96px; }
             body.pos-rail-collapsed { --rail-w: 72px; }
             .pos-rail-logo { height: 50px; }
@@ -1666,7 +1666,7 @@
         @media (min-width: 900px) {
             .pos-summary-rows { gap: 14px 16px; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-pay-row { gap: 10px; }
             .pos-method-section .pos-card-title { font-size: 1.1rem; }
             .pos-method-section .pos-method-btn, .pos-method-section .pos-method-btn.active { min-height: 40px; }
@@ -1705,7 +1705,7 @@
             body[data-pos-view="terminal"] .pos-terminal-view:not([hidden]) { flex: 1 1 auto; min-height: 0; }
             body[data-pos-view="terminal"] .pos-terminal-frame { flex: 1 1 auto; height: auto; min-height: 0; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-view-title h2 { font-size: 1.4rem; }
             .pos-view-title p { font-size: 0.85rem; }
             .pos-view-header { margin-bottom: 10px; }
@@ -1721,7 +1721,7 @@
             .pos-view-header, .pos-settle-view #posSettleTillBody, .pos-terminal-view { max-width: none; margin-left: 0; margin-right: 0; }
             .pos-view-header { margin-bottom: 18px; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-view-header { margin-bottom: 10px; }
         }
         /* ================================================================
@@ -1763,6 +1763,19 @@
         .pos-method-btn.pos-method-pledge.active .pos-method-sub { color: inherit; opacity: 0.8; }
         .pos-method-btn.pos-method-pledge { border-style: dashed !important; }
         .pos-method-btn.pos-method-pledge.active { border-style: solid !important; }
+        /* Touch tablets (body.pos-touch, set when there's no mouse): a narrower summary panel
+           so the entry column is wider, and the donor row favours Full name and Email over
+           Mobile, so names and email addresses can be typed in full. */
+        @media (min-width: 900px) {
+            body.pos-touch .pos-grid { grid-template-columns: minmax(0, 1fr) clamp(330px, 27vw, 420px) !important; }
+            body.pos-touch .pos-side { padding-left: 20px; padding-right: 20px; }
+            body.pos-touch .pos-summary-total-value { font-size: 2.2rem; }
+            body.pos-touch .pos-save-btn { font-size: 1.1rem; padding: 0 20px; }
+        }
+        @media (min-width: 1200px) and (max-height: 900px) {
+            body.pos-touch .pos-section[aria-label="Donor details"] { grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr); }
+            body.pos-touch .pos-section[aria-label="Donor details"] .pos-row.two-col { grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.62fr); }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1804,6 +1817,11 @@
                     @endif
                     <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="terminal" id="posEftSettingsMenuItem"><i class="bi bi-credit-card-2-front"></i>Terminal settings</a></li>
                     <li class="pos-phone-only"><hr class="dropdown-divider"></li>
+                    {{-- Only inside the SSVK Counter Android app (window.SsvkNative): its own
+                         server / printer settings. --}}
+                    <li id="posAppSettingsItem" hidden><a class="dropdown-item" href="#" id="posAppSettingsLink"><i class="bi bi-tablet"></i>App settings</a></li>
+                    {{-- Reloads the counter if something looks stuck (handy in the app, which has no address bar). --}}
+                    <li><a class="dropdown-item" href="#" onclick="event.preventDefault(); window.location.reload();"><i class="bi bi-arrow-clockwise"></i>Reload page</a></li>
                     @if($canReturnToConsole)
                     <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
                     @endif
@@ -1850,6 +1868,17 @@
         </div>
     </nav>
     <script>
+        // Touch tablets (no mouse) get their own layout tweaks: body.pos-touch.
+        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { document.body.classList.add('pos-touch'); }
+        // SSVK Counter app: show "App settings" in the user menu.
+        (function () {
+            var item = document.getElementById('posAppSettingsItem');
+            var link = document.getElementById('posAppSettingsLink');
+            if (item && link && window.SsvkNative && typeof window.SsvkNative.openSettings === 'function') {
+                item.hidden = false;
+                link.addEventListener('click', function (e) { e.preventDefault(); window.SsvkNative.openSettings(); });
+            }
+        })();
         // Narrow (icons-only) sidebar, remembered on this device. Applied straight away so
         // the page never flashes the wide sidebar first.
         (function () {
@@ -1860,9 +1889,9 @@
                 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
                 btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
             }
-            // Slim is the default; only an explicit "expanded" choice widens it.
-            var saved = true;
-            try { saved = localStorage.getItem(KEY) !== '0'; } catch (e) {}
+            // Expanded is the default; it's slim only where someone chose Collapse on this device.
+            var saved = false;
+            try { saved = localStorage.getItem(KEY) === '1'; } catch (e) {}
             apply(saved);
             btn.addEventListener('click', function () {
                 var on = !document.body.classList.contains('pos-rail-collapsed');
@@ -1918,17 +1947,17 @@
                     </div>
                     <div class="pos-row two-col">
                         <div class="pos-field-box">
-                            <i class="bi bi-telephone pos-field-icon"></i>
+                            <i class="bi bi-envelope pos-field-icon"></i>
                             <div class="pos-field-stack">
-                                <span class="pos-field-inline-label">Mobile{{ $event->require_donor_mobile ? '' : ' (optional)' }}</span>
-                                <input type="text" id="posGuestMobile" placeholder="04XX XXX XXX" autocomplete="off" class="pos-field-inline-input">
+                                <span class="pos-field-inline-label">Email{{ $event->require_donor_email ? ' *' : ' (optional)' }}</span>
+                                <input type="email" id="posGuestEmail" placeholder="example@email.com" autocomplete="off" class="pos-field-inline-input">
                             </div>
                         </div>
                         <div class="pos-field-box">
-                            <i class="bi bi-envelope pos-field-icon"></i>
+                            <i class="bi bi-telephone pos-field-icon"></i>
                             <div class="pos-field-stack">
-                                <span class="pos-field-inline-label">Email{{ $event->require_donor_email ? '' : ' (optional)' }}</span>
-                                <input type="email" id="posGuestEmail" placeholder="example@email.com" autocomplete="off" class="pos-field-inline-input">
+                                <span class="pos-field-inline-label">Mobile{{ $event->require_donor_mobile ? ' *' : ' (optional)' }}</span>
+                                <input type="text" id="posGuestMobile" placeholder="04XX XXX XXX" autocomplete="off" class="pos-field-inline-input">
                             </div>
                         </div>
                     </div>

@@ -1112,7 +1112,9 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $fromPos = $request->query('from') === 'pos';
+        // The SSVK Counter Android app (its user agent carries "SsvkCounterApp") always
+        // returns to the counter PIN login, whichever page Logout was tapped on.
+        $fromPos = $request->query('from') === 'pos' || str_contains((string) $request->userAgent(), 'SsvkCounterApp');
 
         Auth::logout();
         $request->session()->invalidate();

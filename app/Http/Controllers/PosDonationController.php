@@ -48,17 +48,24 @@ class PosDonationController extends Controller
         $user = Auth::user();
         $activeRole = session('active_role', $user->role ?? null);
 
+        // The counter can be opened by the event's number or by its slug (the same
+        // /admin/events/kumbabishekam-2027/... form the portal uses) — handy as the Android
+        // app's start page. Resolved first, so a wrong address says "not found" rather than
+        // failing the permission check against an event that doesn't exist.
+        $event = ctype_digit((string) $eventId)
+            ? Event::find((int) $eventId)
+            : Event::where('slug', (string) $eventId)->first();
+        if (!$event) {
+            abort(404, 'Event not found.');
+        }
+        $eventId = $event->event_id;
+
         $coordinatorLevel = $activeRole === 'Event Coordinator'
             ? EventCoordinatorLevel::of((int) $eventId, $user->id)
             : null;
 
         if (!$this->canUsePos($user, $activeRole, $eventId)) {
             abort(403, 'Unauthorized access.');
-        }
-
-        $event = Event::find($eventId);
-        if (!$event) {
-            abort(404, 'Event not found.');
         }
 
         $options = $event->donationOptions;

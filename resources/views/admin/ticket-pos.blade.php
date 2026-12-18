@@ -678,6 +678,8 @@
                     @endif
                     {{-- Only inside the SSVK Counter Android app: its server and printer settings. --}}
                     <a href="#" id="posAppSettingsLink" hidden><i class="bi bi-phone"></i>App settings</a>
+                    {{-- Reloads the counter if something looks stuck (handy in the app, which has no address bar). --}}
+                    <a href="#" onclick="event.preventDefault(); window.location.reload();"><i class="bi bi-arrow-clockwise"></i>Reload page</a>
                     <a href="{{ route('logout', ['from' => 'pos']) }}" id="posLogoutLink"><i class="bi bi-box-arrow-right"></i>Logout</a>
                 </div>
             </div>
