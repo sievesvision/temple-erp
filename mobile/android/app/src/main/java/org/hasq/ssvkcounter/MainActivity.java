@@ -57,6 +57,9 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private volatile String currentHost = "";
     private String loadedFor = "";
+    // Set when (re)starting on a server, so the back history from before (e.g. the other
+    // server) is dropped once the new start page has loaded.
+    private boolean clearHistoryOnNextLoad = false;
     private final ExecutorService printQueue = Executors.newSingleThreadExecutor();
 
     @Override
@@ -137,6 +140,7 @@ public class MainActivity extends Activity {
 
     private void loadStart() {
         loadedFor = AppPrefs.baseUrl(this);
+        clearHistoryOnNextLoad = true;
         web.loadUrl(AppPrefs.startUrl(this));
     }
 
@@ -261,6 +265,15 @@ public class MainActivity extends Activity {
         public void onPageFinished(WebView view, String url) {
             if (main) {
                 progress.setVisibility(View.GONE);
+                // Back must never step into another server's pages, or (after logging out)
+                // into the signed-in pages: forget the history when starting on a server
+                // and whenever a sign-in page is showing.
+                String path = Uri.parse(url).getPath();
+                boolean signInPage = path != null && (path.equals("/login") || path.startsWith("/pos/login"));
+                if (clearHistoryOnNextLoad || signInPage) {
+                    clearHistoryOnNextLoad = false;
+                    view.clearHistory();
+                }
             }
             // window.print() does nothing in a WebView by default — route it to Android printing.
             view.evaluateJavascript("if(window.SsvkPage){window.print=function(){SsvkPage.print();};}", null);

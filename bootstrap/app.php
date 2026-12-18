@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', \App\Http\Middleware\RoleSwitchMiddleware::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\IdentifyRegister::class);
         $middleware->appendToGroup('web', \App\Http\Middleware\AddHstsHeader::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\NoStoreForSignedInPages::class);
         $middleware->validateCsrfTokens(except: [
             'stripe/webhook',
             'admin/eft/webhook/*',
