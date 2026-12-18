@@ -1763,6 +1763,19 @@
         .pos-method-btn.pos-method-pledge.active .pos-method-sub { color: inherit; opacity: 0.8; }
         .pos-method-btn.pos-method-pledge { border-style: dashed !important; }
         .pos-method-btn.pos-method-pledge.active { border-style: solid !important; }
+        /* Touch tablets (body.pos-touch, set when there's no mouse): a narrower summary panel
+           so the entry column is wider, and the donor row favours Full name and Email over
+           Mobile, so names and email addresses can be typed in full. */
+        @media (min-width: 900px) {
+            body.pos-touch .pos-grid { grid-template-columns: minmax(0, 1fr) clamp(330px, 27vw, 420px) !important; }
+            body.pos-touch .pos-side { padding-left: 20px; padding-right: 20px; }
+            body.pos-touch .pos-summary-total-value { font-size: 2.2rem; }
+            body.pos-touch .pos-save-btn { font-size: 1.1rem; padding: 0 20px; }
+        }
+        @media (min-width: 1200px) and (max-height: 900px) {
+            body.pos-touch .pos-section[aria-label="Donor details"] { grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr); }
+            body.pos-touch .pos-section[aria-label="Donor details"] .pos-row.two-col { grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr); }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1853,6 +1866,8 @@
         </div>
     </nav>
     <script>
+        // Touch tablets (no mouse) get their own layout tweaks: body.pos-touch.
+        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { document.body.classList.add('pos-touch'); }
         // SSVK Counter app: show "App settings" in the user menu.
         (function () {
             var item = document.getElementById('posAppSettingsItem');
