@@ -1642,6 +1642,52 @@
         .pos-chip { border-radius: 8px; }
         .pos-chip b { border-radius: 6px; }
         @media (max-width: 899px) { .pos-side { border-radius: 10px; } }
+        /* ================================================================
+           Amount and payment method side by side in the entry column; the checkout panel
+           is just the summary and the button.
+           ================================================================ */
+        .pos-pay-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: stretch; }
+        .pos-pay-row > .pos-section { min-width: 0; }
+        .pos-entry-card .pos-method-section { display: flex; flex-direction: column; }
+        .pos-method-section .pos-card-title { font-size: 1.4rem; font-weight: 600; }
+        .pos-method-section .pos-method-btn, .pos-method-section .pos-method-btn.active { min-height: 50px; }
+        .pos-method-section .pos-method-row { gap: 8px; }
+        .pos-method-section .pos-method-note { margin-top: 12px; font-size: 0.92rem; }
+        .pos-method-section .pos-method-note strong, .pos-method-section .pos-method-note span { font-size: 0.92rem; }
+        /* Total pledged: title and input on one line, the hint underneath. */
+        .pos-pay-row .pos-pledge-amount-wrap:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 160px); grid-template-areas: "title input" "hint hint"; align-items: center; gap: 4px 12px; }
+        .pos-pay-row .pos-pledge-amount-label { display: contents; }
+        .pos-pay-row .pos-pledge-amount-title { grid-area: title; }
+        .pos-pay-row .pos-pledge-amount-hint { grid-area: hint; }
+        .pos-pay-row .pos-amount-input-wrap.pos-pledge-input-wrap { grid-area: input; flex: none; width: 100%; min-height: 44px !important; }
+        .pos-pay-row .pos-quick-amount-btn, .pos-pay-row .pos-tier-quick-btn { min-height: 72px; font-size: 1.5rem; }
+        .pos-pay-row .pos-quick-amount-btn.pos-quick-custom { font-size: 1.05rem; gap: 6px; }
+        .pos-side .pos-summary-card { border-bottom: none; }
+        @media (min-width: 900px) {
+            .pos-summary-rows { gap: 14px 16px; }
+        }
+        @media (min-width: 900px) and (max-height: 780px) {
+            .pos-pay-row { gap: 10px; }
+            .pos-method-section .pos-card-title { font-size: 1.1rem; }
+            .pos-method-section .pos-method-btn, .pos-method-section .pos-method-btn.active { min-height: 40px; }
+            .pos-method-section .pos-method-row { gap: 6px; }
+            .pos-method-section .pos-method-note { margin-top: 8px; }
+            .pos-pay-row .pos-quick-amount-btn, .pos-pay-row .pos-tier-quick-btn { min-height: 50px; font-size: 1.25rem; }
+            .pos-pay-row .pos-quick-amount-btn.pos-quick-custom { font-size: 0.98rem; gap: 6px; }
+            .pos-pay-row .pos-quick-custom i { font-size: 1.05rem; }
+            .pos-summary-rows { gap: 6px 16px; }
+        }
+        @media (min-width: 900px) and (max-height: 700px) {
+            .pos-method-section .pos-method-btn, .pos-method-section .pos-method-btn.active { min-height: 36px; }
+            .pos-method-section .pos-method-row { gap: 5px; }
+            .pos-method-section .pos-card-title, .pos-pay-row .pos-card-title { margin-bottom: 8px; }
+            .pos-method-section .pos-method-note, .pos-method-section .pos-method-note strong, .pos-method-section .pos-method-note span { font-size: 0.84rem; }
+            .pos-note-toggle { padding: 9px 18px; }
+        }
+        @media (max-width: 480px) {
+            .pos-pay-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            .pos-method-section .pos-card-title { font-size: 1.2rem; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1828,6 +1874,7 @@
                         </div>
                     </div>
                 </section>
+                <div class="pos-pay-row">
                 <section class="pos-section" aria-label="Donation amount">
                     <div class="pos-card-header-row">
                         <div>
@@ -1859,7 +1906,7 @@
                     <div id="posPledgeAmountWrap" class="pos-pledge-amount-wrap" hidden>
                         <label class="pos-pledge-amount-label" for="posPledgeAmount">
                             <span class="pos-pledge-amount-title"><i class="bi bi-journal-bookmark"></i>Total pledged</span>
-                            <span class="pos-pledge-amount-hint">Optional — only if they promise more than today's payment</span>
+                            <span class="pos-pledge-amount-hint">Optional · only if they promise more than today's payment</span>
                         </label>
                         <div class="pos-amount-input-wrap pos-pledge-input-wrap">
                             <span class="pos-amount-prefix">{{ $temple['currency'] ?? '$' }}</span>
@@ -1867,6 +1914,18 @@
                         </div>
                     </div>
                 </section>
+                {{-- Payment method sits beside the amount, so the entry reads donor → amount
+                     and method → confirm on the right. --}}
+                <section class="pos-section pos-method-section pos-method-card" aria-label="Payment method">
+                    <div class="pos-card-title"><span class="pos-card-title-text">Payment method</span></div>
+                    <div class="pos-method-container"><div class="pos-method-row" id="posMethodRow"></div></div>
+                    {{-- What the chosen method will do — filled in by updatePosSummary(). --}}
+                    <div class="pos-method-note" id="posMethodNote" hidden>
+                        <i class="bi bi-hourglass-split" id="posMethodNoteIcon"></i>
+                        <div><strong id="posMethodNoteTitle"></strong><span id="posMethodNoteText"></span></div>
+                    </div>
+                </section>
+                </div>
                 <section class="pos-section pos-note-section" aria-label="Details">
                     <button type="button" class="pos-note-toggle" id="posNoteToggle" aria-expanded="false" aria-controls="posDetails">
                         <i class="bi bi-chat-left-text"></i><span>Add a note</span><i class="bi bi-plus-lg pos-note-plus"></i>
@@ -1885,19 +1944,9 @@
                     <dl class="pos-summary-rows">
                         <dt>Donor</dt><dd id="posSummaryName">Not entered yet</dd>
                         <dt>Category</dt><dd id="posSummaryCategory">General donation</dd>
+                        <dt>Payment</dt><dd id="posSummaryMethod">&mdash;</dd>
                         <dt class="pos-summary-pledge" hidden>Pledged</dt><dd class="pos-summary-pledge" id="posSummaryPledge" hidden></dd>
                     </dl>
-                </div>
-
-                <div class="pos-card pos-method-card">
-                    <div class="pos-card-title"><span class="pos-card-title-text">Payment method</span></div>
-                    <div class="pos-method-container"><div class="pos-method-row" id="posMethodRow"></div></div>
-                </div>
-
-                {{-- What the chosen method will do — filled in by updatePosSummary(). --}}
-                <div class="pos-method-note" id="posMethodNote" hidden>
-                    <i class="bi bi-hourglass-split" id="posMethodNoteIcon"></i>
-                    <div><strong id="posMethodNoteTitle"></strong><span id="posMethodNoteText"></span></div>
                 </div>
 
                 <div class="pos-actions-row">
