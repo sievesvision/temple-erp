@@ -1617,6 +1617,31 @@
             .pos-rail-logo { height: 50px; }
             .pos-rail-logo img { height: 38px; }
         }
+        /* ================================================================
+           Frame v5: fewer lines — the sidebar, footer and work area meet without borders,
+           the sidebar is a deeper sandalwood, and corners are tighter throughout.
+           ================================================================ */
+        :root { --rail-dark: #EBDDC5; --rail-hover: #E2D1B4; --rail-icon: #4A3828; }
+        body.pos-theme-navy { --rail-dark: #E1E8F1; --rail-hover: #D5DEEA; --rail-icon: #273449; }
+        .pos-rail, body.pos-rail-collapsed .pos-rail { border-right: none; }
+        .pos-rail-tools { border-top: none; }
+        @media (min-width: 900px) {
+            .pos-rail-logo, body.pos-rail-collapsed .pos-rail-logo { border-bottom: none; }
+            .pos-nav { box-shadow: 0 1px 0 rgba(31,31,36,0.05); }
+            .pos-footer-bar { background: var(--work-bg); border-top: none; }
+            .pos-side { border-left: none; }
+        }
+
+        /* Tighter corners */
+        .pos-entry-card .pos-section, .pos-note-toggle { border-radius: 10px; }
+        .pos-quick-amount-btn, .pos-tier-quick-btn, .pos-amount-input-wrap,
+        .pos-method-btn, .pos-method-btn.active, .pos-save-btn, .pos-rail-btn, .pos-rail-collapse,
+        .pp-row, .pos-pending-stats > div { border-radius: 8px; }
+        .pos-field-inline-input, .pos-note-section .pos-textarea, .pos-search input, .pos-icon-btn,
+        .pos-amount-input-wrap.pos-pledge-input-wrap { border-radius: 6px; }
+        .pos-chip { border-radius: 8px; }
+        .pos-chip b { border-radius: 6px; }
+        @media (max-width: 899px) { .pos-side { border-radius: 10px; } }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
