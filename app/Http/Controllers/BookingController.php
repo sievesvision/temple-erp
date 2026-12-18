@@ -189,6 +189,22 @@ class BookingController extends Controller
      */
     public function createBookingFromLedgerMeta(array $meta, string $transactionId): ?int
     {
+        // Paying a booking that already exists (confirmed at the counter or in the portal,
+        // waiting for payment) — mark it paid instead of creating another.
+        if (!empty($meta['existing_booking_id'])) {
+            $existing = \App\Models\Booking::find($meta['existing_booking_id']);
+            if (!$existing) {
+                return null;
+            }
+            try {
+                (new BookingService())->markPaid($existing, 'EFT Terminal', $transactionId, $meta['created_by_user_id'] ?? null);
+            } catch (\RuntimeException $e) {
+                return null;
+            }
+
+            return $existing->booking_id;
+        }
+
         if (empty($meta['pooja_id']) || empty($meta['booking_date']) || empty($meta['booking_time'])) {
             return null;
         }
@@ -760,6 +776,11 @@ class BookingController extends Controller
         $totalRevenue = DB::table('pooja_bookings')->where('payment_status', 'Paid')->sum('total_amount');
         $totalDiscount = DB::table('pooja_bookings')->sum('discount_amount');
 
+        // Week calendar by default; the table (List) when asked for, or when the list's own
+        // filters are in use.
+        $view = ($request->query('view') === 'list' || $request->hasAny(['search', 'booking_status', 'booking_type', 'date'])) ? 'list' : 'week';
+        $canEditBookings = RolePermission::can(session('active_role', $user->role), 'bookings', 'edit');
+
         // The Pooja Portal embeds this same page, unmodified, in an iframe pane — ?embed=1
         // just tells the layout to drop its own sidebar/topbar so it doesn't double up
         // inside the Portal's own chrome.
@@ -774,7 +795,9 @@ class BookingController extends Controller
             'totalBookings',
             'totalRevenue',
             'totalDiscount',
-            'embed'
+            'embed',
+            'view',
+            'canEditBookings'
         ));
     }
 
@@ -868,6 +891,13 @@ class BookingController extends Controller
         $booking = DB::table('pooja_bookings')->where('booking_id', $id)->first();
         if (!$booking) {
             return redirect()->back()->with('error', 'Booking not found.');
+        }
+
+        $slotStart = substr((string) $request->booking_time, 0, 5);
+        $pooja = DB::table('poojas')->where('pooja_id', $booking->pooja_id)->first();
+        $blockEnd = \Carbon\Carbon::parse("{$request->booking_date} {$slotStart}")->addMinutes(\App\Services\BookingSlots::durationMinutes($pooja))->format('H:i');
+        if ($block = \App\Services\BookingSlots::blockOverlapping($request->booking_date, $slotStart, $blockEnd)) {
+            return redirect()->back()->with('error', 'That time is blocked: ' . $block->reason . '. Pick another slot.');
         }
 
         // Check if current priest is available for the new slot

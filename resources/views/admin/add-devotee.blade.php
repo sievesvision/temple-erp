@@ -7,10 +7,10 @@
     /* Page Header */
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         display: flex;
         justify-content: space-between;
@@ -21,15 +21,15 @@
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
@@ -37,27 +37,27 @@
     /* Form Card */
     .form-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         padding: 32px;
     }
     .form-card .section-title {
         font-weight: 700;
-        color: #2d1f0e;
-        border-bottom: 2px solid #b8863a;
+        color: #0f172a;
+        border-bottom: 2px solid #2563eb;
         padding-bottom: 12px;
         margin-bottom: 24px;
         font-size: 1.1rem;
     }
     .form-card .section-title i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 10px;
     }
     .form-card label {
         font-weight: 600;
         font-size: 0.85rem;
-        color: #5a4e3e;
+        color: #334155;
         margin-bottom: 6px;
     }
     .form-card .form-control,
@@ -66,13 +66,13 @@
         border: 1px solid #e5e7eb;
         padding: 10px 14px;
         font-family: 'Inter', sans-serif;
-        background: #faf8f5;
+        background: #f8fafc;
         transition: all 0.3s;
     }
     .form-card .form-control:focus,
     .form-card .form-select:focus {
-        border-color: #b8863a;
-        box-shadow: 0 0 0 3px rgba(184, 134, 58, 0.1);
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
         outline: none;
         background: white;
     }
@@ -92,35 +92,35 @@
     }
     .form-card .help-text {
         font-size: 0.75rem;
-        color: #7b6b5a;
+        color: #475569;
         margin-top: 4px;
     }
 
     /* Buttons */
     .btn-submit {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 40px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
         font-size: 1rem;
     }
     .btn-submit:hover {
         transform: translateY(-2px) scale(1.02);
-        box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
         color: white;
     }
     .btn-submit i {
         margin-right: 8px;
     }
     .btn-cancel {
-        background: #f0ece6;
-        color: #1e1e2a;
+        background: #e2e8f0;
+        color: #0f172a;
         border: none;
         padding: 12px 40px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
         text-decoration: none;
@@ -129,8 +129,8 @@
         gap: 8px;
     }
     .btn-cancel:hover {
-        background: #e5ddd4;
-        color: #1e1e2a;
+        background: #cbd5e1;
+        color: #0f172a;
     }
 
     /* Success Message */
@@ -138,7 +138,7 @@
         background: #d1fae5;
         color: #065f46;
         border: 1px solid #a7f3d0;
-        border-radius: 16px;
+        border-radius: 12px;
         padding: 16px 24px;
         display: flex;
         align-items: center;
@@ -164,7 +164,7 @@
         background: #fef3c7;
         color: #92400e;
         border: 1px solid #fde68a;
-        border-radius: 16px;
+        border-radius: 12px;
         padding: 16px 24px;
         display: flex;
         align-items: center;
@@ -189,7 +189,7 @@
         background: #fee2e2;
         color: #991b1b;
         border: 1px solid #fecaca;
-        border-radius: 16px;
+        border-radius: 12px;
         padding: 16px 24px;
         display: flex;
         align-items: center;
@@ -272,7 +272,7 @@
 
 @if($errors->any())
 <div class="alert alert-danger alert-dismissible fade show mb-4 animate__animated animate__fadeIn" 
-     style="border-radius: 16px; border-left: 4px solid #dc3545;">
+     style="border-radius: 12px; border-left: 4px solid #dc3545;">
     <div class="d-flex align-items-start">
         <i class="bi bi-exclamation-triangle-fill me-2" style="font-size: 1.2rem; margin-top: 2px;"></i>
         <div>
@@ -430,7 +430,7 @@
         <!-- Password Info -->
         <div class="row mt-3">
             <div class="col-12">
-                <div class="alert alert-info" style="border-radius: 16px; background: #eff6ff; border-color: #bfdbfe; color: #1e40af;">
+                <div class="alert alert-info" style="border-radius: 12px; background: #eff6ff; border-color: #bfdbfe; color: #1e40af;">
                     <i class="bi bi-info-circle-fill me-2"></i>
                     <strong>Password:</strong> A 6-digit password will be auto-generated and shown after successful submission.
                 </div>

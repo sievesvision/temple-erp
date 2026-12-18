@@ -136,6 +136,14 @@ class CashSettlementController extends Controller
             'note' => 'nullable|string|max:1000',
         ]);
 
+        // A cash out can't take more out of the drawer than should be in it.
+        if ($request->boolean('from_drawer')) {
+            $inDrawer = CashSettlementService::expectedInTill(CashSettlementService::preview($scope, $eventId));
+            if ((float) $validated['amount'] - $inDrawer >= 0.01) {
+                return redirect($redirectBack)->with('error', 'That is more than the ' . number_format($inDrawer, 2) . ' that should be in the drawer.');
+            }
+        }
+
         CashBanking::create([
             'scope' => $scope,
             'event_id' => $eventId,
@@ -149,7 +157,7 @@ class CashSettlementController extends Controller
         $label = $scope === 'event' ? "event #{$eventId}" : 'tickets';
         AuditLogService::log("Recorded cash banking of {$validated['amount']} for {$label}", Auth::id(), $eventId);
 
-        return redirect($redirectBack)->with('success', 'Banking entry recorded.');
+        return redirect($redirectBack)->with('success', $request->boolean('from_drawer') ? 'Cash out recorded — it has been taken off the expected drawer total.' : 'Banking entry recorded.');
     }
 
     public function runSettlement(Request $request)
@@ -166,10 +174,22 @@ class CashSettlementController extends Controller
         ]);
         $periodEnd = $request->filled('period_end') ? Carbon::parse($request->input('period_end')) : Carbon::now();
 
+        // The counter's settlement screen sends the id of the settlement its figures were
+        // based on. If another settlement has been run since (a double tap, a second tab, or
+        // a colleague at another computer), this one would settle a session that's already
+        // closed — refuse it rather than lock in figures nobody looked at. Optional, so the
+        // consoles' own forms are unaffected.
+        if ($request->has('based_on_settlement')) {
+            $latestId = CashSettlementService::latestSettlement($scope, $eventId)?->id;
+            if ((string) $latestId !== (string) $request->input('based_on_settlement')) {
+                return redirect()->back()->with('error', 'This session has already been settled. The figures have been refreshed — check them and settle again if needed.');
+            }
+        }
+
         // A mismatch between what was counted and what the system expected must be
         // explained, not just silently absorbed into the carried-forward balance.
         $preview = CashSettlementService::preview($scope, $eventId, $periodEnd);
-        $expected = round($preview['opening_balance'] + $preview['cash_received'], 2);
+        $expected = CashSettlementService::expectedInTill($preview);
         $variance = round($validated['till_count'] - $expected, 2);
         if (abs($variance) >= 0.01 && !trim((string) ($validated['variance_note'] ?? ''))) {
             return redirect()->back()->withErrors([

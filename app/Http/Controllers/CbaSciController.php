@@ -236,7 +236,7 @@ class CbaSciController extends Controller
         if ($recordType === 'pooja_booking') {
             // Same grid resource/action the Linkly path and BookingController::store() both
             // gate on, not canUseEftTerminal() (which is about donations/tickets).
-            if (!$user || !RolePermission::can($activeRole, 'bookings', 'add')) {
+            if (!$user || !(RolePermission::can($activeRole, 'bookings', 'add') || RolePermission::can($activeRole, 'bookings', 'edit'))) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
             }
         } elseif (!$user || !app(DonationController::class)->canUseEftTerminal($user, $activeRole, $request->input('event_id'))) {
@@ -278,7 +278,17 @@ class CbaSciController extends Controller
             'devotee_mobile' => 'nullable|string|max:20',
             'devotee_email' => 'nullable|email|max:255',
             'participant_details' => 'nullable|string|max:2000',
+            // Paying a booking that already exists — see DonationController::startEftCharge().
+            'existing_booking_id' => 'nullable|integer|exists:pooja_bookings,booking_id',
         ]);
+
+        if ($recordType === 'pooja_booking' && !empty($validated['existing_booking_id'])) {
+            $existingBooking = \App\Models\Booking::find($validated['existing_booking_id']);
+            if (!$existingBooking || $existingBooking->booking_status !== 'Confirmed' || $existingBooking->payment_status === 'Paid') {
+                return response()->json(['success' => false, 'message' => 'This booking is not waiting for payment.'], 422);
+            }
+            $validated['amount'] = (float) $existingBooking->total_amount;
+        }
 
         $terminal = EftTerminal::resolveOrDefault($validated['terminal_id'] ?? null);
         if (!$terminal || $terminal->provider !== 'cba_sci') {
@@ -346,6 +356,7 @@ class CbaSciController extends Controller
                     'devotee_mobile' => $validated['devotee_mobile'] ?? null,
                     'devotee_email' => $validated['devotee_email'] ?? null,
                     'participant_details' => $validated['participant_details'] ?? null,
+                    'existing_booking_id' => $validated['existing_booking_id'] ?? null,
                     'created_by_role' => $activeRole,
                     'created_by_user_id' => $user->id,
                 ];

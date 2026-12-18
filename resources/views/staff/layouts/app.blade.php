@@ -325,5 +325,6 @@
   </script>
 
   @yield('page-js')
+@include('partials.session-timeout')
 </body>
 </html>

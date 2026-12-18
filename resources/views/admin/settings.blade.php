@@ -8,8 +8,8 @@
 <style>
     .settings-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         padding: 32px;
         max-width: 1180px;
@@ -18,9 +18,9 @@
     .settings-card h2 {
         font-weight: 700;
         font-size: 1.6rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin-bottom: 24px;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding-bottom: 16px;
     }
     .settings-nav {
@@ -41,35 +41,35 @@
         padding: 12px 16px;
         font-weight: 600;
         font-size: 0.9rem;
-        color: #7b6b5a;
+        color: #475569;
         transition: all 0.2s;
     }
     .settings-nav-link:hover {
-        background: #faf8f5;
-        color: #b8863a;
+        background: #f8fafc;
+        color: #2563eb;
     }
     .settings-nav-link.active {
-        background: #b8863a;
+        background: #2563eb;
         color: white;
-        box-shadow: 0 4px 12px rgba(184, 134, 58, 0.2);
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
     }
     .settings-panel { display: none; }
     .settings-panel.active { display: block; }
     .settings-section {
-        background: #faf8f5;
-        border: 1px solid rgba(184, 134, 58, 0.08);
-        border-radius: 16px;
+        background: #f8fafc;
+        border: 1px solid rgba(37, 99, 235, 0.08);
+        border-radius: 12px;
         padding: 24px;
         margin-bottom: 24px;
     }
     .settings-section h5 {
         font-weight: 600;
-        color: #b8863a;
+        color: #2563eb;
         margin-bottom: 16px;
     }
     .option-card {
         background: white;
-        border: 1.5px solid #ebdcc5;
+        border: 1.5px solid #cbd5e1;
         border-radius: 12px;
         padding: 16px 20px;
         transition: all 0.3s;
@@ -79,45 +79,45 @@
         gap: 12px;
     }
     .option-card:hover {
-        border-color: #b8863a;
-        background: #fffdfb;
+        border-color: #2563eb;
+        background: #eff6ff;
     }
     .option-card input[type="radio"] {
-        accent-color: #ff6f00;
+        accent-color: #2563eb;
         width: 18px;
         height: 18px;
     }
     .option-title {
         font-weight: 600;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .option-desc {
         font-size: 0.85rem;
-        color: #7b6b5a;
+        color: #475569;
         margin: 4px 0 0 0;
     }
     .logo-preview {
         width: 56px;
         height: 56px;
         border-radius: 12px;
-        border: 1px solid #ebdcc5;
+        border: 1px solid #cbd5e1;
         object-fit: contain;
         background: white;
         padding: 6px;
     }
     .btn-submit {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 36px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
     }
     .btn-submit:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
     }
     @media (max-width: 991.98px) {
         .settings-nav { flex-direction: row; overflow-x: auto; position: static; }
@@ -154,16 +154,30 @@
             <div class="row g-4">
                 <div class="col-lg-3">
                     <div class="settings-nav">
+                        {{-- Settings is the one place the whole ERP is configured — panels on this
+                             page, plus the device registries that have their own pages. --}}
+                        <div class="settings-nav-group">Organisation</div>
                         <button type="button" class="settings-nav-link active" data-panel="general"><i class="bi bi-cpu"></i> General</button>
-                        <button type="button" class="settings-nav-link" data-panel="temple-info"><i class="bi bi-building"></i> Temple Information</button>
-                        <button type="button" class="settings-nav-link" data-panel="branding"><i class="bi bi-palette"></i> Branding & Theme</button>
-                        <button type="button" class="settings-nav-link" data-panel="admin-branding"><i class="bi bi-shield-lock"></i> Admin Panel Branding</button>
-                        <button type="button" class="settings-nav-link" data-panel="donations"><i class="bi bi-wallet2"></i> Donations & Payments</button>
-                        <button type="button" class="settings-nav-link" data-panel="stripe"><i class="bi bi-credit-card"></i> Stripe</button>
-                        <button type="button" class="settings-nav-link" data-panel="eft-terminal"><i class="bi bi-credit-card-2-front-fill"></i> EFT Terminal</button>
+                        <button type="button" class="settings-nav-link" data-panel="temple-info"><i class="bi bi-building"></i> Temple information</button>
+                        <button type="button" class="settings-nav-link" data-panel="hours"><i class="bi bi-clock"></i> Temple hours</button>
+                        <button type="button" class="settings-nav-link" data-panel="branding"><i class="bi bi-palette"></i> Public site theme</button>
+                        <button type="button" class="settings-nav-link" data-panel="admin-branding"><i class="bi bi-window"></i> Admin branding</button>
+                        <div class="settings-nav-group">Payments</div>
+                        <button type="button" class="settings-nav-link" data-panel="payments"><i class="bi bi-wallet2"></i> Payment methods</button>
+                        <button type="button" class="settings-nav-link" data-panel="donations"><i class="bi bi-bank"></i> Bank &amp; receipts</button>
+                        <button type="button" class="settings-nav-link" data-panel="stripe"><i class="bi bi-credit-card"></i> Stripe (online)</button>
+                        <div class="settings-nav-group">Devices</div>
+                        <button type="button" class="settings-nav-link" data-panel="eft-terminal"><i class="bi bi-credit-card-2-front"></i> Card terminals</button>
+                        <a class="settings-nav-link" href="{{ route('admin.registers.index') }}"><i class="bi bi-display"></i> Registers <i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
+                        <button type="button" class="settings-nav-link" data-panel="printers"><i class="bi bi-printer"></i> Printers</button>
+                        <a class="settings-nav-link" href="{{ route('admin.kiosk-devices.index') }}"><i class="bi bi-tablet"></i> Kiosks <i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
+                        <a class="settings-nav-link" href="{{ route('admin.portals.index') }}"><i class="bi bi-grid-3x3-gap"></i> Portals <i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
+                        <div class="settings-nav-group">Access &amp; security</div>
                         <button type="button" class="settings-nav-link" data-panel="security"><i class="bi bi-shield-check"></i> Security</button>
-                        <button type="button" class="settings-nav-link" data-panel="hours"><i class="bi bi-clock"></i> Temple Hours</button>
-                        <button type="button" class="settings-nav-link" data-panel="inventory"><i class="bi bi-sliders"></i> Inventory & Booking</button>
+                        <a class="settings-nav-link" href="{{ route('admin.users.index') }}"><i class="bi bi-person-vcard"></i> Users <i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
+                        <a class="settings-nav-link" href="{{ route('admin.role-permissions.index') }}"><i class="bi bi-shield-lock"></i> Roles <i class="bi bi-box-arrow-up-right ms-auto small"></i></a>
+                        <div class="settings-nav-group">Modules</div>
+                        <button type="button" class="settings-nav-link" data-panel="inventory"><i class="bi bi-sliders"></i> Inventory &amp; booking</button>
                     </div>
                 </div>
 
@@ -375,25 +389,27 @@
                             </div>
                         </div>
 
+                    </div>
+
+                    <!-- PAYMENT METHODS — the one list for the whole ERP (App\Services\PaymentMethods) -->
+                    <div class="settings-panel" data-panel-content="payments">
                         <div class="settings-section">
-                            <h5><i class="bi bi-cash-stack me-2"></i>Manually Recorded Donation Payment Methods</h5>
-                            <p class="text-muted small mb-3">Controls which payment methods appear in the "Log Devotee/Guest Donation" forms admins use to manually record a donation. Unchecking a method here doesn't affect existing donation records already saved with it.</p>
-                            <div class="d-flex flex-wrap gap-4">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="Cash" id="pm_cash" {{ in_array('Cash', $enabledPaymentMethods) ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="pm_cash">Cash</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="Bank Transfer" id="pm_bank_transfer" {{ in_array('Bank Transfer', $enabledPaymentMethods) ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="pm_bank_transfer">Bank Transfer</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="Cheque" id="pm_cheque" {{ in_array('Cheque', $enabledPaymentMethods) ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="pm_cheque">Cheque</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="EFT Terminal" id="pm_eft_terminal" {{ in_array('EFT Terminal', $enabledPaymentMethods) ? 'checked' : '' }}>
-                                    <label class="form-check-label" for="pm_eft_terminal">EFT Terminal</label>
+                            <h5><i class="bi bi-wallet2 me-2"></i>Payment methods</h5>
+                            <p class="text-muted small mb-3">The methods the whole ERP accepts. A method switched off here disappears everywhere at once — every POS, event console, kiosk, donation form and report filter — and is refused if an old page still sends it. An event, a kiosk or the Ticket POS can narrow this list further, never add to it. Existing records keep the method they were saved with.</p>
+                            <div class="pm-list">
+                                @foreach(\App\Services\PaymentMethods::OFFLINE as $m)
+                                <label class="pm-item" for="pm_{{ \Illuminate\Support\Str::slug($m, '_') }}">
+                                    <i class="bi {{ \App\Services\PaymentMethods::icon($m) }}"></i>
+                                    <span>{{ \App\Services\PaymentMethods::label($m) }}</span>
+                                    <span class="form-check form-switch m-0 ms-auto">
+                                        <input class="form-check-input" type="checkbox" role="switch" name="enabled_payment_methods[]" value="{{ $m }}" id="pm_{{ \Illuminate\Support\Str::slug($m, '_') }}" {{ in_array($m, $enabledPaymentMethods) ? 'checked' : '' }}>
+                                    </span>
+                                </label>
+                                @endforeach
+                                <div class="pm-item">
+                                    <i class="bi {{ \App\Services\PaymentMethods::icon('Stripe') }}"></i>
+                                    <span>{{ \App\Services\PaymentMethods::label('Stripe') }}</span>
+                                    <span class="ms-auto small {{ $stripeEnabled ? 'text-success' : 'text-muted' }} fw-semibold">{{ $stripeEnabled ? 'On' : 'Off' }} — <a href="#" data-goto-panel="stripe">set in Stripe</a></span>
                                 </div>
                             </div>
                         </div>
@@ -501,6 +517,10 @@
                             </div>
                         </div>
 
+                    </div>
+
+                    <!-- PRINTERS -->
+                    <div class="settings-panel" data-panel-content="printers">
                         <div class="settings-section">
                             <h5><i class="bi bi-printer me-2"></i>Thermal Printer (ESC/POS)</h5>
                             <p class="text-muted small mb-3">A network/WiFi receipt printer for automatic printing — ticket stubs and mx51 merchant/customer receipts print straight to it with no popup or print dialog. Leave disabled to keep using the existing browser "Print" button instead.</p>
@@ -670,7 +690,12 @@
                 });
             });
         }
+        document.querySelectorAll('[data-goto-panel]').forEach(function (a) {
+            a.addEventListener('click', function (e) { e.preventDefault(); activatePanel(this.dataset.gotoPanel); });
+        });
         (function restoreActivePanel() {
+            const fromUrl = new URLSearchParams(location.search).get('panel');
+            if (fromUrl && activatePanel(fromUrl)) { return; }
             let savedPanel = null;
             try { savedPanel = localStorage.getItem('settingsActivePanel'); } catch (e) {}
             if (savedPanel && activatePanel(savedPanel)) {

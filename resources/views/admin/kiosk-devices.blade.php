@@ -5,24 +5,24 @@
 @section('page-css')
 <style>
     .page-header {
-        background: white; border-radius: 24px; padding: 24px 32px; margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
+        background: white; border-radius: 12px; padding: 24px 32px; margin-bottom: 24px;
+        border: 1px solid rgba(37, 99, 235, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
     }
-    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #2d1f0e; margin: 0; }
-    .page-header h1 i { color: #b8863a; margin-right: 12px; }
-    .page-header .subtitle { color: #7b6b5a; font-size: 0.95rem; margin-top: 4px; }
+    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #0f172a; margin: 0; }
+    .page-header h1 i { color: #2563eb; margin-right: 12px; }
+    .page-header .subtitle { color: #475569; font-size: 0.95rem; margin-top: 4px; }
 
     {{-- One rich card per device rather than a dense table — unlike a register (name/status/
          last-seen), a kiosk also carries a module+event scope, a terminal, a payment-method
          set and two access URLs, which read far better stacked than squeezed into columns. --}}
     .kiosk-card {
-        background: white; border-radius: 20px; border: 1px solid rgba(184, 134, 58, 0.08);
+        background: white; border-radius: 12px; border: 1px solid rgba(37, 99, 235, 0.08);
         box-shadow: 0 8px 24px rgba(0,0,0,0.03); padding: 22px 26px; margin-bottom: 16px;
     }
     .kiosk-card-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
-    .kiosk-card-name { font-weight: 700; font-size: 1.15rem; color: #2d1f0e; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .kiosk-card-label { font-size: 0.82rem; color: #7b6b5a; margin-top: 2px; }
-    .status-badge { font-size: 0.7rem; font-weight: 700; padding: 4px 11px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kiosk-card-name { font-weight: 700; font-size: 1.15rem; color: #0f172a; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .kiosk-card-label { font-size: 0.82rem; color: #475569; margin-top: 2px; }
+    .status-badge { font-size: 0.7rem; font-weight: 700; padding: 4px 11px; border-radius: 8px; text-transform: uppercase; letter-spacing: 0.03em; }
     .status-pending { background: #FEF3C7; color: #92400E; }
     .status-active { background: #D1FAE5; color: #065F46; }
     .status-disabled { background: #E5E7EB; color: #374151; }
@@ -30,21 +30,21 @@
     .kiosk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn-action-reset {
         background: rgba(139, 92, 246, 0.1); color: #8b5cf6; border: none; padding: 6px 14px;
-        border-radius: 40px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
+        border-radius: 8px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
     }
     .btn-action-reset:hover { background: #8b5cf6; color: white; }
-    .btn-action-success { background: rgba(16, 185, 129, 0.1); color: #0f9d6a; border: none; padding: 6px 14px; border-radius: 40px; font-weight: 600; font-size: 0.75rem; }
+    .btn-action-success { background: rgba(16, 185, 129, 0.1); color: #0f9d6a; border: none; padding: 6px 14px; border-radius: 8px; font-weight: 600; font-size: 0.75rem; }
     .btn-action-success:hover { background: #0f9d6a; color: white; }
     .btn-action-danger {
         background: rgba(220, 38, 38, 0.1); color: #dc2626; border: none; padding: 6px 14px;
-        border-radius: 40px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
+        border-radius: 8px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
     }
     .btn-action-danger:hover { background: #dc2626; color: white; }
 
-    .kiosk-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; background: #faf8f5; border: 1px solid #f0ece6; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
-    .kiosk-ddl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.4px; color: #7b6b5a; margin-bottom: 2px; }
-    .kiosk-ddv { font-weight: 600; color: #1e1e2a; font-size: 0.88rem; }
-    .kiosk-pm-chip { display: inline-block; font-size: 0.68rem; font-weight: 700; background: rgba(184,134,58,0.1); color: #b8863a; border-radius: 20px; padding: 2px 9px; margin: 1px 3px 1px 0; }
+    .kiosk-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; }
+    .kiosk-ddl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.4px; color: #475569; margin-bottom: 2px; }
+    .kiosk-ddv { font-weight: 600; color: #0f172a; font-size: 0.88rem; }
+    .kiosk-pm-chip { display: inline-block; font-size: 0.68rem; font-weight: 700; background: rgba(37, 99, 235,0.1); color: #2563eb; border-radius: 12px; padding: 2px 9px; margin: 1px 3px 1px 0; }
 
     {{-- The kiosk isn't addressed by its own URL — every device shares the same /kiosk/pair
          and /kiosk/welcome paths, and a paired browser's own cookie is what distinguishes
@@ -52,12 +52,12 @@
          rather than implying a per-device link. --}}
     .kiosk-url-row { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
     .kiosk-url-item { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
-    .kiosk-url-item .lbl { color: #7b6b5a; font-weight: 600; }
-    .kiosk-url-item code { background: #faf8f5; border: 1px solid #f0ece6; border-radius: 6px; padding: 3px 9px; color: #2d1f0e; }
-    .btn-copy-url { background: none; border: none; color: #b8863a; font-size: 0.78rem; font-weight: 600; padding: 2px 6px; }
-    .btn-copy-url:hover { color: #8A6A1E; }
+    .kiosk-url-item .lbl { color: #475569; font-weight: 600; }
+    .kiosk-url-item code { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 3px 9px; color: #0f172a; }
+    .btn-copy-url { background: none; border: none; color: #2563eb; font-size: 0.78rem; font-weight: 600; padding: 2px 6px; }
+    .btn-copy-url:hover { color: #1d4ed8; }
 
-    code.pairing-code { font-size: 1.3rem; letter-spacing: 0.2em; background: #faf8f5; padding: 4px 12px; border-radius: 8px; }
+    code.pairing-code { font-size: 1.3rem; letter-spacing: 0.2em; background: #f8fafc; padding: 4px 12px; border-radius: 8px; }
 </style>
 @endsection
 
@@ -67,7 +67,7 @@
         <h1><i class="bi bi-tablet"></i>Kiosk Devices</h1>
         <div class="subtitle">Self-service kiosks — each one pairs to its own browser once, then stays scoped to whatever module/event/terminal it was configured for.</div>
     </div>
-    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;" data-bs-toggle="modal" data-bs-target="#registerModal">
+    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;" data-bs-toggle="modal" data-bs-target="#registerModal">
         <i class="bi bi-plus-lg me-1"></i>Register New Device
     </button>
 </div>
@@ -219,7 +219,7 @@
                     </div>
                     <div class="mb-1">
                         <label class="form-label fw-semibold">Payment Methods <span class="text-muted fw-normal">(optional — defaults to the global enabled methods)</span></label>
-                        @foreach(['Cash','Bank Transfer','Cheque','EFT Terminal'] as $method)
+                        @foreach(\App\Services\PaymentMethods::offline() as $method)
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="enabled_payment_methods[]" value="{{ $method }}" id="pm-{{ Str::slug($method) }}">
                             <label class="form-check-label" for="pm-{{ Str::slug($method) }}">{{ $method }}</label>
@@ -228,8 +228,8 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Register</button>
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Register</button>
                 </div>
             </form>
         </div>
@@ -245,7 +245,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body text-center py-4">
-                <div id="pairingCodeDisplay" style="font-size:2.2rem; letter-spacing:0.3em; font-weight:800; font-family:'Courier New',monospace; margin-bottom:12px; color:#2d1f0e;"></div>
+                <div id="pairingCodeDisplay" style="font-size:2.2rem; letter-spacing:0.3em; font-weight:800; font-family:'Courier New',monospace; margin-bottom:12px; color:#0f172a;"></div>
                 <p class="text-muted small mb-0">Valid for 10 minutes and shown only once — open <code>{{ url('/kiosk/pair') }}</code> on the physical device and enter this code.</p>
             </div>
         </div>

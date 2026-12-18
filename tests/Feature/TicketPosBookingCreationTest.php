@@ -53,7 +53,7 @@ class TicketPosBookingCreationTest extends TestCase
         ]);
     }
 
-    public function test_archana_and_poojas_have_separate_main_menu_panels_not_a_shared_topbar_button(): void
+    public function test_archana_and_new_booking_are_separate_views_in_the_top_bar(): void
     {
         $admin = $this->admin();
         $pooja = $this->activePooja();
@@ -63,60 +63,29 @@ class TicketPosBookingCreationTest extends TestCase
         $response->assertOk();
         $response->assertDontSee('posBookPoojaBtn', false);
         $response->assertSee('data-view="archana"', false);
-        $response->assertSee('data-view="poojas"', false);
+        $response->assertSee('data-view="new-booking"', false);
         $response->assertSee('data-menu="archana"', false);
-        $response->assertSee('data-menu="poojas"', false);
-        $response->assertSee('pos-item-tile-pooja', false);
+        $response->assertSee('id="posNewBookingPane"', false);
+        $response->assertSee('class="nb-pooja"', false);
         $response->assertSee($pooja->pooja_name);
     }
 
-    public function test_pooja_tiles_no_longer_show_a_book_badge(): void
+    public function test_the_pooja_list_is_grouped_by_category_with_search_and_a_custom_option(): void
     {
         $admin = $this->admin();
-        $this->activePooja();
+        $pooja = $this->activePooja();
+        foreach (['Festivals', 'Sponsored Abishekams'] as $i => $category) {
+            Pooja::create(['pooja_name' => 'Cat Pooja ' . $i, 'category' => $category, 'pooja_fee' => 10, 'status' => 'Active', 'online_allowed' => false]);
+        }
 
         $response = $this->actingAs($admin)->get(route('admin.tickets.pos'));
 
         $response->assertOk();
-        $response->assertDontSee('tile-book-badge', false);
-    }
-
-    public function test_the_poojas_menu_groups_items_into_labeled_category_sections(): void
-    {
-        $admin = $this->admin();
-        $pooja = Pooja::create([
-            'pooja_name' => 'POS Grid Festival Pooja',
-            'category' => 'Festivals',
-            'pooja_fee' => 45,
-            'status' => 'Active',
-        ]);
-        Pooja::create([
-            'pooja_name' => 'POS Grid Abishekam Pooja',
-            'category' => 'Sponsored Abishekams',
-            'pooja_fee' => 60,
-            'status' => 'Active',
-        ]);
-
-        $response = $this->actingAs($admin)->get(route('admin.tickets.pos'));
-
-        $response->assertOk();
-        $response->assertSee('posItemsSearch', false);
-        $response->assertSee('pos-category-heading', false);
-        $response->assertSee('data-category="Festivals"', false);
-        $response->assertSee('data-category="Sponsored Abishekams"', false);
-        $response->assertSee('Custom Pooja');
+        $response->assertSee('id="nbPoojaSearch"', false);
+        $response->assertSee('data-cat="Festivals"', false);
+        $response->assertSee('data-cat="Sponsored Abishekams"', false);
+        $response->assertSee('Custom pooja');
         $response->assertSee($pooja->pooja_name);
-    }
-
-    public function test_pooja_name_renders_in_normal_case_not_forced_uppercase(): void
-    {
-        $admin = $this->admin();
-        $this->activePooja();
-
-        $response = $this->actingAs($admin)->get(route('admin.tickets.pos'));
-
-        $response->assertOk();
-        $response->assertSee('pos-item-tile-pooja .tile-name', false);
     }
 
     public function test_pooja_tiles_and_the_custom_pooja_tile_are_hidden_without_bookings_add_permission(): void
@@ -131,15 +100,9 @@ class TicketPosBookingCreationTest extends TestCase
         // Bare substrings like 'pos-item-tile-pooja' or 'Custom Pooja' would also match the
         // page's own static CSS rule / JS comments (always present, regardless of whether
         // any tile uses them) — check for actual rendered tile markup instead.
-        $response->assertDontSee('class="pos-item-tile pos-item-tile-pooja', false);
-        $response->assertDontSee('<span class="tile-name">Custom Pooja</span>', false);
-        // A bare 'data-menu="poojas"' would also match the page's own static CSS (the new
-        // grid/table view-toggle rule targets '.pos-menu-panel[data-menu="poojas"]',
-        // always present in source regardless of whether the panel itself renders) — check
-        // for the actual rendered panel/tab-bar element instead.
-        $response->assertDontSee('<div class="pos-menu-panel d-none" data-menu="poojas">', false);
-        $response->assertDontSee('<div class="pos-category-tabs d-none" data-menu="poojas">', false);
-        $response->assertDontSee('data-view="poojas"', false);
+        $response->assertDontSee('id="posNewBookingPane"', false);
+        $response->assertDontSee('data-view="new-booking"', false);
+        $response->assertDontSee('class="nb-pooja"', false);
     }
 
     public function test_the_ticket_pos_booking_form_creates_a_confirmed_booking_via_ajax(): void
@@ -173,7 +136,7 @@ class TicketPosBookingCreationTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('admin.tickets.pos'));
         $response->assertOk();
-        $response->assertSee('name="participant_details"', false);
+        $response->assertSee('id="nbNotes"', false);
 
         $response = $this->actingAs($admin)->postJson(route('admin.bookings.store'), [
             'pooja_id' => $pooja->pooja_id,

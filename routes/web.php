@@ -134,115 +134,9 @@ Route::get('/admin', function () {
 })->middleware('auth')->name('admin.root');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/admin/dashboard', function () {
-        $currentUser = \Illuminate\Support\Facades\Auth::user();
-        $activeRole = session('active_role', $currentUser->role ?? null);
-        $tab = request()->get('tab');
-
-        // Every other role-gated section of the app (RoleMiddleware, role.* middleware)
-        // sends a wrong-role visitor somewhere useful instead of a dead-end 403 — this bare
-        // closure was the one inconsistent exception, which is exactly what made it look
-        // "broken" (rather than just role-gated) to someone who'd bookmarked /admin or
-        // /admin/dashboard: nothing on the resulting page offers a way back in. A plain
-        // login redirect is the simplest "somewhere useful" here, since re-authenticating
-        // re-resolves the account's actual destination from scratch.
-        if (in_array($tab, ['chats', 'prev_chats'], true)) {
-            if (!\App\Models\RolePermission::can($activeRole, 'chats', 'view')) {
-                return redirect()->route('login')->with('error', 'Please sign in again to continue.');
-            }
-        } elseif ($activeRole !== 'Admin') {
-            return redirect()->route('login')->with('error', 'Please sign in again to continue.');
-        }
-
-        $devoteesCount = \Illuminate\Support\Facades\DB::table('devotees')->count();
-        $priestsCount = \Illuminate\Support\Facades\DB::table('priests')->count();
-        
-        // Priest status counts
-        $onlinePriests = \Illuminate\Support\Facades\DB::table('priests')->where('current_status', 'Online')->count();
-        $busyPriests = \Illuminate\Support\Facades\DB::table('priests')->where('current_status', 'Busy')->count();
-        $offlinePriests = \Illuminate\Support\Facades\DB::table('priests')->where('current_status', 'Offline')->count();
-        $today = date('Y-m-d');
-        $leavePriests = \Illuminate\Support\Facades\DB::table('leave_requests')
-            ->where('status', 'Approved')
-            ->where('start_date', '<=', $today)
-            ->where('end_date', '>=', $today)
-            ->distinct('priest_id')
-            ->count('priest_id');
-        
-        // Today's Poojas count
-        $todayPoojasCount = \Illuminate\Support\Facades\DB::table('pooja_bookings')
-            ->where('booking_date', date('Y-m-d'))
-            ->where('booking_status', '!=', 'Cancelled')
-            ->count();
-
-        // Donations sum
-        // Received money incl. the paid part of a Partially Paid pledge (see DonationTotals).
-        $totalDonationsSum = \App\Services\DonationTotals::receivedSum(\Illuminate\Support\Facades\DB::table('donations'), 'donations')
-            + \App\Services\DonationTotals::receivedSum(\Illuminate\Support\Facades\DB::table('donations_without_logins'), 'donations_without_logins');
-
-        if ($totalDonationsSum >= 100000) {
-            $donationsDisplay = Setting::get('currency_code', 'AUD') . ' ' . round($totalDonationsSum / 100000, 2) . 'L';
-        } elseif ($totalDonationsSum >= 1000) {
-            $donationsDisplay = Setting::get('currency_code', 'AUD') . ' ' . round($totalDonationsSum / 1000, 1) . 'K';
-        } else {
-            $donationsDisplay = Setting::get('currency_code', 'AUD') . ' ' . number_format($totalDonationsSum);
-        }
-
-        // Events count
-        $eventsCount = \Illuminate\Support\Facades\DB::table('events')->where('status', 'Upcoming')->count();
-
-        // Recent Devotees
-        $recentDevotees = \Illuminate\Support\Facades\DB::table('devotees')
-            ->join('users', 'devotees.user_id', '=', 'users.id')
-            ->select('users.name', 'users.mobile', 'devotees.created_at')
-            ->orderBy('devotees.created_at', 'desc')
-            ->limit(5)
-            ->get();
-            
-        // Recent Donations from logged in devotees
-        $loggedDonations = \Illuminate\Support\Facades\DB::table('donations')
-            ->leftJoin('devotees', 'donations.devotee_id', '=', 'devotees.devotee_id')
-            ->leftJoin('users', 'devotees.user_id', '=', 'users.id')
-            ->select('users.name as donor_name', 'donations.amount', 'donations.donation_date', 'donations.created_at')
-            ->orderBy('donations.donation_date', 'desc')
-            ->orderBy('donations.created_at', 'desc')
-            ->limit(5)
-            ->get();
-
-        // Recent Donations from guest donors
-        $guestDonations = \Illuminate\Support\Facades\DB::table('donations_without_logins')
-            ->where('payment_status', 'Paid')
-            ->select('donor_name', 'amount', 'donation_date', 'created_at')
-            ->orderBy('donation_date', 'desc')
-            ->orderBy('created_at', 'desc')
-            ->limit(5)
-            ->get();
-
-        $recentDonations = $loggedDonations->concat($guestDonations)
-            ->sort(function ($a, $b) {
-                $cmp = strcmp($b->donation_date, $a->donation_date);
-                if ($cmp !== 0) {
-                    return $cmp;
-                }
-                return strcmp($b->created_at, $a->created_at);
-            })
-            ->take(5)
-            ->values();
-            
-        return view('admin.dashboard', compact(
-            'devoteesCount',
-            'priestsCount',
-            'onlinePriests',
-            'busyPriests',
-            'offlinePriests',
-            'leavePriests',
-            'todayPoojasCount',
-            'donationsDisplay',
-            'eventsCount',
-            'recentDevotees',
-            'recentDonations'
-        ));
-    })->name('admin.dashboard');
+    // Access rules (Admin for the overview, the 'chats' permission for the chat tabs) live
+    // in AdminDashboardController::index().
+    Route::get('/admin/dashboard', [\App\Http\Controllers\AdminDashboardController::class, 'index'])->name('admin.dashboard');
 });
 
 Route::middleware(['auth', 'role.admin'])->group(function () {
@@ -299,7 +193,7 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
         $hoursWeekendPooja = \App\Models\Setting::get('hours_weekend_pooja', '9:00 am - 9:30 am');
         $stripeEnabled = (bool) \App\Models\Setting::get('stripe_enabled', true);
         $stripeMode = \App\Models\Setting::get('stripe_mode', 'test');
-        $enabledPaymentMethods = json_decode(\App\Models\Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
+        $enabledPaymentMethods = \App\Services\PaymentMethods::offline();
         $systemNotificationEmail = \App\Models\Setting::get('system_notification_email', 'admin@hasq.org');
         $templeOpeningTime = \App\Models\Setting::get('temple_opening_time', '06:00');
         $templeClosingTime = \App\Models\Setting::get('temple_closing_time', '21:00');
@@ -518,6 +412,8 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
         \App\Models\Setting::set('stripe_enabled', $request->boolean('stripe_enabled') ? '1' : '0');
         \App\Models\Setting::set('stripe_mode', $request->stripe_mode === 'live' ? 'live' : 'test');
         \App\Models\Setting::set('enabled_payment_methods', json_encode($request->input('enabled_payment_methods', [])));
+        // From now on a method switched off here is also refused server-side (PaymentMethods::rule()).
+        \App\Models\Setting::set('payment_methods_enforced', '1');
         \App\Models\Setting::set('system_notification_email', $request->system_notification_email ?? '');
         \App\Models\Setting::set('temple_opening_time', $request->temple_opening_time);
         \App\Models\Setting::set('temple_closing_time', $request->temple_closing_time);
@@ -587,6 +483,12 @@ Route::middleware(['auth', 'role:Admin,Committee'])->group(function () {
     Route::post('/admin/bookings/status/{id}', [BookingController::class, 'updateStatus'])->name('admin.bookings.update-status');
     Route::post('/admin/bookings/confirm-notify/{id}', [BookingController::class, 'confirmAndNotify'])->name('admin.bookings.confirm-notify');
 
+    // Operations › Slots & blocks — the weekly booking pattern and one-off closures.
+    Route::get('/admin/booking-slots', [\App\Http\Controllers\BookingSlotsController::class, 'index'])->name('admin.booking-slots.index');
+    Route::post('/admin/booking-slots/weekly', [\App\Http\Controllers\BookingSlotsController::class, 'saveWeekly'])->name('admin.booking-slots.weekly');
+    Route::post('/admin/booking-slots/blocks', [\App\Http\Controllers\BookingSlotsController::class, 'storeBlock'])->name('admin.booking-slots.blocks.store');
+    Route::delete('/admin/booking-slots/blocks/{id}', [\App\Http\Controllers\BookingSlotsController::class, 'destroyBlock'])->name('admin.booking-slots.blocks.destroy');
+
     // Pooja Catalog Management Routes — what a booking is made *against* (name/fee/
     // category/description), distinct from the booking records above.
     Route::get('/admin/manage-poojas', [\App\Http\Controllers\PoojaController::class, 'manage'])->name('admin.poojas.index');
@@ -638,12 +540,59 @@ Route::middleware(['auth', 'role:Admin,Committee'])->group(function () {
     Route::post('/admin/accountant/update/{id}', [AccountantController::class, 'updateAccountant'])->name('admin.accountants.update');
     Route::delete('/admin/accountant/delete/{id}', [AccountantController::class, 'deleteAccountant'])->name('admin.accountants.delete');
 
-    // Committee CRUD Routes (Admin management) — see PriestController comment above.
-    Route::get('/admin/manage-committee', [CommitteeController::class, 'manageCommittee'])->name('admin.committee.index');
-    Route::get('/admin/add-committee', [CommitteeController::class, 'addCommitteePage'])->name('admin.committee.create');
-    Route::post('/admin/committee/store', [CommitteeController::class, 'storeCommittee'])->name('admin.committee.store');
-    Route::post('/admin/committee/update/{id}', [CommitteeController::class, 'updateCommittee'])->name('admin.committee.update');
-    Route::delete('/admin/committee/delete/{id}', [CommitteeController::class, 'deleteCommittee'])->name('admin.committee.delete');
+});
+
+// ============================================
+// ORGANISATION (Admin + Committee): the yearly committee, temple members and their
+// subscriptions, sub-committees with tasks, and email groups. See the
+// 2026_12_02_000000_create_organisation_modules migration for the model.
+// ============================================
+Route::middleware(['auth', 'role:Admin,Committee'])->group(function () {
+    $c = \App\Http\Controllers\CommitteeTermController::class;
+    Route::get('/admin/committee', [$c, 'index'])->name('admin.committee.index');
+    Route::redirect('/admin/manage-committee', '/admin/committee');
+    Route::post('/admin/committee/terms', [$c, 'storeTerm'])->name('admin.committee.terms.store');
+    Route::post('/admin/committee/terms/{term}', [$c, 'updateTerm'])->name('admin.committee.terms.update');
+    Route::post('/admin/committee/terms/{term}/current', [$c, 'makeCurrent'])->name('admin.committee.terms.current');
+    Route::delete('/admin/committee/terms/{term}', [$c, 'destroyTerm'])->name('admin.committee.terms.destroy');
+    Route::post('/admin/committee/terms/{term}/members', [$c, 'storeMember'])->name('admin.committee.members.store');
+    Route::post('/admin/committee/members/{member}', [$c, 'updateMember'])->name('admin.committee.members.update');
+    Route::delete('/admin/committee/members/{member}', [$c, 'destroyMember'])->name('admin.committee.members.destroy');
+    Route::post('/admin/committee/positions', [$c, 'savePosition'])->name('admin.committee.positions.store');
+    Route::post('/admin/committee/positions/{position}', [$c, 'savePosition'])->name('admin.committee.positions.update');
+    Route::delete('/admin/committee/positions/{position}', [$c, 'destroyPosition'])->name('admin.committee.positions.destroy');
+
+    $m = \App\Http\Controllers\TempleMemberController::class;
+    Route::get('/admin/members', [$m, 'index'])->name('admin.members.index');
+    Route::get('/admin/members/export', [$m, 'export'])->name('admin.members.export');
+    Route::post('/admin/members', [$m, 'store'])->name('admin.members.store');
+    Route::post('/admin/members/{member}', [$m, 'update'])->name('admin.members.update');
+    Route::delete('/admin/members/{member}', [$m, 'destroy'])->name('admin.members.destroy');
+    Route::post('/admin/members/{member}/payment', [$m, 'recordPayment'])->name('admin.members.payment');
+    Route::post('/admin/members-year/raise', [$m, 'raiseYear'])->name('admin.members.raise');
+    Route::post('/admin/member-types', [$m, 'saveType'])->name('admin.members.types.store');
+    Route::post('/admin/member-types/{type}', [$m, 'saveType'])->name('admin.members.types.update');
+
+    $s = \App\Http\Controllers\SubcommitteeController::class;
+    Route::get('/admin/subcommittees', [$s, 'index'])->name('admin.subcommittees.index');
+    Route::post('/admin/subcommittees', [$s, 'store'])->name('admin.subcommittees.store');
+    Route::get('/admin/subcommittees/{sub}', [$s, 'show'])->name('admin.subcommittees.show');
+    Route::post('/admin/subcommittees/{sub}', [$s, 'update'])->name('admin.subcommittees.update');
+    Route::delete('/admin/subcommittees/{sub}', [$s, 'destroy'])->name('admin.subcommittees.destroy');
+    Route::post('/admin/subcommittees/{sub}/people', [$s, 'addPerson'])->name('admin.subcommittees.people.store');
+    Route::post('/admin/subcommittees/{sub}/people/{person}', [$s, 'updatePerson'])->name('admin.subcommittees.people.update');
+    Route::delete('/admin/subcommittees/{sub}/people/{person}', [$s, 'removePerson'])->name('admin.subcommittees.people.destroy');
+    Route::post('/admin/subcommittees/{sub}/tasks', [$s, 'saveTask'])->name('admin.subcommittees.tasks.store');
+    Route::post('/admin/subcommittees/{sub}/tasks/{task}', [$s, 'saveTask'])->name('admin.subcommittees.tasks.update');
+    Route::post('/admin/subcommittees/{sub}/tasks/{task}/status', [$s, 'taskStatus'])->name('admin.subcommittees.tasks.status');
+    Route::delete('/admin/subcommittees/{sub}/tasks/{task}', [$s, 'destroyTask'])->name('admin.subcommittees.tasks.destroy');
+
+    $e = \App\Http\Controllers\EmailGroupController::class;
+    Route::get('/admin/email-groups', [$e, 'index'])->name('admin.email-groups.index');
+    Route::post('/admin/email-groups', [$e, 'store'])->name('admin.email-groups.store');
+    Route::post('/admin/email-groups/{group}', [$e, 'update'])->name('admin.email-groups.update');
+    Route::delete('/admin/email-groups/{group}', [$e, 'destroy'])->name('admin.email-groups.destroy');
+    Route::post('/admin/email-groups/{group}/send', [$e, 'send'])->name('admin.email-groups.send');
 });
 
 // Event Console — a role:Admin,Committee route by default (matching every other
@@ -740,6 +689,7 @@ Route::middleware(['auth', 'role:Admin,Committee,Accountant,Event Coordinator'])
     Route::post('/admin/donation/add-payment-devotee/{id}', [\App\Http\Controllers\DonationController::class, 'addDevoteePayment'])->name('admin.donations.addPaymentDevotee');
     Route::post('/admin/donation/complete-guest-payment/{id}', [\App\Http\Controllers\DonationController::class, 'completeGuestPendingPayment'])->name('admin.donations.completeGuestPayment');
     Route::post('/admin/donation/confirm-payment/{paymentId}', [\App\Http\Controllers\DonationController::class, 'confirmPayment'])->name('admin.donations.confirmPayment');
+    Route::post('/admin/donation/cancel-pending-payment/{paymentId}', [\App\Http\Controllers\DonationController::class, 'cancelPendingPayment'])->name('admin.donations.cancelPendingPayment');
 });
 
 // EFT Terminal start/poll/cancel/sendkey are shared by BOTH the donation POS/console flow and
@@ -965,6 +915,25 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/booking/check-availability', [BookingController::class, 'checkAvailability'])->name('booking.check-availability');
     Route::get('/booking/check-date-status', [BookingController::class, 'checkDateStatus'])->name('booking.check-date-status');
 
+    // "Stay signed in" on the session-expiry warning (public/js/session-timeout.js) — any
+    // authenticated request extends the session; this one just does nothing else.
+    Route::get('/session/keep-alive', fn () => response()->json(['ok' => true]))->name('session.keep-alive');
+
+    // Pooja booking calendars (counter + portal week view) — JSON, gated inline by the
+    // Role Permissions grid's 'bookings' resource (see BookingDeskController::can()).
+    Route::prefix('/admin/booking-desk')->name('admin.booking-desk.')->controller(\App\Http\Controllers\BookingDeskController::class)->group(function () {
+        Route::get('/week', 'week')->name('week');
+        Route::get('/month', 'month')->name('month');
+        Route::get('/day', 'day')->name('day');
+        Route::get('/devotees', 'devotees')->name('devotees');
+        Route::post('/bookings', 'store')->name('store');
+        Route::get('/bookings/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/bookings/{id}/update', 'update')->whereNumber('id')->name('update');
+        Route::post('/bookings/{id}/confirm', 'confirm')->whereNumber('id')->name('confirm');
+        Route::post('/bookings/{id}/cancel', 'cancel')->whereNumber('id')->name('cancel');
+        Route::post('/bookings/{id}/pay', 'pay')->whereNumber('id')->name('pay');
+    });
+
     // Role Switcher Route removed (role switching inside dashboard is deprecated)
 
     // Admin - Notifications AJAX mark as read
@@ -987,6 +956,25 @@ Route::middleware(['auth', 'role:Admin,Accountant'])->group(function () {
     Route::get('/admin/salaries', [\App\Http\Controllers\SalaryController::class, 'index'])->name('admin.salaries.index');
     Route::post('/admin/salaries/sanction', [\App\Http\Controllers\SalaryController::class, 'sanction'])->name('admin.salaries.sanction');
     Route::get('/admin/reports', [\App\Http\Controllers\SalaryController::class, 'reports'])->name('admin.reports.index');
+});
+
+// Operational reports, one per module (each checks the module's own view permission).
+// Named under the module so the sidebar keeps that module highlighted.
+Route::middleware(['auth'])->group(function () {
+    Route::get('/admin/reports/events', [\App\Http\Controllers\ModuleReportController::class, 'events'])->name('admin.events.report');
+    Route::get('/admin/reports/pooja-bookings', [\App\Http\Controllers\ModuleReportController::class, 'bookings'])->name('admin.bookings.report');
+    Route::get('/admin/reports/inventory', [\App\Http\Controllers\ModuleReportController::class, 'inventory'])->name('admin.inventory.report');
+    Route::get('/admin/reports/staff', [\App\Http\Controllers\ModuleReportController::class, 'staff'])->name('admin.salaries.report');
+});
+
+// Finance › Xero — configuration (Admin only; nothing here calls Xero yet).
+Route::middleware(['auth', 'role:Admin'])->group(function () {
+    Route::get('/admin/finance/xero', [\App\Http\Controllers\XeroController::class, 'index'])->name('admin.xero.index');
+    Route::post('/admin/finance/xero/connection', [\App\Http\Controllers\XeroController::class, 'saveConnection'])->name('admin.xero.connection');
+    Route::post('/admin/finance/xero/mappings', [\App\Http\Controllers\XeroController::class, 'saveMappings'])->name('admin.xero.mappings');
+    Route::post('/admin/finance/xero/mappings/approve', [\App\Http\Controllers\XeroController::class, 'approveMappings'])->name('admin.xero.mappings.approve');
+    Route::post('/admin/finance/xero/sync', [\App\Http\Controllers\XeroController::class, 'saveSync'])->name('admin.xero.sync');
+    Route::get('/admin/finance/xero/callback', [\App\Http\Controllers\XeroController::class, 'callback'])->name('admin.xero.callback');
 });
 
 // ============================================
@@ -1113,6 +1101,8 @@ Route::middleware(['auth'])->group(function () {
 // ============================================
 Route::middleware(['auth'])->group(function () {
     Route::get('/admin/transactions', [\App\Http\Controllers\OrganisationReportController::class, 'transactions'])->name('admin.transactions.index');
+    Route::get('/admin/transactions/tickets', [\App\Http\Controllers\OrganisationReportController::class, 'tickets'])->name('admin.transactions.tickets');
+    Route::get('/admin/card-terminals/log', [\App\Http\Controllers\OrganisationReportController::class, 'terminalLog'])->name('admin.transactions.terminals');
     Route::get('/admin/transactions/export/excel', [\App\Http\Controllers\OrganisationReportController::class, 'exportExcel'])->name('admin.transactions.export.excel');
     Route::get('/admin/transactions/export/pdf', [\App\Http\Controllers\OrganisationReportController::class, 'exportPdf'])->name('admin.transactions.export.pdf');
 });

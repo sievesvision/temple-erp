@@ -6,24 +6,24 @@
 <style>
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
     }
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
@@ -33,23 +33,23 @@
          family rather than each inventing its own filter idiom. --}}
     .su-filter-bar {
         background: white;
-        border-radius: 16px;
+        border-radius: 12px;
         padding: 16px 20px;
         margin-bottom: 20px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
     }
     .su-filter-groups { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
     .su-filter-group { display: flex; flex-direction: column; gap: 7px; background: #f8f9fa; border: 1px solid #edf0f2; border-radius: 10px; padding: 10px 14px; }
-    .su-filter-group-label { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #7b6b5a; }
+    .su-filter-group-label { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; }
     .su-filter-pills { display: flex; gap: 6px; }
     .su-pill {
         display: inline-flex; align-items: center; gap: 6px; background: white; border: 1px solid #ced4da;
-        color: #5a4e3e; font-weight: 600; padding: 6px 13px; min-height: 32px; border-radius: 7px;
+        color: #334155; font-weight: 600; padding: 6px 13px; min-height: 32px; border-radius: 7px;
         font-size: 0.79rem; cursor: pointer; text-decoration: none; transition: background 0.12s, border-color 0.12s, color 0.12s;
     }
-    .su-pill:hover { border-color: #adb5bd; color: #2d1f0e; }
-    .su-pill.active { background: #dee2e6; border-color: #ced4da; color: #1e1e2a; font-weight: 700; }
+    .su-pill:hover { border-color: #adb5bd; color: #0f172a; }
+    .su-pill.active { background: #dee2e6; border-color: #ced4da; color: #0f172a; font-weight: 700; }
     .su-select, .su-search-input {
         border: 1px solid #ced4da; border-radius: 7px; padding: 6px 12px; font-size: 0.82rem;
         min-height: 32px; min-width: 160px; background: white;
@@ -58,43 +58,43 @@
     .su-filter-group-search .su-search-input { width: 100%; min-width: 0; }
     .su-filter-actions { display: flex; align-items: center; gap: 10px; }
     .su-btn-apply {
-        background: linear-gradient(135deg, #b8863a, #d4a05a); color: white; border: none;
+        background: linear-gradient(135deg, #2563eb, #3b82f6); color: white; border: none;
         padding: 7px 20px; border-radius: 7px; font-weight: 700; font-size: 0.82rem; min-height: 32px;
     }
-    .su-btn-clear { color: #7b6b5a; font-weight: 600; font-size: 0.8rem; text-decoration: none; }
-    .su-btn-clear:hover { color: #2d1f0e; text-decoration: underline; }
+    .su-btn-clear { color: #475569; font-weight: 600; font-size: 0.8rem; text-decoration: none; }
+    .su-btn-clear:hover { color: #0f172a; text-decoration: underline; }
 
     .table-card {
         background: white;
-        border-radius: 16px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         overflow: hidden;
     }
     .table-card .card-header {
         background: transparent;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding: 18px 24px;
         font-weight: 600;
         font-size: 1.05rem;
-        color: #2d1f0e;
+        color: #0f172a;
         display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
-    .table-card .card-header .count { font-weight: 500; font-size: 0.85rem; color: #7b6b5a; }
+    .table-card .card-header .count { font-weight: 500; font-size: 0.85rem; color: #475569; }
     .table-card .table thead th {
         font-weight: 600;
-        color: #5a4e3e;
-        border-bottom: 2px solid #f0ece6;
+        color: #334155;
+        border-bottom: 2px solid #e2e8f0;
         padding: 14px 16px;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .table-card .table tbody td {
         padding: 13px 16px;
-        border-bottom: 1px solid #f5f0ea;
-        color: #1e1e2a;
+        border-bottom: 1px solid #eff6ff;
+        color: #0f172a;
         font-weight: 500;
         vertical-align: middle;
     }
@@ -103,45 +103,45 @@
          dense transactions list. A small View button stays at the end of the row for anyone
          who'd rather not guess, same reasoning as that table's own .btn-view-donation. --}}
     .su-row-clickable { cursor: pointer; }
-    .su-row-clickable:hover { background: #faf8f5; }
-    .su-name-cell strong { display: block; color: #1e1e2a; }
-    .su-name-cell .email { font-size: 0.78rem; color: #7b6b5a; }
+    .su-row-clickable:hover { background: #f8fafc; }
+    .su-name-cell strong { display: block; color: #0f172a; }
+    .su-name-cell .email { font-size: 0.78rem; color: #475569; }
     .su-role-badge { font-size: 0.75rem; }
     .su-extra-role-badge { font-size: 0.65rem; margin-left: 4px; }
-    .su-status-badge { font-size: 0.72rem; font-weight: 700; padding: 4px 11px; border-radius: 20px; }
+    .su-status-badge { font-size: 0.72rem; font-weight: 700; padding: 4px 11px; border-radius: 12px; }
     .su-status-badge.active { background: rgba(34,197,94,0.12); color: #16803d; }
     .su-status-badge.inactive { background: rgba(148,163,184,0.18); color: #64748b; }
-    .su-2fa-flag { color: #b8863a; font-size: 0.85rem; margin-left: 6px; }
+    .su-2fa-flag { color: #2563eb; font-size: 0.85rem; margin-left: 6px; }
     .su-btn-view {
-        background: rgba(184, 134, 58, 0.1); color: #b8863a; border: none; padding: 6px 14px;
-        border-radius: 40px; font-weight: 600; font-size: 0.75rem; display: inline-flex;
+        background: rgba(37, 99, 235, 0.1); color: #2563eb; border: none; padding: 6px 14px;
+        border-radius: 8px; font-weight: 600; font-size: 0.75rem; display: inline-flex;
         align-items: center; gap: 4px;
     }
-    .su-btn-view:hover { background: #b8863a; color: white; }
+    .su-btn-view:hover { background: #2563eb; color: white; }
 
     {{-- Detail modal — every secondary field (POS username, password history, 2FA, Event &
          Ticket Access entry point) lives here instead of in the table, same "simplify the
          table, read everything on click" move already made on the Donations table. --}}
     .su-detail-section { margin-bottom: 18px; }
     .su-detail-section:last-child { margin-bottom: 0; }
-    .su-detail-section-title { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #b8863a; margin-bottom: 8px; }
-    .su-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; background: #faf8f5; border: 1px solid #f0ece6; border-radius: 10px; padding: 12px 16px; }
-    .su-ddl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.4px; color: #7b6b5a; margin-bottom: 2px; }
-    .su-ddv { font-weight: 600; color: #1e1e2a; }
+    .su-detail-section-title { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #2563eb; margin-bottom: 8px; }
+    .su-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; }
+    .su-ddl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.4px; color: #475569; margin-bottom: 2px; }
+    .su-ddv { font-weight: 600; color: #0f172a; }
     .su-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .su-btn-action {
-        background: rgba(184, 134, 58, 0.1); color: #b8863a; border: none; padding: 7px 15px;
-        border-radius: 40px; font-weight: 600; font-size: 0.78rem; display: inline-flex;
+        background: rgba(37, 99, 235, 0.1); color: #2563eb; border: none; padding: 7px 15px;
+        border-radius: 8px; font-weight: 600; font-size: 0.78rem; display: inline-flex;
         align-items: center; gap: 5px; text-decoration: none;
     }
-    .su-btn-action:hover { background: #b8863a; color: white; }
+    .su-btn-action:hover { background: #2563eb; color: white; }
     .su-btn-action.danger { background: rgba(220, 38, 38, 0.1); color: #dc2626; }
     .su-btn-action.danger:hover { background: #dc2626; color: white; }
     .su-btn-action.purple { background: rgba(139, 92, 246, 0.1); color: #8b5cf6; }
     .su-btn-action.purple:hover { background: #8b5cf6; color: white; }
     .su-username-form { display: flex; align-items: center; gap: 6px; }
-    .su-username-form input { width: 100px; font-size: 0.82rem; padding: 5px 10px; border-radius: 20px; border: 1px solid #e5decf; }
-    .su-username-form button { background: rgba(139, 92, 246, 0.1); color: #8b5cf6; border: none; border-radius: 20px; padding: 5px 12px; font-size: 0.76rem; font-weight: 600; }
+    .su-username-form input { width: 100px; font-size: 0.82rem; padding: 5px 10px; border-radius: 12px; border: 1px solid #cbd5e1; }
+    .su-username-form button { background: rgba(139, 92, 246, 0.1); color: #8b5cf6; border: none; border-radius: 12px; padding: 5px 12px; font-size: 0.76rem; font-weight: 600; }
     .su-username-form button:hover { background: #8b5cf6; color: white; }
 </style>
 @endsection
@@ -152,7 +152,7 @@
         <h1><i class="bi bi-person-vcard-fill"></i>System Users</h1>
         <div class="subtitle">Every account in the system, their role, event/ticket access, and login/password history.</div>
     </div>
-    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;" data-bs-toggle="modal" data-bs-target="#createUserModal">
+    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;" data-bs-toggle="modal" data-bs-target="#createUserModal">
         <i class="bi bi-person-plus-fill me-1"></i>Create User
     </button>
 </div>
@@ -378,7 +378,7 @@
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Close</button>
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Close</button>
             </div>
         </div>
     </div>
@@ -425,8 +425,8 @@
                     <p class="text-muted small mt-2 mb-0">If the email or mobile already belongs to an existing account, this just grants them the selected role — their existing login is untouched. Otherwise a new account is created and a password setup link is sent.</p>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Create</button>
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Create</button>
                 </div>
             </form>
         </div>
@@ -468,8 +468,8 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Save</button>
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Save</button>
                 </div>
             </form>
         </div>
@@ -510,7 +510,7 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <button type="submit" class="btn btn-warning text-white btn-sm fw-bold rounded-pill w-100" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Add</button>
+                            <button type="submit" class="btn btn-warning text-white btn-sm fw-bold rounded-pill w-100" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Add</button>
                         </div>
                     </form>
 
@@ -519,7 +519,7 @@
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Close</button>
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Close</button>
             </div>
         </div>
     </div>
@@ -606,7 +606,7 @@
         } else {
             ticketRow.innerHTML = '<div class="d-flex align-items-center justify-content-between border rounded-3 px-3 py-2">' +
                 '<span class="text-muted small">No ticket sales access</span>' +
-                '<button type="button" class="btn btn-sm btn-warning text-white fw-bold rounded-pill" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;" onclick="addTicketAccess()">Grant Entry Access</button>' +
+                '<button type="button" class="btn btn-sm btn-warning text-white fw-bold rounded-pill" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;" onclick="addTicketAccess()">Grant Entry Access</button>' +
             '</div>';
         }
 

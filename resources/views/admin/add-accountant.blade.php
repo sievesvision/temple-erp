@@ -6,8 +6,8 @@
 <style>
     .form-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         padding: 40px;
         max-width: 900px;
@@ -16,23 +16,23 @@
     .form-card h2 {
         font-weight: 700;
         font-size: 1.5rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin-bottom: 24px;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding-bottom: 16px;
     }
     .btn-submit {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 36px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
     }
     .btn-submit:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
     }
 </style>
 @endsection
@@ -139,7 +139,7 @@
                     @enderror
                 </div>
 
-                <h4 class="mt-4 mb-2" style="font-size: 1.15rem; font-weight: 700; color: #b8863a; border-bottom: 1px solid #f0ece6; padding-bottom: 8px;">Bank Account Details (Optional)</h4>
+                <h4 class="mt-4 mb-2" style="font-size: 1.15rem; font-weight: 700; color: #2563eb; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">Bank Account Details (Optional)</h4>
                 
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Account Holder Name</label>

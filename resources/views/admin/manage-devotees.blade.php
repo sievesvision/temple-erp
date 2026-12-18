@@ -7,10 +7,10 @@
     /* Page Header */
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         display: flex;
         justify-content: space-between;
@@ -21,26 +21,26 @@
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
 
     /* Add Devotee Button */
     .btn-add-devotee {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 28px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
         display: inline-flex;
@@ -50,26 +50,26 @@
     }
     .btn-add-devotee:hover {
         transform: translateY(-2px) scale(1.02);
-        box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
         color: white;
     }
 
     /* Table Card */
     .table-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         overflow: hidden;
         padding: 0;
     }
     .table-card .card-header {
         background: transparent;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding: 18px 24px;
         font-weight: 600;
         font-size: 1.05rem;
-        color: #2d1f0e;
+        color: #0f172a;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -79,30 +79,30 @@
     .table-card .card-header .table-info {
         font-size: 0.85rem;
         font-weight: 400;
-        color: #7b6b5a;
+        color: #475569;
     }
     .table-card .table {
         margin: 0;
     }
     .table-card .table thead th {
         font-weight: 600;
-        color: #5a4e3e;
-        border-bottom: 2px solid #f0ece6;
+        color: #334155;
+        border-bottom: 2px solid #e2e8f0;
         padding: 14px 16px;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .table-card .table tbody td {
         padding: 14px 16px;
-        border-bottom: 1px solid #f5f0ea;
-        color: #1e1e2a;
+        border-bottom: 1px solid #eff6ff;
+        color: #0f172a;
         font-weight: 500;
         vertical-align: middle;
     }
     .table-card .table tbody tr:hover {
-        background: #faf8f5;
+        background: #f8fafc;
         transition: 0.2s;
     }
     .table-card .table tbody tr:last-child td {
@@ -112,7 +112,7 @@
     /* Status Badges */
     .badge-status {
         padding: 6px 16px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.75rem;
         text-transform: capitalize;
@@ -129,7 +129,7 @@
     /* Verification Status */
     .badge-verified {
         padding: 4px 12px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.7rem;
     }
@@ -145,7 +145,7 @@
     /* Action Buttons */
     .btn-action {
         padding: 6px 14px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.75rem;
         transition: all 0.3s;
@@ -187,77 +187,77 @@
 
     /* DataTables customization */
     .dataTables_wrapper .dataTables_filter input {
-        border-radius: 40px;
+        border-radius: 8px;
         padding: 8px 20px;
         border: 1px solid #e5e7eb;
-        background: #faf8f5;
+        background: #f8fafc;
         font-family: 'Inter', sans-serif;
     }
     .dataTables_wrapper .dataTables_filter input:focus {
-        border-color: #b8863a;
-        box-shadow: 0 0 0 3px rgba(184, 134, 58, 0.1);
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
         outline: none;
     }
     .dataTables_wrapper .dataTables_length select {
-        border-radius: 40px;
+        border-radius: 8px;
         padding: 6px 12px;
         border: 1px solid #e5e7eb;
-        background: #faf8f5;
+        background: #f8fafc;
         font-family: 'Inter', sans-serif;
     }
     .dataTables_wrapper .dataTables_paginate .paginate_button {
-        border-radius: 40px !important;
+        border-radius: 8px !important;
         padding: 6px 16px !important;
         margin: 0 2px !important;
         border: 1px solid #e5e7eb !important;
         font-family: 'Inter', sans-serif;
     }
     .dataTables_wrapper .dataTables_paginate .paginate_button.current {
-        background: linear-gradient(135deg, #b8863a, #d4a05a) !important;
+        background: linear-gradient(135deg, #2563eb, #3b82f6) !important;
         color: white !important;
-        border-color: #b8863a !important;
+        border-color: #2563eb !important;
     }
     .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-        background: #f3ebe0 !important;
-        border-color: #b8863a !important;
+        background: #eff6ff !important;
+        border-color: #2563eb !important;
     }
 
     /* Modal Styles */
     .modal-content {
-        border-radius: 24px;
+        border-radius: 12px;
         border: none;
         box-shadow: 0 24px 48px rgba(0,0,0,0.08);
     }
     .modal-header {
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding: 20px 24px;
     }
     .modal-header .modal-title {
         font-weight: 700;
-        color: #2d1f0e;
+        color: #0f172a;
     }
     .modal-header .modal-title i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 8px;
     }
     .modal-footer {
-        border-top: 1px solid #f0ece6;
+        border-top: 1px solid #e2e8f0;
         padding: 16px 24px;
     }
     .modal-footer .btn-danger {
         background: #b34a4a;
         border: none;
-        border-radius: 40px;
+        border-radius: 8px;
         padding: 10px 24px;
         font-weight: 600;
     }
     .modal-footer .btn-secondary {
-        border-radius: 40px;
+        border-radius: 8px;
         padding: 10px 24px;
         font-weight: 500;
-        background: #f0ece6;
+        background: #e2e8f0;
         border: none;
-        color: #1e1e2a;
+        color: #0f172a;
     }
     .modal-footer .btn-danger:hover {
         background: #9e3a3a;
@@ -265,7 +265,7 @@
     .modal-footer .btn-success {
         background: linear-gradient(135deg, #1f9d6a, #3dbd8a);
         border: none;
-        border-radius: 40px;
+        border-radius: 8px;
         padding: 10px 24px;
         font-weight: 600;
     }
@@ -278,7 +278,7 @@
     .modal-body label {
         font-weight: 600;
         font-size: 0.85rem;
-        color: #5a4e3e;
+        color: #334155;
         margin-bottom: 4px;
     }
     .modal-body .form-control,
@@ -287,20 +287,20 @@
         border: 1px solid #e5e7eb;
         padding: 10px 14px;
         font-family: 'Inter', sans-serif;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .modal-body .form-control:focus,
     .modal-body .form-select:focus {
-        border-color: #b8863a;
-        box-shadow: 0 0 0 3px rgba(184, 134, 58, 0.1);
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
     .modal-body .form-control[readonly] {
-        background: #f5f0ea;
+        background: #eff6ff;
         cursor: not-allowed;
     }
 
     .close-btn {
-        background: #b8863a;
+        background: #2563eb;
         color: white;
         border: none;
         border-radius: 50%;
@@ -313,12 +313,12 @@
     }
     .close-btn:hover {
         transform: rotate(90deg);
-        background: #a07431;
+        background: #1d4ed8;
     }
 
     /* Custom Alert Styles */
     .alert-custom {
-        border-radius: 16px;
+        border-radius: 12px;
         padding: 16px 24px;
         display: flex;
         align-items: center;
@@ -344,10 +344,10 @@
 
     /* Devotee count badge */
     .count-badge {
-        background: #b8863a15;
-        color: #b8863a;
+        background: #2563eb15;
+        color: #2563eb;
         padding: 4px 14px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.85rem;
     }
@@ -416,7 +416,7 @@
     <!-- Table Card -->
     <div class="table-card animate__animated animate__fadeInUp">
         <div class="card-header">
-            <span><i class="bi bi-table me-2" style="color:#b8863a;"></i> Devotee List</span>
+            <span><i class="bi bi-table me-2" style="color:#2563eb;"></i> Devotee List</span>
             <span class="table-info">
                 <i class="bi bi-search me-1"></i> Search & manage temple devotees
             </span>
@@ -441,7 +441,7 @@
                     @foreach($devotees as $devotee)
                     <tr>
                         <td><strong>DEV{{ str_pad($devotee->devotee_id, 4, '0', STR_PAD_LEFT) }}</strong></td>
-                        <td><i class="bi bi-person-circle me-2" style="color:#b8863a;"></i> {{ $devotee->name }}</td>
+                        <td><i class="bi bi-person-circle me-2" style="color:#2563eb;"></i> {{ $devotee->name }}</td>
                         <td>{{ $devotee->mobile }}</td>
                         <td>{{ $devotee->email }}</td>
                         <td>{{ $devotee->gothra ?? 'N/A' }}</td>
@@ -534,7 +534,7 @@
                 </button>
             </div>
             <div class="modal-body pt-3">
-                <p class="mb-2" style="font-weight: 450; color: #2d1f0e;">Are you sure you want to delete this devotee?</p>
+                <p class="mb-2" style="font-weight: 450; color: #0f172a;">Are you sure you want to delete this devotee?</p>
                 <p class="text-muted" style="font-size:0.95rem;">
                     <strong>Devotee:</strong> <span id="deleteDevoteeName"></span><br>
                     <strong>ID:</strong> DEV<span id="deleteDevoteeId"></span>
@@ -569,8 +569,8 @@
                 <div class="row">
                     <!-- Personal Information -->
                     <div class="col-12 mb-3">
-                        <h6 class="text-muted" style="font-weight:700; border-bottom:2px solid #b8863a; padding-bottom:8px;">
-                            <i class="bi bi-person me-2" style="color:#b8863a;"></i>Personal Information
+                        <h6 class="text-muted" style="font-weight:700; border-bottom:2px solid #2563eb; padding-bottom:8px;">
+                            <i class="bi bi-person me-2" style="color:#2563eb;"></i>Personal Information
                         </h6>
                     </div>
                     <div class="col-md-6 mb-3">
@@ -612,8 +612,8 @@
 
                     <!-- Membership Information -->
                     <div class="col-12 mb-3 mt-2">
-                        <h6 class="text-muted" style="font-weight:700; border-bottom:2px solid #b8863a; padding-bottom:8px;">
-                            <i class="bi bi-shield-check me-2" style="color:#b8863a;"></i>Membership & Verification
+                        <h6 class="text-muted" style="font-weight:700; border-bottom:2px solid #2563eb; padding-bottom:8px;">
+                            <i class="bi bi-shield-check me-2" style="color:#2563eb;"></i>Membership & Verification
                         </h6>
                     </div>
                     <div class="col-md-6 mb-3">
@@ -813,7 +813,7 @@
 @if(session('success_user_created'))
 <div class="modal fade" id="testingUserModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4" style="background: #fdfbf7; border: 1px solid #b8863a !important;">
+        <div class="modal-content border-0 shadow-lg rounded-4" style="background: #eff6ff; border: 1px solid #2563eb !important;">
             <div class="modal-header border-0 pb-0 text-center d-block">
                 <span class="fs-1">✨</span>
                 <h4 class="modal-title fw-bold text-success mt-2">User Created (Testing Mode)</h4>
@@ -840,7 +840,7 @@
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0 justify-content-center">
-                <button type="button" class="btn btn-warning rounded-pill px-4 text-white fw-bold" data-bs-dismiss="modal" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Close</button>
+                <button type="button" class="btn btn-warning rounded-pill px-4 text-white fw-bold" data-bs-dismiss="modal" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Close</button>
             </div>
         </div>
     </div>

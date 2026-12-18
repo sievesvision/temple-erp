@@ -10,6 +10,9 @@ class Event extends Model
     protected $table = 'events';
     protected $primaryKey = 'event_id';
 
+    /** Donation counter colour schemes; 'maroon' is the default (stored as null). */
+    public const POS_THEMES = ['maroon', 'navy'];
+
     protected $fillable = [
         'event_name',
         'slug',
@@ -28,6 +31,7 @@ class Event extends Model
         'theme_dark_color',
         'theme_body_color',
         'theme_enabled',
+        'pos_theme',
         'gallery_images',
         'enabled_payment_methods',
         'show_donation_summary',

@@ -375,6 +375,26 @@ class CashSettlementService
         return collect(DB::table('ticket_orders')->whereIn('id', $ids)->orderByDesc('created_at')->get());
     }
 
+    /**
+     * Cash that should be in the drawer right now: the opening float plus cash taken, less
+     * any cash already taken out of the drawer to bank during this session (a "Cash out" at
+     * the counter — a CashBanking row not yet claimed by a settlement). The settlement's
+     * own banking, made at close, isn't in this figure: it's created after the count.
+     */
+    public static function expectedInTill(array $preview): float
+    {
+        return round($preview['opening_balance'] + $preview['cash_received'] - $preview['amount_banked'], 2);
+    }
+
+    /** Bankings recorded since the last settlement (cash taken out mid-session). */
+    public static function unclaimedBankings(string $scope, ?int $eventId)
+    {
+        $claimedKeys = self::claimedTransactionKeys($scope, $eventId);
+
+        return CashBanking::where('scope', $scope)->where('event_id', $eventId)->with('recordedBy')->orderBy('id')->get()
+            ->filter(fn ($b) => !isset($claimedKeys['banking:' . $b->id]))->values();
+    }
+
     public static function bankedInPeriod(string $scope, ?int $eventId, array $claimedKeys): float
     {
         return (float) CashBanking::where('scope', $scope)->where('event_id', $eventId)->get(['id', 'amount'])
@@ -460,7 +480,7 @@ class CashSettlementService
     public static function run(string $scope, ?int $eventId, int $performedBy, float $tillCount, float $amountBanked, ?string $varianceNote, ?Carbon $periodEnd = null): CashSettlement
     {
         $data = self::preview($scope, $eventId, $periodEnd);
-        $expected = round($data['opening_balance'] + $data['cash_received'], 2);
+        $expected = self::expectedInTill($data);
         $variance = round($tillCount - $expected, 2);
         $closing = round($tillCount - $amountBanked, 2);
 
@@ -551,7 +571,11 @@ class CashSettlementService
         if (array_key_exists('till_count', $fields) || array_key_exists('amount_banked', $fields)) {
             $tillCount = (float) ($fields['till_count'] ?? $settlement->till_count);
             $amountBanked = (float) ($fields['amount_banked'] ?? $settlement->amount_banked);
-            $expected = round((float) $settlement->opening_balance + (float) $settlement->cash_received, 2);
+            // The expected figure the settlement was counted against (it may have had cash
+            // taken out mid-session, which isn't a column of its own).
+            $expected = $settlement->variance !== null && $settlement->till_count !== null
+                ? round((float) $settlement->till_count - (float) $settlement->variance, 2)
+                : round((float) $settlement->opening_balance + (float) $settlement->cash_received, 2);
             $settlement->till_count = $tillCount;
             $settlement->amount_banked = $amountBanked;
             $settlement->variance = round($tillCount - $expected, 2);

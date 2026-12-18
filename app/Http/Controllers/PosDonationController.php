@@ -69,12 +69,11 @@ class PosDonationController extends Controller
             'allow_quantity' => (bool) $o->allow_quantity,
         ])->values();
 
-        $enabledPaymentMethods = json_decode(Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true) ?: [];
-        $globalPaymentMethods = $enabledPaymentMethods;
-        if ((bool) Setting::get('stripe_enabled', true)) {
-            $globalPaymentMethods[] = 'Stripe';
-        }
-        $effectivePaymentMethods = $event->paymentMethodsOverride() ?? $globalPaymentMethods;
+        // Settings › Payment methods is the one list (App\Services\PaymentMethods); an
+        // event's own list can only narrow it — a method switched off globally is gone here too.
+        $enabledPaymentMethods = \App\Services\PaymentMethods::offline();
+        $globalPaymentMethods = \App\Services\PaymentMethods::enabled();
+        $effectivePaymentMethods = \App\Services\PaymentMethods::within($event->paymentMethodsOverride());
 
         // A "Switch Event" list for a coordinator assigned to more than one event — Admin/
         // Committee see every event, matching the console's own topbar dropdown.
@@ -365,11 +364,21 @@ class PosDonationController extends Controller
             'id' => $row->id,
             'name' => $row->display_name,
             'date_time' => \Illuminate\Support\Carbon::parse($row->created_at)->format('d M, g:i A'),
+            // Calendar date for the Pending tab's This week / Last week filter.
+            'date' => \Illuminate\Support\Carbon::parse($row->created_at)->toDateString(),
             'masked_mobile' => $row->mobile ? $this->maskMobile($row->mobile) : null,
             'masked_email' => $row->email ? $this->maskEmail($row->email) : null,
             // The amount actually still owed, not the original full pledge — that's what
             // the operator needs to see before deciding to select this one to complete.
             'amount' => number_format((float) $row->outstanding_balance, 2),
+            // For the Pending tab's filter chips, badges and progress bar.
+            'kind' => ((float) ($row->total_paid ?? 0)) > 0 ? 'part' : ($row->payment_status === 'Pledge' ? 'pledge' : 'awaiting'),
+            'method' => $row->payment_method ?: null,
+            'outstanding' => round((float) $row->outstanding_balance, 2),
+            'pledged' => number_format((float) $row->amount, 2),
+            'paid' => number_format((float) ($row->total_paid ?? 0), 2),
+            'paid_ratio' => (float) $row->amount > 0 ? round(min(1, ((float) ($row->total_paid ?? 0)) / (float) $row->amount), 3) : 0,
+            'purpose' => $row->purpose ?: null,
             'edit_url' => route('admin.events.pos', $event->event_id) . '?edit_id=' . $row->id,
         ])->values();
 

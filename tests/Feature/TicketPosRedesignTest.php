@@ -59,8 +59,10 @@ class TicketPosRedesignTest extends TestCase
         $response->assertDontSee('Complete Sale &amp; Print', false);
     }
 
-    public function test_category_tabs_render_when_tickets_have_categories(): void
+    public function test_tickets_are_shown_together_without_category_tabs_even_when_categorised(): void
     {
+        // Only a handful of tickets — the Dec 2026 counter redesign shows every one of them
+        // on one screen rather than splitting them into category tabs.
         $admin = $this->admin();
         Ticket::create(['name' => 'Ganapathy Archana', 'category' => 'Archana', 'price' => 21, 'status' => 'Active']);
         Ticket::create(['name' => 'Abhishekam', 'category' => 'Pooja', 'price' => 51, 'status' => 'Active']);
@@ -68,10 +70,9 @@ class TicketPosRedesignTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.tickets.pos'));
 
         $response->assertOk();
-        $response->assertSee('<div class="pos-category-tabs" data-menu="archana">', false);
-        $response->assertSee('data-category="Archana"', false);
-        $response->assertSee('data-category="Pooja"', false);
-        $response->assertSee('>Archana<', false);
+        $response->assertSee('Ganapathy Archana');
+        $response->assertSee('Abhishekam');
+        $response->assertDontSee('<div class="pos-category-tabs"', false);
     }
 
     public function test_no_category_tabs_render_when_only_one_ticket_category_exists(): void

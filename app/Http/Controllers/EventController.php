@@ -167,6 +167,13 @@ class EventController extends Controller
         $validated['require_donor_mobile'] = $request->boolean('require_donor_mobile');
         $validated['date_tbc'] = $request->boolean('date_tbc');
 
+        // Donation counter colour scheme — only the portal's Settings form sends it, so a
+        // save from anywhere else leaves it as it is. 'maroon' (the default) is stored as null.
+        if ($request->has('pos_theme')) {
+            $posTheme = $request->input('pos_theme');
+            $validated['pos_theme'] = in_array($posTheme, \App\Models\Event::POS_THEMES, true) && $posTheme !== 'maroon' ? $posTheme : null;
+        }
+
         // Theme colour overrides (and the theme_enabled switch) — same "absent means leave
         // untouched" rule as the payment-method override below: the older Manage Events
         // modal has none of these fields, so a save from there must never silently clear an

@@ -28,6 +28,10 @@
         .topbar-btn:hover { background: rgba(255,255,255,0.22); color: white; }
 
         .body-wrap { padding: 24px clamp(16px, 3vw, 40px) 60px; max-width: 1280px; margin: 0 auto; }
+        @if($embedded)
+        /* Embedded in a POS page: fill the frame edge to edge instead of a centred column. */
+        .body-wrap { max-width: none; margin: 0; padding: 22px 26px 40px; }
+        @endif
     </style>
 </head>
 <body>

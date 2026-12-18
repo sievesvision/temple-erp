@@ -139,7 +139,10 @@ class EftConsoleTransactionHistoryTest extends TestCase
         $response = $this->actingAs($this->adminUser())->get("/admin/events/{$eventId}/pos");
 
         $response->assertOk();
-        $response->assertSee('openEftTerminalSettingsModal()', false);
+        // The donation counter moved EFT Terminal Settings from a popup into its own page
+        // (the sidebar's Card terminal view), like the Ticket POS below.
+        $response->assertSee('data-view="terminal"', false);
+        $response->assertSee('id="posTerminalFrame"', false);
     }
 
     public function test_ticket_pos_page_links_to_eft_terminal_settings(): void

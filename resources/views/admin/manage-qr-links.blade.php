@@ -6,10 +6,10 @@
 <style>
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         display: flex;
         justify-content: space-between;
@@ -20,75 +20,75 @@
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
     .btn-add {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 24px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
         gap: 8px;
         text-decoration: none;
     }
-    .btn-add:hover { color: white; box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3); }
+    .btn-add:hover { color: white; box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3); }
     .table-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         overflow: hidden;
     }
     .table-card .table thead th {
         font-weight: 600;
-        color: #5a4e3e;
-        border-bottom: 2px solid #f0ece6;
+        color: #334155;
+        border-bottom: 2px solid #e2e8f0;
         padding: 14px 16px;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .table-card .table tbody td {
         padding: 14px 16px;
-        border-bottom: 1px solid #f5f0ea;
+        border-bottom: 1px solid #eff6ff;
         vertical-align: middle;
     }
     .short-url-box { display: flex; align-items: center; gap: 8px; }
-    .short-url-box code { background: #faf8f5; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; }
-    .btn-copy { border: 0; background: none; color: #b8863a; font-size: 0.9rem; padding: 2px; }
-    .btn-copy:hover { color: #2d1f0e; }
-    .qr-thumb { width: 56px; height: 56px; border: 1px solid #f0ece6; border-radius: 8px; }
+    .short-url-box code { background: #f8fafc; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; }
+    .btn-copy { border: 0; background: none; color: #2563eb; font-size: 0.9rem; padding: 2px; }
+    .btn-copy:hover { color: #0f172a; }
+    .qr-thumb { width: 56px; height: 56px; border: 1px solid #e2e8f0; border-radius: 8px; }
     .btn-action-edit {
-        background: rgba(184, 134, 58, 0.1);
-        color: #b8863a;
+        background: rgba(37, 99, 235, 0.1);
+        color: #2563eb;
         border: none;
         padding: 6px 14px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.75rem;
         text-decoration: none;
     }
-    .btn-action-edit:hover { background: #b8863a; color: white; }
+    .btn-action-edit:hover { background: #2563eb; color: white; }
     .btn-action-delete {
         background: rgba(220, 53, 69, 0.1);
         color: #dc3545;
         border: none;
         padding: 6px 14px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.75rem;
     }
@@ -223,8 +223,8 @@
                                     </div>
                                 </div>
                                 <div class="modal-footer border-0 pt-0">
-                                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Save Changes</button>
+                                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Save Changes</button>
                                 </div>
                             </form>
                         </div>
@@ -286,8 +286,8 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Create QR Link</button>
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Create QR Link</button>
                 </div>
             </form>
         </div>

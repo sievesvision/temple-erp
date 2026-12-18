@@ -71,19 +71,19 @@
     display: flex;
     align-items: flex-start;
     padding: 16px 20px;
-    border-radius: 16px;
+    border-radius: 12px;
     background: #ffffff;
     box-shadow: 0 10px 30px rgba(45, 31, 14, 0.08), 0 1px 3px rgba(45, 31, 14, 0.02);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     position: relative;
-    border: 1px solid rgba(184, 134, 58, 0.12);
+    border: 1px solid rgba(37, 99, 235, 0.12);
     animation: toastFadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     transition: all 0.4s ease;
 }
 
 .toast-success {
-    border-left: 5px solid #b8863a;
-    background: linear-gradient(135deg, #ffffff, #fffdf9);
+    border-left: 5px solid #2563eb;
+    background: linear-gradient(135deg, #ffffff, #eff6ff);
 }
 
 .toast-error {
@@ -101,7 +101,7 @@
 }
 
 .toast-success .toast-icon-box {
-    color: #b8863a;
+    color: #2563eb;
 }
 
 .toast-error .toast-icon-box {
@@ -117,13 +117,13 @@
     font-weight: 700;
     font-size: 0.95rem;
     margin: 0 0 3px 0;
-    color: #2d1f0e;
+    color: #0f172a;
 }
 
 .toast-message {
     font-size: 0.85rem;
     margin: 0;
-    color: #5a4e3e;
+    color: #334155;
     line-height: 1.4;
     font-weight: 500;
 }
@@ -132,7 +132,7 @@
     background: none;
     border: none;
     font-size: 1.3rem;
-    color: #a0907e;
+    color: #64748b;
     cursor: pointer;
     padding: 0;
     line-height: 1;
@@ -141,7 +141,7 @@
 }
 
 .toast-close-btn:hover {
-    color: #2d1f0e;
+    color: #0f172a;
 }
 </style>
 

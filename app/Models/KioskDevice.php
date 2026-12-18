@@ -87,7 +87,10 @@ class KioskDevice extends Model
      */
     public function effectivePaymentMethods(): array
     {
+        // A kiosk's own list can only narrow Settings › Payment methods (no Stripe on a kiosk).
+        $global = \App\Services\PaymentMethods::offline();
         return $this->enabled_payment_methods
-            ?? json_decode(Setting::get('enabled_payment_methods', '["Cash","Bank Transfer","Cheque"]'), true);
+            ? array_values(array_intersect($global, $this->enabled_payment_methods))
+            : $global;
     }
 }

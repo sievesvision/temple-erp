@@ -566,61 +566,30 @@
         .receipt-paper pre { font-family: 'Courier New', ui-monospace, monospace; font-size: 0.78rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin: 0; color: #1a1a1a; }
         .receipt-meta { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 12px; }
     </style>
+    <link href="{{ asset('vendor/fonts/plus-jakarta-sans/plus-jakarta-sans.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/admin-theme.css') }}?v={{ @filemtime(public_path('css/admin-theme.css')) }}" rel="stylesheet">
+    <link href="{{ asset('css/admin-ui.css') }}?v={{ @filemtime(public_path('css/admin-ui.css')) }}" rel="stylesheet">
+    <link href="{{ asset('css/event-console-admin.css') }}?v={{ @filemtime(public_path('css/event-console-admin.css')) }}" rel="stylesheet">
 </head>
-<body>
+<body class="adm-body ec-body">
     @php
         $backRoute = session('active_role', auth()->user()->role ?? null) === 'Event Coordinator' ? 'event-coordinator.my-events' : 'admin.events.index';
         $backLabel = $backRoute === 'event-coordinator.my-events' ? 'My Events' : 'Events';
     @endphp
     <div class="app-shell-wrap">
         @include('partials.test-banner')
-        <header class="console-topbar">
-            <button type="button" class="sidebar-toggle" id="sidebarToggle"><i class="bi bi-list"></i></button>
-            <div class="topbar-brand">
-                @if($temple['logo'] ?? null)<img src="{{ $temple['logo'] }}" class="topbar-logo" alt="">@endif
-                <div>
-                    <div class="topbar-temple-name">{{ $temple['name'] ?? 'Temple' }}</div>
-                    @if($temple['subtitle'] ?? null)<div class="topbar-temple-sub">{{ $temple['subtitle'] }}</div>@endif
-                </div>
-            </div>
-            <div class="topbar-event-title">
-                <span class="flourish-line"></span>
-                <div class="topbar-event-title-text">
-                    <h1>{{ $event->event_name }}</h1>
-                    <div class="event-motto">Our Temple &bull; Our Community &bull; A Brighter Tomorrow</div>
-                </div>
-                <span class="flourish-line"></span>
-            </div>
-            <div class="topbar-right">
-                <div class="topbar-clock" id="topbarClock">
-                    <div class="clock-date"><i class="bi bi-calendar3 me-1"></i><span id="clockDate"></span></div>
-                    <div class="clock-time" id="clockTime"></div>
-                </div>
-                <button type="button" class="btn-fullscreen-icon" id="fullscreenBtn" title="Toggle fullscreen"><i class="bi bi-arrows-fullscreen"></i></button>
-                <div class="dropdown">
-                    <button class="admin-pill dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-person-circle"></i><span>{{ \Illuminate\Support\Str::limit(auth()->user()->name ?? 'Admin', 14) }}</span>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        @if($switchableEvents->count())
-                        <li><h6 class="dropdown-header">Switch Event</h6></li>
-                        @foreach($switchableEvents as $switchEvent)
-                        <li><a class="dropdown-item" href="{{ route('admin.events.portal', $switchEvent->slug ?? $switchEvent->event_id) }}"><i class="bi bi-arrow-left-right me-2"></i>{{ $switchEvent->event_name }}</a></li>
-                        @endforeach
-                        <li><hr class="dropdown-divider"></li>
-                        @endif
-                        <li><a class="dropdown-item" href="{{ route($backRoute) }}"><i class="bi bi-collection me-2"></i>All Events</a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{{ route('logout') }}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
-                    </ul>
-                </div>
-            </div>
-        </header>
-
         <div class="app-shell">
             <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
             <aside class="app-sidebar" id="appSidebar">
+                <div class="ec-sb-brand">
+                    @if($temple['logo'] ?? null)<img src="{{ $temple['logo'] }}" class="topbar-logo" alt="">@endif
+                    <div class="ec-sb-brand__text">
+                        <div class="topbar-temple-name">{{ $temple['name'] ?? 'Temple' }}</div>
+                        @if($temple['subtitle'] ?? null)<div class="topbar-temple-sub">{{ $temple['subtitle'] }}</div>@endif
+                    </div>
+                </div>
                 <div class="sidebar-nav">
+                    <div class="ec-sb-label">Event portal</div>
                     <button type="button" class="sidebar-link" data-pane="pane-dashboard"><i class="bi bi-speedometer2"></i><span>Dashboard</span></button>
                     @if($canAddDonation)
                     <a href="{{ route('admin.events.pos', $event->event_id) }}" class="sidebar-link"><i class="bi bi-lightning-charge-fill"></i><span>POS Mode</span></a>
@@ -654,6 +623,37 @@
             </aside>
 
             <div class="app-main">
+                <header class="console-topbar">
+                    <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Show or hide the menu"><i class="bi bi-list"></i></button>
+                    <div class="topbar-event-title">
+                        <nav class="ec-crumb" aria-label="Breadcrumb"><a href="{{ route($backRoute) }}">{{ $backLabel }}</a><i class="bi bi-chevron-right"></i><span>Event portal</span></nav>
+                        <h1>{{ $event->event_name }}</h1>
+                    </div>
+            <div class="topbar-right">
+                <div class="topbar-clock" id="topbarClock">
+                    <div class="clock-date"><i class="bi bi-calendar3 me-1"></i><span id="clockDate"></span></div>
+                    <div class="clock-time" id="clockTime"></div>
+                </div>
+                <button type="button" class="btn-fullscreen-icon" id="fullscreenBtn" title="Toggle fullscreen"><i class="bi bi-arrows-fullscreen"></i></button>
+                <div class="dropdown">
+                    <button class="admin-pill dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-person-circle"></i><span>{{ \Illuminate\Support\Str::limit(auth()->user()->name ?? 'Admin', 14) }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        @if($switchableEvents->count())
+                        <li><h6 class="dropdown-header">Switch Event</h6></li>
+                        @foreach($switchableEvents as $switchEvent)
+                        <li><a class="dropdown-item" href="{{ route('admin.events.portal', $switchEvent->slug ?? $switchEvent->event_id) }}"><i class="bi bi-arrow-left-right me-2"></i>{{ $switchEvent->event_name }}</a></li>
+                        @endforeach
+                        <li><hr class="dropdown-divider"></li>
+                        @endif
+                        <li><a class="dropdown-item" href="{{ route($backRoute) }}"><i class="bi bi-collection me-2"></i>All Events</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{{ route('logout') }}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+                    </ul>
+                </div>
+            </div>
+                </header>
                 <div class="console-body">
                 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
                 @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
@@ -667,174 +667,289 @@
                 </div>
                 @endif
                 <!-- DASHBOARD -->
-                <div class="console-pane {{ $canAddDonation ? '' : '' }}" id="pane-dashboard">
-                    <div class="page-header">
-                        <div class="page-header-icon"><i class="bi bi-speedometer2"></i></div>
+                @php
+                    // Presentation only: every figure below is derived from data this page
+                    // already loads ($rows, $summary, the trends, $cashPreview).
+                    $ecCur = $temple['currency'] ?? '';
+                    $ecSym = in_array($ecCur, ['AUD', ''], true) ? '$' : $ecCur . ' ';
+                    $ecMoney = fn ($v, $dp = 2) => $ecSym . number_format((float) $v, $dp);
+                    $ecHour = (int) now()->format('G');
+                    $ecGreet = $ecHour < 12 ? 'Good morning' : ($ecHour < 17 ? 'Good afternoon' : 'Good evening');
+                    $ecNameParts = preg_split('/\s+/', trim((string) (auth()->user()->name ?? '')));
+                    $ecGreetName = count($ecNameParts) > 1 ? $ecNameParts[0] . ' ' . mb_strtoupper(mb_substr(end($ecNameParts), 0, 1)) . '.' : ($ecNameParts[0] ?? '');
+                    $ecReceivedOf = fn ($r) => \App\Services\DonationTotals::received($r);
+                    $ecPaidRows = $rows->filter(fn ($r) => \App\Services\DonationTotals::hasReceived($r));
+                    $ecLiveRows = $rows->filter(fn ($r) => !in_array($r->payment_status, ['Cancelled', 'Failed', 'Refunded'], true));
+                    $ecPledged = $ecLiveRows->sum(fn ($r) => (float) $r->amount);
+                    $ecCollectPct = $ecPledged > 0 ? min(100, (int) floor($summary['paid_total'] / $ecPledged * 100)) : 0;
+                    $ecAvgGift = $summary['paid_count'] > 0 ? $summary['paid_total'] / $summary['paid_count'] : 0;
+                    $ecLargest = $ecPaidRows->map($ecReceivedOf)->max() ?? 0;
+                    $ecTodayCount = $ecPaidRows->where('donation_date', now()->toDateString())->count();
+                    $ecThisWeek = (float) ($weeklyTrend->last()['total'] ?? 0);
+                    $ecLastWeek = (float) ($weeklyTrend->slice(-2, 1)->first()['total'] ?? 0);
+                    $ecWeekDelta = $ecLastWeek > 0 ? (int) round(100 * ($ecThisWeek - $ecLastWeek) / $ecLastWeek) : null;
+                    $ecFullyPaid = $ecLiveRows->where('donation_status', 'Completed')->count();
+                    $ecPartPaid = $ecLiveRows->where('donation_status', 'Partially Paid')->count();
+                    $ecNotPaid = $ecLiveRows->filter(fn ($r) => $r->donation_status === 'Pending' && (float) $r->total_paid <= 0)->count();
+                    $ecToConfirm = $rows->flatMap(fn ($r) => $r->payments->where('payment_status', 'Pending'));
+                    $ecOpenPledges = $ecLiveRows->filter(fn ($r) => (float) $r->outstanding_balance > 0 && in_array($r->donation_status, ['Pending', 'Partially Paid'], true));
+                    $ecFailedAttempts = $canEditEvent ? ($eftOrphanRows ?? collect())->filter(function ($o) {
+                        $t = $o->txn;
+                        if (($t->txn_type ?? null) === 'refund') { return false; }
+                        return $o->provider === 'linkly'
+                            ? !in_array($t->status, ['approved', 'initiated', 'in_progress'], true)
+                            : !($t->result_financial_status === 'APPROVED' || in_array($t->status, ['PENDING', 'AWAITING_POS'], true));
+                    })->count() : 0;
+                    $ecTopDonors = $ecPaidRows
+                        ->groupBy(fn ($r) => $r->donation_type === 'devotee' ? 'd' . $r->devotee_id : 'g' . strtolower(trim($r->email ?: $r->mobile ?: $r->display_name)))
+                        ->map(fn ($g) => (object) ['name' => $g->first()->display_name, 'total' => $g->sum($ecReceivedOf), 'count' => $g->count()])
+                        ->sortByDesc('total')->take(5)->values();
+                    $ecTopDonorMax = $ecTopDonors->max('total') ?: 1;
+                    $ecTopMethod = collect($summary['method_totals'])->sortDesc()->keys()->first();
+                    $ecTopMethodShare = $ecTopMethod && $summary['paid_total'] > 0 ? (int) round($summary['method_totals'][$ecTopMethod] / $summary['paid_total'] * 100) : 0;
+                    $ecMethodColour = ['Cash' => 'c5', 'EFT Terminal' => 'c0', 'Bank Transfer' => 'c1', 'Stripe' => 'c3', 'Cheque' => 'c2', 'EFT Manual' => 'c4'];
+                    $ecInitials = function ($name) {
+                        $p = preg_split('/\s+/', trim((string) $name));
+                        return mb_strtoupper(mb_substr($p[0] ?? '?', 0, 1) . (count($p) > 1 ? mb_substr(end($p), 0, 1) : ''));
+                    };
+                    $ecEventDate = $event->event_date && empty($event->date_tbc) ? \Carbon\Carbon::parse($event->event_date) : null;
+                    $ecStatusTone = match ($event->status ?? '') { 'Ongoing' => 'green', 'Upcoming' => 'blue', 'Completed' => 'slate', 'Cancelled' => 'red', default => 'slate' };
+                @endphp
+                <div class="console-pane" id="pane-dashboard">
+                <div class="dash">
+                    <section class="dash-hero">
                         <div>
-                            <h2>Dashboard</h2>
-                            <p>Full donation statistics for {{ $event->event_name }}</p>
+                            <p class="dash-hero__eyebrow"><i class="bi bi-calendar3"></i> {{ now()->format('l j F Y') }}</p>
+                            <h1 class="dash-hero__title">{{ $ecGreet }}{{ $ecGreetName ? ', ' . $ecGreetName : '' }}</h1>
+                            <p class="dash-hero__sub">
+                                Here's how <strong>{{ $event->event_name }}</strong> is going
+                                @if($ecEventDate) · {{ $ecEventDate->format('j M Y') }}@endif
+                                @if($event->status) <span class="dash-badge dash-badge--{{ $ecStatusTone }} ms-1">{{ $event->status }}</span>@endif
+                            </p>
                         </div>
-                    </div>
+                        <div class="ec-hero-actions">
+                            <button type="button" class="dash-refresh" title="Figures are live. Click to refresh." onclick="try { localStorage.setItem('consoleActivePane', 'pane-dashboard'); } catch (e) {} location.reload();">
+                                <i class="bi bi-arrow-clockwise"></i><span>Updated {{ now()->format('g:i a') }}</span>
+                            </button>
+                            @if($canAddDonation)
+                            <a href="{{ route('admin.events.pos', $event->event_id) }}" class="dash-btn"><i class="bi bi-lightning-charge"></i>Open POS</a>
+                            <button type="button" class="dash-btn dash-btn--primary" data-bs-toggle="modal" data-bs-target="#addTransactionModal"><i class="bi bi-plus-lg"></i>Add transaction</button>
+                            @endif
+                        </div>
+                    </section>
 
-                    <div class="row g-3 mb-3">
-                        <div class="col-lg-6">
-                            <div class="card-panel summary-panel h-100">
-                                <h4><i class="bi bi-pie-chart-fill" style="color:var(--gold);"></i>Donation Summary</h4>
-                                <div class="summary-grid">
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-cash-coin"></i>Total Collected</div>
-                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['paid_total'], 2) }}</div>
-                                    </div>
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-people-fill"></i>Total Donors</div>
-                                        <div class="value">{{ $summary['total_donors'] }}</div>
-                                    </div>
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-calendar-check"></i>Today's Collection</div>
-                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['today_total'], 2) }}</div>
-                                    </div>
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-hourglass-split"></i>Pending Transfers</div>
-                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['pending_total'], 2) }}</div>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn-view-pending" data-pane="pane-table">View Pending ({{ $summary['pending_count'] }})</button>
-                            </div>
+                    <section class="dash-kpis" aria-label="Key figures">
+                        <button type="button" class="dash-kpi" data-pane="pane-table">
+                            <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
+                            <span class="dash-kpi__label">Received</span>
+                            <span class="dash-kpi__value {{ $summary['paid_total'] > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $ecMoney($summary['paid_total']) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($summary['paid_count']) }} {{ $summary['paid_count'] === 1 ? 'donation' : 'donations' }}@if($summary['paid_count']) · average {{ $ecMoney($ecAvgGift) }}@endif</span>
+                        </button>
+                        <button type="button" class="dash-kpi" data-pane="pane-table">
+                            <span class="dash-kpi__icon tone-violet"><i class="bi bi-hourglass-split"></i></span>
+                            <span class="dash-kpi__label">Still owed</span>
+                            @if($summary['pending_total'] > 0)
+                                <span class="dash-kpi__value">{{ $ecMoney($summary['pending_total']) }}</span>
+                                <span class="dash-kpi__sub">{{ number_format($summary['pending_count']) }} {{ $summary['pending_count'] === 1 ? 'pledge or pending payment' : 'pledges & pending payments' }}</span>
+                            @else
+                                <span class="dash-kpi__value dash-kpi__value--empty">{{ $ecMoney(0) }}</span>
+                                <span class="dash-kpi__sub">Nothing outstanding</span>
+                            @endif
+                        </button>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-rose"><i class="bi bi-people"></i></span>
+                            <span class="dash-kpi__label">Donors</span>
+                            <span class="dash-kpi__value {{ $summary['total_donors'] ? '' : 'dash-kpi__value--empty' }}">{{ number_format($summary['total_donors']) }}</span>
+                            <span class="dash-kpi__sub">@if($ecLargest > 0)Largest gift {{ $ecMoney($ecLargest) }}@else No gifts received yet @endif</span>
                         </div>
-                        <div class="col-lg-6">
-                            <div class="card-panel recent-mini-card h-100">
-                                @if($canSettleCash)
-                                {{-- Current Settlement — replaces the old "Recent Donations" list here:
-                                     the All Transactions pane already covers "what came in recently" in
-                                     far more detail (filterable, searchable), so the dashboard's second
-                                     card is more useful surfacing the till itself — what's expected,
-                                     what's carried forward, and when it was last counted — with a direct
-                                     way in to actually settle it. --}}
-                                <h4><i class="bi bi-cash-stack" style="color:var(--gold);"></i>Current Settlement</h4>
-                                <div class="summary-grid">
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-box-arrow-in-right"></i>Opening Balance</div>
-                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($cashPreview['opening_balance'], 2) }}</div>
-                                    </div>
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-cash-coin"></i>Cash Received</div>
-                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($cashPreview['cash_received'], 2) }}</div>
-                                    </div>
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-calculator-fill"></i>Expected in Till</div>
-                                        <div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($cashPreview['opening_balance'] + $cashPreview['cash_received'], 2) }}</div>
-                                    </div>
-                                    <div class="summary-tile">
-                                        <div class="label"><i class="bi bi-clock-history"></i>Last Settled</div>
-                                        <div class="value" style="font-size:0.98rem;">{{ $lastSettlementDate ? $lastSettlementDate->format('d M Y') : 'Never yet' }}</div>
-                                    </div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-blue"><i class="bi bi-calendar-check"></i></span>
+                            <span class="dash-kpi__label">Today</span>
+                            <span class="dash-kpi__value {{ $summary['today_total'] > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $ecMoney($summary['today_total']) }}</span>
+                            <span class="dash-kpi__sub">{{ $ecTodayCount }} {{ $ecTodayCount === 1 ? 'gift' : 'gifts' }} today · this week {{ $ecMoney($ecThisWeek, 0) }}</span>
+                        </div>
+                    </section>
+
+                    <section class="dash-grid">
+                        <article class="dash-card dash-span-3">
+                            <header class="dash-card__head">
+                                <div>
+                                    <h2><i class="bi bi-bar-chart-line"></i> Money received</h2>
+                                    <span class="dash-card__hint">Paid donations, including the received part of pledges</span>
                                 </div>
-                                <button type="button" class="btn-view-pending" data-pane="pane-cash-banking"><i class="bi bi-arrow-right-circle me-1"></i>Go to Settlements</button>
-                                @else
-                                <h4><i class="bi bi-clock-history" style="color:var(--gold);"></i>Recent Donations</h4>
-                                <div class="recent-mini-list">
-                                    @forelse($rows->take(8) as $row)
-                                        <div class="recent-mini-item">
-                                            <div class="recent-mini-top">
-                                                <span class="recent-mini-name">{{ $row->display_name }}</span>
-                                                <span class="recent-mini-amount">{{ $temple['currency'] ?? '' }} {{ number_format($row->amount, 2) }}</span>
-                                            </div>
-                                            <div class="recent-mini-bottom">
-                                                <span>{{ date('d M', strtotime($row->donation_date)) }}</span>
-                                                <span class="status-pill status-{{ strtolower($row->payment_status) }}">{{ $row->payment_status === 'Paid' ? 'Completed' : $row->payment_status }}</span>
-                                            </div>
-                                        </div>
-                                    @empty
-                                        <p class="text-muted small mb-0">No donations recorded for this event yet.</p>
-                                    @endforelse
+                                <nav class="dash-seg trend-toggle" aria-label="Group by">
+                                    <button type="button" class="active" id="trendToggleWeekly">Weekly</button>
+                                    <button type="button" id="trendToggleMonthly">Monthly</button>
+                                </nav>
+                            </header>
+                            <div class="trend-chart" id="trendChartWeekly"><div class="dash-chart" style="height:250px"><canvas id="ecTrendWeekly" aria-label="Money received by week"></canvas></div></div>
+                            <div class="trend-chart" id="trendChartMonthly" style="display:none;"><div class="dash-chart" style="height:250px"><canvas id="ecTrendMonthly" aria-label="Money received by month"></canvas></div></div>
+                        </article>
+
+                        <article class="dash-card">
+                            <header class="dash-card__head"><h2><i class="bi bi-bullseye"></i> Pledge collection</h2></header>
+                            @if($ecPledged > 0)
+                                <div class="ec-ring" style="--p: {{ $ecCollectPct }};">
+                                    <div class="ec-ring__inner"><strong>{{ $ecCollectPct }}<small>%</small></strong><span>collected</span></div>
                                 </div>
-                                <button type="button" class="btn-view-all w-100 mt-3 justify-content-center" data-pane="pane-table"><i class="bi bi-list-ul me-1"></i>View All Donations</button>
+                                <p class="ec-ring__caption">{{ $ecMoney($summary['paid_total'], 0) }} of {{ $ecMoney($ecPledged, 0) }} pledged</p>
+                                <ul class="dash-legend ec-legend-1">
+                                    <li><span class="dash-legend__dot" style="background:#16a34a"></span><span class="dash-legend__name">Fully paid</span><span class="dash-legend__val">{{ $ecFullyPaid }}</span></li>
+                                    <li><span class="dash-legend__dot" style="background:#f59e0b"></span><span class="dash-legend__name">Part paid</span><span class="dash-legend__val">{{ $ecPartPaid }}</span></li>
+                                    <li><span class="dash-legend__dot" style="background:#8b5cf6"></span><span class="dash-legend__name">Nothing paid yet</span><span class="dash-legend__val">{{ $ecNotPaid }}</span></li>
+                                </ul>
+                            @else
+                                <p class="dash-empty"><i class="bi bi-inbox"></i> No donations recorded yet.</p>
+                            @endif
+                        </article>
+                    </section>
+
+                    <section class="dash-grid">
+                        <article class="dash-card dash-span-2">
+                            <header class="dash-card__head">
+                                <h2><i class="bi bi-flag"></i> Needs attention</h2>
+                                @php $ecAttnCount = ($ecToConfirm->count() ? 1 : 0) + ($ecOpenPledges->count() ? 1 : 0) + ($ecFailedAttempts ? 1 : 0); @endphp
+                                <span class="dash-card__hint">{{ $ecAttnCount ? $ecAttnCount . ' to look at' : 'Nothing waiting' }}</span>
+                            </header>
+                            @if($ecAttnCount)
+                            <ul class="dash-attn">
+                                @if($ecToConfirm->count())
+                                <li><button type="button" data-pane="pane-table" class="ec-attn-link">
+                                    <span class="dash-attn__icon tone-amber"><i class="bi bi-bank"></i></span>
+                                    <span class="dash-attn__body"><strong>{{ $ecToConfirm->count() }} {{ $ecToConfirm->count() === 1 ? 'payment' : 'payments' }} to confirm</strong><small>{{ $ecMoney($ecToConfirm->sum('amount')) }} in bank transfers or other payments waiting to be checked</small></span>
+                                    <i class="bi bi-chevron-right dash-attn__go"></i>
+                                </button></li>
+                                @endif
+                                @if($ecOpenPledges->count())
+                                <li><button type="button" data-pane="pane-table" class="ec-attn-link">
+                                    <span class="dash-attn__icon tone-violet"><i class="bi bi-journal-bookmark"></i></span>
+                                    <span class="dash-attn__body"><strong>{{ $ecOpenPledges->count() }} {{ $ecOpenPledges->count() === 1 ? 'pledge has' : 'pledges have' }} a balance</strong><small>{{ $ecMoney($ecOpenPledges->sum('outstanding_balance')) }} still to collect</small></span>
+                                    <i class="bi bi-chevron-right dash-attn__go"></i>
+                                </button></li>
+                                @endif
+                                @if($ecFailedAttempts)
+                                <li><button type="button" data-pane="pane-table" class="ec-attn-link">
+                                    <span class="dash-attn__icon tone-red"><i class="bi bi-credit-card-2-front"></i></span>
+                                    <span class="dash-attn__body"><strong>{{ $ecFailedAttempts }} card {{ $ecFailedAttempts === 1 ? 'payment' : 'payments' }} declined or cancelled</strong><small>Check whether the donor paid another way</small></span>
+                                    <i class="bi bi-chevron-right dash-attn__go"></i>
+                                </button></li>
+                                @endif
+                            </ul>
+                            @else
+                            <div class="dash-allclear"><i class="bi bi-check-circle-fill"></i> All clear: no payments to confirm and no pledges with a balance.</div>
+                            @endif
+                        </article>
+
+                        <article class="dash-card dash-span-2 recent-mini-card">
+                            @if($canSettleCash)
+                            {{-- The till for this event: what's expected and when it was last counted. --}}
+                            <header class="dash-card__head">
+                                <h2><i class="bi bi-cash-stack"></i> Current Settlement</h2>
+                                <span class="dash-card__hint">Last settled {{ $lastSettlementDate ? $lastSettlementDate->format('j M Y') : 'never' }}</span>
+                            </header>
+                            <div class="ec-figures">
+                                <div><span>Opening Balance</span><strong>{{ $ecMoney($cashPreview['opening_balance']) }}</strong></div>
+                                <div><span>Cash Received</span><strong>{{ $ecMoney($cashPreview['cash_received']) }}</strong></div>
+                                <div class="is-key"><span>Expected in Till</span><strong>{{ $ecMoney(\App\Services\CashSettlementService::expectedInTill($cashPreview)) }}</strong></div>
+                                <div><span>Last Settled</span><strong>{{ $lastSettlementDate ? $lastSettlementDate->format('d M Y') : 'Never yet' }}</strong></div>
+                            </div>
+                            <button type="button" class="dash-btn ec-card-foot-btn" data-pane="pane-cash-banking">Go to Settlements <i class="bi bi-arrow-right"></i></button>
+                            @else
+                            <header class="dash-card__head"><h2><i class="bi bi-clock-history"></i> Recent Donations</h2></header>
+                            <ul class="dash-activity ec-activity-1">
+                                @forelse($rows->take(6) as $row)
+                                <li>
+                                    <span class="dash-avatar">{{ $ecInitials($row->display_name) }}</span>
+                                    <span class="dash-activity__text"><strong>{{ $row->display_name }}</strong><small>{{ $ecMoney($row->amount) }}</small></span>
+                                    <span class="status-pill status-{{ strtolower($row->payment_status) }}">{{ $row->payment_status === 'Paid' ? 'Completed' : $row->payment_status }}</span>
+                                    <time>{{ date('j M', strtotime($row->donation_date)) }}</time>
+                                </li>
+                                @empty
+                                <li class="dash-empty">No donations recorded for this event yet.</li>
+                                @endforelse
+                            </ul>
+                            <button type="button" class="dash-btn ec-card-foot-btn" data-pane="pane-table">View all donations <i class="bi bi-arrow-right"></i></button>
+                            @endif
+                        </article>
+                    </section>
+
+                    <section class="dash-grid">
+                        <article class="dash-card">
+                            <header class="dash-card__head"><h2><i class="bi bi-tags"></i> By donation type</h2></header>
+                            @php $ecTypeRows = $options->map(fn ($o) => (object) ['label' => $o->label, 'total' => (float) ($summary['option_totals'][$o->id] ?? 0)])->sortByDesc('total')->values(); @endphp
+                            @if($ecTypeRows->sum('total') > 0)
+                            <ul class="dash-bars">
+                                @foreach($ecTypeRows->take(7) as $i => $t)
+                                <li>
+                                    <span class="dash-bars__label" title="{{ $t->label }}">{{ $t->label }}</span>
+                                    <span class="dash-bars__track"><span class="dash-bars__fill c{{ $i % 7 }}" style="width:{{ $summary['paid_total'] > 0 ? min(100, round(100 * $t->total / $summary['paid_total'])) : 0 }}%"></span></span>
+                                    <span class="dash-bars__val">{{ $ecMoney($t->total, 0) }}<small>{{ $summary['paid_total'] > 0 ? round(100 * $t->total / $summary['paid_total']) : 0 }}%</small></span>
+                                </li>
+                                @endforeach
+                            </ul>
+                            @elseif($options->isEmpty())
+                                <p class="dash-empty">No donation types are set up for this event.</p>
+                            @else
+                                <p class="dash-empty">Nothing received yet.</p>
+                            @endif
+                        </article>
+
+                        <article class="dash-card">
+                            <header class="dash-card__head"><h2><i class="bi bi-wallet2"></i> How people paid</h2></header>
+                            @if(collect($summary['method_totals'])->sum() > 0)
+                            <ul class="dash-bars">
+                                @foreach(collect($summary['method_totals'])->sortDesc() as $method => $amt)
+                                <li>
+                                    <span class="dash-bars__label">{{ $method }}</span>
+                                    <span class="dash-bars__track"><span class="dash-bars__fill {{ $ecMethodColour[$method] ?? 'c6' }}" style="width:{{ $summary['paid_total'] > 0 ? min(100, round(100 * $amt / $summary['paid_total'])) : 0 }}%"></span></span>
+                                    <span class="dash-bars__val">{{ $ecMoney($amt, 0) }}<small>{{ $summary['paid_total'] > 0 ? round(100 * $amt / $summary['paid_total']) : 0 }}%</small></span>
+                                </li>
+                                @endforeach
+                            </ul>
+                            @else
+                                <p class="dash-empty">No paid donations recorded yet.</p>
+                            @endif
+                        </article>
+
+                        <article class="dash-card">
+                            <header class="dash-card__head"><h2><i class="bi bi-trophy"></i> Top donors</h2></header>
+                            @if($ecTopDonors->isNotEmpty())
+                            <ul class="dash-bars">
+                                @foreach($ecTopDonors as $i => $d)
+                                <li>
+                                    <span class="dash-bars__label" title="{{ $d->name }}">{{ $d->name }}</span>
+                                    <span class="dash-bars__track"><span class="dash-bars__fill c{{ $i % 7 }}" style="width:{{ round(100 * $d->total / $ecTopDonorMax) }}%"></span></span>
+                                    <span class="dash-bars__val">{{ $ecMoney($d->total, 0) }}@if($d->count > 1)<small>× {{ $d->count }}</small>@endif</span>
+                                </li>
+                                @endforeach
+                            </ul>
+                            @else
+                                <p class="dash-empty">No gifts received yet.</p>
+                            @endif
+                        </article>
+
+                        <article class="dash-card">
+                            <header class="dash-card__head"><h2><i class="bi bi-lightbulb"></i> Insights</h2></header>
+                            <div class="d-flex flex-column gap-2">
+                                @if($ecTopMethod && $ecTopMethodShare >= 40)
+                                <div class="dash-insight"><span class="dash-insight__icon tone-blue"><i class="bi bi-pie-chart"></i></span><span><strong>{{ $ecTopMethod }} leads at {{ $ecTopMethodShare }}%</strong><small>of the money received so far.</small></span></div>
+                                @endif
+                                @if($ecWeekDelta !== null)
+                                <div class="dash-insight"><span class="dash-insight__icon tone-{{ $ecWeekDelta >= 0 ? 'green' : 'amber' }}"><i class="bi bi-graph-{{ $ecWeekDelta >= 0 ? 'up' : 'down' }}-arrow"></i></span><span><strong>{{ $ecWeekDelta >= 0 ? 'Up' : 'Down' }} {{ abs($ecWeekDelta) }}% on last week</strong><small>{{ $ecMoney($ecThisWeek, 0) }} this week, {{ $ecMoney($ecLastWeek, 0) }} last week.</small></span></div>
+                                @endif
+                                @if($summary['paid_count'] > 0)
+                                <div class="dash-insight"><span class="dash-insight__icon tone-teal"><i class="bi bi-gift"></i></span><span><strong>Average gift {{ $ecMoney($ecAvgGift) }}</strong><small>Across {{ number_format($summary['paid_count']) }} paid {{ $summary['paid_count'] === 1 ? 'donation' : 'donations' }}.</small></span></div>
+                                @endif
+                                @if($summary['pending_count'] > 0)
+                                <div class="dash-insight"><span class="dash-insight__icon tone-violet"><i class="bi bi-hourglass-split"></i></span><span><strong>{{ $ecMoney($summary['pending_total'], 0) }} still to come in</strong><small>From {{ $summary['pending_count'] }} {{ $summary['pending_count'] === 1 ? 'pledge or pending payment' : 'pledges and pending payments' }}.</small></span></div>
+                                @endif
+                                @if($summary['donation_count'] === 0)
+                                <p class="dash-empty">Insights appear once donations come in.</p>
                                 @endif
                             </div>
-                        </div>
-                    </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--success);"><i class="bi bi-cash-coin"></i></div><div class="stat-text"><div class="label">Paid Total</div><div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['paid_total'], 2) }}</div></div></div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--warning);"><i class="bi bi-hourglass-split"></i></div><div class="stat-text"><div class="label">Pending Total</div><div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['pending_total'], 2) }}</div></div></div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--maroon);"><i class="bi bi-people-fill"></i></div><div class="stat-text"><div class="label">Total Donors</div><div class="value">{{ $summary['total_donors'] }}</div></div></div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--gold);"><i class="bi bi-receipt"></i></div><div class="stat-text"><div class="label">Total Donations</div><div class="value">{{ $summary['donation_count'] }}</div></div></div>
-                        </div>
-                    </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-12">
-                            <div class="card-panel">
-                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2" style="margin-bottom:14px;">
-                                    <div class="section-title" style="margin:0;"><span class="icon-badge-sm"><i class="bi bi-graph-up-arrow"></i></span>Donation Trend (Paid)</div>
-                                    <div class="trend-toggle">
-                                        <button type="button" class="active" id="trendToggleWeekly">Weekly</button>
-                                        <button type="button" id="trendToggleMonthly">Monthly</button>
-                                    </div>
-                                </div>
-                                @php $maxWeekly = $weeklyTrend->max('total') ?: 1; @endphp
-                                <div class="trend-chart" id="trendChartWeekly">
-                                    @foreach($weeklyTrend as $point)
-                                    <div class="trend-bar-col">
-                                        <div class="trend-bar" style="height: {{ $point['total'] > 0 ? max(6, round($point['total'] / $maxWeekly * 100)) : 2 }}%;" title="{{ $temple['currency'] ?? '' }} {{ number_format($point['total'], 2) }}"></div>
-                                        <div class="trend-bar-label">{{ $point['label'] }}</div>
-                                    </div>
-                                    @endforeach
-                                </div>
-                                @php $maxMonthly = $monthlyTrend->max('total') ?: 1; @endphp
-                                <div class="trend-chart" id="trendChartMonthly" style="display:none;">
-                                    @foreach($monthlyTrend as $point)
-                                    <div class="trend-bar-col">
-                                        <div class="trend-bar" style="height: {{ $point['total'] > 0 ? max(6, round($point['total'] / $maxMonthly * 100)) : 2 }}%;" title="{{ $temple['currency'] ?? '' }} {{ number_format($point['total'], 2) }}"></div>
-                                        <div class="trend-bar-label">{{ $point['label'] }}</div>
-                                    </div>
-                                    @endforeach
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row g-3">
-                        <div class="col-lg-6">
-                            <div class="card-panel h-100">
-                                <div class="section-title" style="margin-top:0;"><span class="icon-badge-sm"><i class="bi bi-tags-fill"></i></span>By Donation Type (Paid)</div>
-                                @forelse($options as $opt)
-                                    @php $amt = $summary['option_totals'][$opt->id] ?? 0; $pct = $summary['paid_total'] > 0 ? min(100, round($amt / $summary['paid_total'] * 100)) : 0; @endphp
-                                    <div class="breakdown-row">
-                                        <div class="breakdown-bar-wrap">
-                                            <div class="breakdown-label"><span>{{ $opt->label }}</span><span>{{ $temple['currency'] ?? '' }} {{ number_format($amt, 2) }}</span></div>
-                                            <div class="breakdown-bar-bg"><div class="breakdown-bar-fill" style="width:{{ $pct }}%;"></div></div>
-                                        </div>
-                                    </div>
-                                @empty
-                                    <p class="text-muted mb-0">No donation types configured for this event.</p>
-                                @endforelse
-                            </div>
-                        </div>
-                        <div class="col-lg-6">
-                            <div class="card-panel h-100">
-                                <div class="section-title" style="margin-top:0;"><span class="icon-badge-sm"><i class="bi bi-credit-card-fill"></i></span>By Payment Method (Paid)</div>
-                                @forelse($summary['method_totals'] as $method => $amt)
-                                    @php $pct = $summary['paid_total'] > 0 ? min(100, round($amt / $summary['paid_total'] * 100)) : 0; @endphp
-                                    <div class="breakdown-row">
-                                        <div class="breakdown-bar-wrap">
-                                            <div class="breakdown-label"><span>{{ $method }}</span><span>{{ $temple['currency'] ?? '' }} {{ number_format($amt, 2) }}</span></div>
-                                            <div class="breakdown-bar-bg"><div class="breakdown-bar-fill" style="width:{{ $pct }}%;"></div></div>
-                                        </div>
-                                    </div>
-                                @empty
-                                    <p class="text-muted mb-0">No paid donations recorded yet.</p>
-                                @endforelse
-                            </div>
-                        </div>
-                    </div>
+                        </article>
+                    </section>
+                </div>
                 </div>
 
                 <!-- ALL TRANSACTIONS (every donation, plus any EFT purchase/refund history that
@@ -849,11 +964,11 @@
                             <p>Every donation and EFT terminal transaction recorded for {{ $event->event_name }}</p>
                         </div>
                         <div class="page-header-actions d-flex gap-2">
+                            <button type="button" class="dash-btn ec-icon-only" title="Refresh" aria-label="Refresh" onclick="try { localStorage.setItem('consoleActivePane', 'pane-table'); } catch (e) {} location.reload();"><i class="bi bi-arrow-clockwise"></i></button>
+                            <a href="{{ route('admin.donations.export', ['event_id' => $event->event_id]) }}" class="dash-btn"><i class="bi bi-file-earmark-excel"></i>Export to Excel</a>
                             @if($canAddDonation)
-                            <button type="button" class="btn-save" data-bs-toggle="modal" data-bs-target="#addTransactionModal"><i class="bi bi-plus-lg me-1"></i>Add New Transaction</button>
+                            <button type="button" class="dash-btn dash-btn--primary" data-bs-toggle="modal" data-bs-target="#addTransactionModal"><i class="bi bi-plus-lg"></i>Add New Transaction</button>
                             @endif
-                            <a href="{{ route('admin.donations.export', ['event_id' => $event->event_id]) }}" class="btn-export"><i class="bi bi-file-earmark-excel-fill"></i>Export to Excel</a>
-                            <button type="button" class="btn-refresh" onclick="try { localStorage.setItem('consoleActivePane', 'pane-table'); } catch (e) {} location.reload();"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
                         </div>
                     </div>
 
@@ -861,43 +976,53 @@
                         $topMethod = collect($summary['method_totals'])->sortDesc()->keys()->first();
                         $topMethodAmt = $topMethod ? $summary['method_totals'][$topMethod] : 0;
                         $topMethodShare = $summary['paid_total'] > 0 ? round($topMethodAmt / $summary['paid_total'] * 100) : 0;
+                        $txSym = in_array($temple['currency'] ?? '', ['AUD', ''], true) ? '$' : ($temple['currency'] . ' ');
                     @endphp
-                    <div class="row g-3 mb-3">
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--success);"><i class="bi bi-cash-coin"></i></div><div class="stat-text"><div class="label">Paid Total</div><div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['paid_total'], 2) }}</div></div></div>
+                    <div class="dash">
+                    <section class="dash-kpis" aria-label="Key figures">
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
+                            <span class="dash-kpi__label">Paid Total</span>
+                            <span class="dash-kpi__value">{{ $txSym }}{{ number_format($summary['paid_total'], 2) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($summary['paid_count']) }} paid {{ $summary['paid_count'] === 1 ? 'donation' : 'donations' }}</span>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--warning);"><i class="bi bi-hourglass-split"></i></div><div class="stat-text"><div class="label">Pending Total</div><div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['pending_total'], 2) }}</div></div></div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-violet"><i class="bi bi-hourglass-split"></i></span>
+                            <span class="dash-kpi__label">Pending Total</span>
+                            <span class="dash-kpi__value {{ $summary['pending_total'] > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $txSym }}{{ number_format($summary['pending_total'], 2) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($summary['pending_count']) }} still owed</span>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--maroon);"><i class="bi bi-people-fill"></i></div><div class="stat-text"><div class="label">Total Donors</div><div class="value">{{ $summary['total_donors'] }}</div></div></div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-rose"><i class="bi bi-people"></i></span>
+                            <span class="dash-kpi__label">Total Donors</span>
+                            <span class="dash-kpi__value">{{ number_format($summary['total_donors']) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($summary['donation_count']) }} {{ $summary['donation_count'] === 1 ? 'donation' : 'donations' }} recorded</span>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-tile"><div class="stat-icon" style="background:var(--gold);"><i class="bi bi-calendar-check"></i></div><div class="stat-text"><div class="label">Today's Collection</div><div class="value">{{ $temple['currency'] ?? '' }} {{ number_format($summary['today_total'], 2) }}</div></div></div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-blue"><i class="bi bi-calendar-check"></i></span>
+                            <span class="dash-kpi__label">Today's Collection</span>
+                            <span class="dash-kpi__value {{ $summary['today_total'] > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $txSym }}{{ number_format($summary['today_total'], 2) }}</span>
+                            <span class="dash-kpi__sub">{{ now()->format('l j M') }}</span>
                         </div>
-                    </div>
+                    </section>
 
-                    @if($summary['donation_count'] > 0)
-                    <div class="row g-2 mb-3">
+                    @if($summary['donation_count'] > 0 && (($topMethod && $topMethodShare >= 40) || $summary['pending_count'] > 0))
+                    <section class="dash-insights" aria-label="Highlights">
                         @if($topMethod && $topMethodShare >= 40)
-                        <div class="col-md-6">
-                            <div class="card-panel py-2 px-3 d-flex align-items-center gap-2" style="border-left:4px solid var(--gold);">
-                                <i class="bi bi-pie-chart-fill" style="color:var(--gold); font-size:1.1rem;"></i>
-                                <span class="small">{{ $topMethod }} leads at <strong>{{ $topMethodShare }}%</strong> of collected funds.</span>
-                            </div>
+                        <div class="dash-insight">
+                            <span class="dash-insight__icon tone-blue"><i class="bi bi-pie-chart"></i></span>
+                            <span><strong>{{ $topMethod }} leads at {{ $topMethodShare }}%</strong><small>of collected funds.</small></span>
                         </div>
                         @endif
                         @if($summary['pending_count'] > 0)
-                        <div class="col-md-6">
-                            <div class="card-panel py-2 px-3 d-flex align-items-center gap-2" style="border-left:4px solid var(--warning);">
-                                <i class="bi bi-hourglass-split" style="color:var(--warning); font-size:1.1rem;"></i>
-                                <span class="small"><strong>{{ $summary['pending_count'] }}</strong> transaction{{ $summary['pending_count'] === 1 ? '' : 's' }} ({{ $temple['currency'] ?? '' }} {{ number_format($summary['pending_total'], 2) }}) still awaiting confirmation.</span>
-                            </div>
+                        <div class="dash-insight">
+                            <span class="dash-insight__icon tone-amber"><i class="bi bi-hourglass-split"></i></span>
+                            <span><strong>{{ $summary['pending_count'] }} transaction{{ $summary['pending_count'] === 1 ? '' : 's' }} still awaiting confirmation</strong><small>{{ $txSym }}{{ number_format($summary['pending_total'], 2) }} outstanding.</small></span>
                         </div>
                         @endif
-                    </div>
+                    </section>
                     @endif
-
+                    </div>
                     @php
                         // Pills are built from whatever statuses actually appear on screen —
                         // real donation rows AND the EFT "orphan" rows below (declined/
@@ -945,13 +1070,16 @@
                         $paymentDistinctMethods = $allPayments->pluck('payment_method')->filter()->unique()->sort()->values();
                         $paymentDistinctStatuses = $allPayments->pluck('payment_status')->filter()->unique()->sort()->values();
                     @endphp
-                    <div class="donations-view-toggle trend-toggle" style="margin-bottom:14px;">
-                        <button type="button" class="active" id="viewTogglePledges">Pledges</button>
-                        <button type="button" id="viewTogglePayments">Payments</button>
-                    </div>
+                    <nav class="adm-tabs ec-view-tabs donations-view-toggle" role="tablist" aria-label="Transaction views">
+                        <button type="button" class="active" id="viewTogglePledges" role="tab"><i class="bi bi-journal-text"></i>Pledges <span class="adm-tabs__count">{{ number_format($rows->count() + ($canEditEvent ? ($eftOrphanRows ?? collect())->count() : 0)) }}</span></button>
+                        <button type="button" id="viewTogglePayments" role="tab"><i class="bi bi-cash-stack"></i>Payments <span class="adm-tabs__count">{{ number_format($allPayments->count()) }}</span></button>
+                    </nav>
                     <div id="pledgesView">
-                    <div class="card-panel donations-filter-card">
-                        <button type="button" class="donations-filter-clear-x" id="donationsFilterClear" title="Clear all filters"><i class="bi bi-x-lg"></i></button>
+                    <div class="card-panel donations-filter-card ec-filters">
+                        <div class="ec-filters__head">
+                            <span class="ec-filters__title"><i class="bi bi-funnel"></i> Filters</span>
+                            <button type="button" class="donations-filter-clear-x" id="donationsFilterClear" title="Clear all filters"><i class="bi bi-x-circle"></i><span>Clear filters</span></button>
+                        </div>
                         <div class="donations-pill-groups">
                             <div class="donations-pill-group">
                                 <span class="donations-pill-group-label">Status</span>
@@ -1004,6 +1132,7 @@
                             @endif
                         </div>
                         <div class="donations-filter-row donations-filter-row-combined">
+                            <span class="donations-pill-group-label">Date</span>
                             <div class="donations-filter-pills" id="donationsQuickFilters">
                                 <button type="button" class="active" data-range="all">All Time</button>
                                 <button type="button" data-range="today">Today</button>
@@ -1011,33 +1140,38 @@
                                 <button type="button" data-range="month">This Month</button>
                                 <button type="button" data-range="last_month">Last Month</button>
                             </div>
+                            <div class="ec-daterange">
                             <input type="date" class="donations-date-input" id="donationsDateFrom">
                             <span class="text-muted small">to</span>
                             <input type="date" class="donations-date-input" id="donationsDateTo">
-                            <div class="donations-search-wrap donations-search-wrap-compact">
-                                <i class="bi bi-search"></i>
-                                <input type="text" id="donationsSearchInput" placeholder="Search by name...">
                             </div>
                         </div>
-                        <div class="donations-filter-summary">
-                            <span id="donationsFilterCount"></span>
-                            <span class="donations-filter-total" id="donationsFilterTotal"></span>
-                        </div>
                     </div>
-                    <div class="card-panel" style="padding:0;">
-                        <div class="table-scroll-wrap" style="max-height: calc(100vh - 220px);">
+                    <div class="card-panel ec-table-card" style="padding:0;">
+                        <div class="ec-dt-top">
+                            <div class="ec-dt-meta">
+                                <label class="ec-dt-length">Show
+                                    <select data-ec-page-size="donationsTable" aria-label="Rows per page"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="0">All</option></select>
+                                </label>
+                                <span class="ec-dt-info" id="donationsFilterCount"></span>
+                                <span class="donations-filter-total" id="donationsFilterTotal"></span>
+                            </div>
+                            <div class="donations-search-wrap donations-search-wrap-compact">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="donationsSearchInput" placeholder="Search name, email or mobile…" aria-label="Search">
+                            </div>
+                        </div>
+                        <div class="table-scroll-wrap">
                         <table class="console-table" id="donationsTable">
                             <thead>
                                 <tr>
                                     <th class="sortable" data-sort="donationId">Donation ID<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th class="sortable" data-sort="timestamp">Date &amp; Time<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th class="sortable" data-sort="name">Donor Name<i class="bi bi-arrow-down-up sort-icon"></i></th>
-                                    <th>Contact</th>
                                     <th class="col-amount sortable" data-sort="amount">Pledged<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th class="col-amount">Paid</th>
                                     <th class="col-amount">Outstanding</th>
                                     <th class="sortable" data-sort="payment">Payment Method<i class="bi bi-arrow-down-up sort-icon"></i></th>
-                                    <th>Transaction ID</th>
                                     <th class="sortable" data-sort="status">Status<i class="bi bi-arrow-down-up sort-icon"></i></th>
                                     <th>Settlement</th>
                                     <th class="text-end">Actions</th>
@@ -1082,26 +1216,30 @@
                                          uneditable moment the record was actually saved — shown underneath so both
                                          stay visible rather than one silently standing in for the other. --}}
                                     <td>{{ date('d M Y', strtotime($row->donation_date)) }}<div class="text-muted small">Recorded {{ date('d M Y, g:i A', strtotime($row->created_at)) }}</div></td>
-                                    <td class="col-name">{{ $row->display_name }}</td>
-                                    <td class="col-contact">
-                                        @if($row->mobile)<div>{{ $row->mobile }}</div>@endif
-                                        @if($row->email)<div class="text-muted contact-email" title="{{ $row->email }}">{{ $row->email }}</div>@endif
-                                        @if(!$row->mobile && !$row->email)—@endif
+                                    {{-- Donor with their contact details underneath, and the payment
+                                         method with its transaction reference underneath: two cells
+                                         instead of four, so the whole row fits without scrolling. --}}
+                                    <td class="col-name col-contact">
+                                        <span class="ec-cell-main">{{ $row->display_name }}</span>
+                                        @if($row->mobile)<span class="ec-cell-sub">{{ $row->mobile }}</span>@endif
+                                        @if($row->email)<span class="ec-cell-sub contact-email" title="{{ $row->email }}">{{ $row->email }}</span>@endif
                                     </td>
                                     <td class="col-amount total">{{ number_format($row->amount, 2) }}</td>
                                     <td class="col-amount text-success">{{ number_format($row->total_paid, 2) }}</td>
                                     <td class="col-amount{{ $row->outstanding_balance > 0 ? ' text-warning' : '' }}">{{ number_format($row->outstanding_balance, 2) }}</td>
-                                    <td>{{ $row->payment_method ?? '—' }}</td>
-                                    <td class="col-txn" title="{{ $row->transaction_id }}">{{ $row->transaction_id ?: '—' }}</td>
+                                    <td class="col-txn-wrap">
+                                        <span class="ec-cell-main">{{ $row->payment_method ?? '—' }}</span>
+                                        @if($row->transaction_id)<span class="ec-cell-sub col-txn" title="Transaction ID: {{ $row->transaction_id }}">{{ $row->transaction_id }}</span>@endif
+                                    </td>
                                     <td><span class="status-pill status-{{ strtolower($row->payment_status) }}">{{ $row->payment_status === 'Paid' ? 'Completed' : $row->payment_status }}</span></td>
-                                    <td><span class="settlement-badge{{ $row->settlement_id ? '' : ' current' }}">{{ $row->_settlementLabel ?? 'Current (Unsettled)' }}</span></td>
+                                    <td><span class="settlement-badge{{ $row->settlement_id ? '' : ' current' }}" title="{{ $row->_settlementLabel ? 'Settled in ' . $row->_settlementLabel : 'Current (Unsettled)' }}">{{ $row->_settlementLabel ?? 'Unsettled' }}</span></td>
                                     <td class="text-end" onclick="event.stopPropagation();">
-                                        <button type="button" class="btn-view-donation" data-bs-toggle="modal" data-bs-target="#{{ $rowModalId }}"><i class="bi bi-eye"></i> View</button>
+                                        <button type="button" class="btn-view-donation" data-bs-toggle="modal" data-bs-target="#{{ $rowModalId }}"><i class="bi bi-eye"></i><span class="visually-hidden">View</span></button>
                                     </td>
                                 </tr>
                                 @empty
                                 @if(($eftOrphanRows ?? collect())->isEmpty())
-                                <tr><td colspan="12" class="text-center text-muted py-5">No transactions recorded for this event yet.</td></tr>
+                                <tr><td colspan="10" class="text-center text-muted py-5">No transactions recorded for this event yet.</td></tr>
                                 @endif
                                 @endforelse
                                 @if($canEditEvent)
@@ -1145,29 +1283,32 @@
                                     class="donations-row-clickable" data-bs-toggle="modal" data-bs-target="#{{ $orphanModalId }}">
                                     <td class="text-muted">—</td>
                                     <td>{{ $ot->created_at->format('d M Y') }}<div class="text-muted small">{{ $ot->created_at->format('g:i A') }}</div></td>
-                                    <td class="col-name">{{ $oDonorName ?: '—' }} <span class="text-muted small text-capitalize">({{ $oIsRefund ? 'Refund' : 'Attempt' }})</span></td>
-                                    <td class="col-contact">
-                                        @if($oMobile)<div>{{ $oMobile }}</div>@endif
-                                        @if($oEmail)<div class="text-muted contact-email" title="{{ $oEmail }}">{{ $oEmail }}</div>@endif
-                                        @if(!$oMobile && !$oEmail)—@endif
+                                    <td class="col-name col-contact">
+                                        <span class="ec-cell-main">{{ $oDonorName ?: '—' }} <span class="text-muted small text-capitalize">({{ $oIsRefund ? 'Refund' : 'Attempt' }})</span></span>
+                                        @if($oMobile)<span class="ec-cell-sub">{{ $oMobile }}</span>@endif
+                                        @if($oEmail)<span class="ec-cell-sub contact-email" title="{{ $oEmail }}">{{ $oEmail }}</span>@endif
                                     </td>
                                     <td class="col-amount total">{{ $ot->amount !== null ? number_format($ot->amount, 2) : '—' }}</td>
                                     <td class="col-amount text-muted">—</td>
                                     <td class="col-amount text-muted">—</td>
-                                    <td>EFT Terminal<div class="text-muted small">{{ $oProvider }}@if($oTerminalLabel) · {{ $oTerminalLabel }}@endif</div></td>
-                                    <td class="col-txn" title="{{ $oRef }}">{{ $oRef ?: '—' }}</td>
+                                    <td class="col-txn-wrap">
+                                        <span class="ec-cell-main">EFT Terminal</span>
+                                        <span class="ec-cell-sub">{{ $oProvider }}@if($oTerminalLabel) · {{ $oTerminalLabel }}@endif</span>
+                                        @if($oRef)<span class="ec-cell-sub col-txn" title="Transaction ID: {{ $oRef }}">{{ $oRef }}</span>@endif
+                                    </td>
                                     <td><span class="status-pill status-{{ $oPillClass }}">{{ $oIsRefund ? 'Refunded' : ucfirst(strtolower($oStatusWord)) }}</span></td>
-                                    <td><span class="settlement-badge current">Current (Unsettled)</span></td>
+                                    <td><span class="settlement-badge current" title="Current (Unsettled)">Unsettled</span></td>
                                     <td class="text-end" onclick="event.stopPropagation();">
-                                        <button type="button" class="btn-view-donation" data-bs-toggle="modal" data-bs-target="#{{ $orphanModalId }}"><i class="bi bi-eye"></i> View</button>
+                                        <button type="button" class="btn-view-donation" data-bs-toggle="modal" data-bs-target="#{{ $orphanModalId }}"><i class="bi bi-eye"></i><span class="visually-hidden">View</span></button>
                                     </td>
                                 </tr>
                                 @endforeach
                                 @endif
-                                <tr id="donationsNoMatchRow" style="display:none;"><td colspan="12" class="text-center text-muted py-5">No transactions match your search/filter.</td></tr>
+                                <tr id="donationsNoMatchRow" style="display:none;"><td colspan="10" class="text-center text-muted py-5">No transactions match your search/filter.</td></tr>
                             </tbody>
                         </table>
                         </div>
+                        <div class="ec-dt-bottom" data-ec-pager="donationsTable" hidden></div>
                     </div>
                     </div><!-- /pledgesView -->
 
@@ -1177,8 +1318,11 @@
                          real per-method breakdown once it's been paid off in more than one
                          installment, so this is the only place that breakdown is visible. --}}
                     <div id="paymentsView" style="display:none;">
-                    <div class="card-panel donations-filter-card">
-                        <button type="button" class="donations-filter-clear-x" id="paymentsFilterClear" title="Clear all filters"><i class="bi bi-x-lg"></i></button>
+                    <div class="card-panel donations-filter-card ec-filters">
+                        <div class="ec-filters__head">
+                            <span class="ec-filters__title"><i class="bi bi-funnel"></i> Filters</span>
+                            <button type="button" class="donations-filter-clear-x" id="paymentsFilterClear" title="Clear all filters"><i class="bi bi-x-circle"></i><span>Clear filters</span></button>
+                        </div>
                         <div class="donations-pill-groups">
                             <div class="donations-pill-group">
                                 <span class="donations-pill-group-label">Status</span>
@@ -1201,6 +1345,7 @@
                             </div>
                         </div>
                         <div class="donations-filter-row donations-filter-row-combined">
+                            <span class="donations-pill-group-label">Date</span>
                             <div class="donations-filter-pills" id="paymentsQuickFilters">
                                 <button type="button" class="active" data-range="all">All Time</button>
                                 <button type="button" data-range="today">Today</button>
@@ -1208,21 +1353,28 @@
                                 <button type="button" data-range="month">This Month</button>
                                 <button type="button" data-range="last_month">Last Month</button>
                             </div>
+                            <div class="ec-daterange">
                             <input type="date" class="donations-date-input" id="paymentsDateFrom">
                             <span class="text-muted small">to</span>
                             <input type="date" class="donations-date-input" id="paymentsDateTo">
-                            <div class="donations-search-wrap donations-search-wrap-compact">
-                                <i class="bi bi-search"></i>
-                                <input type="text" id="paymentsSearchInput" placeholder="Search by name or reference...">
                             </div>
                         </div>
-                        <div class="donations-filter-summary">
-                            <span id="paymentsFilterCount"></span>
-                            <span class="donations-filter-total" id="paymentsFilterTotal"></span>
-                        </div>
                     </div>
-                    <div class="card-panel" style="padding:0;">
-                        <div class="table-scroll-wrap" style="max-height: calc(100vh - 220px);">
+                    <div class="card-panel ec-table-card" style="padding:0;">
+                        <div class="ec-dt-top">
+                            <div class="ec-dt-meta">
+                                <label class="ec-dt-length">Show
+                                    <select data-ec-page-size="paymentsTable" aria-label="Rows per page"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="0">All</option></select>
+                                </label>
+                                <span class="ec-dt-info" id="paymentsFilterCount"></span>
+                                <span class="donations-filter-total" id="paymentsFilterTotal"></span>
+                            </div>
+                            <div class="donations-search-wrap donations-search-wrap-compact">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="paymentsSearchInput" placeholder="Search name or reference…" aria-label="Search">
+                            </div>
+                        </div>
+                        <div class="table-scroll-wrap">
                         <table class="console-table" id="paymentsTable">
                             <thead>
                                 <tr>
@@ -1250,6 +1402,10 @@
                                     <td><span class="status-pill status-{{ strtolower($p->payment_status) }}">{{ $p->payment_status }}</span></td>
                                     <td class="text-end">
                                         @if($canEditDonation && $p->payment_status === 'Pending')
+                                        <form action="{{ route('admin.donations.cancelPendingPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this pending payment? Use this when the money will not arrive this way, for example the donor paid by another method.')">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:0.72rem;" title="This payment will not arrive: cancel it">Cancel</button>
+                                        </form>
                                         <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm this payment was received?')">
                                             @csrf
                                             <button type="submit" class="btn-action-approve" style="padding:4px 10px; font-size:0.72rem;" title="Confirm this payment was received">
@@ -1266,6 +1422,7 @@
                             </tbody>
                         </table>
                         </div>
+                        <div class="ec-dt-bottom" data-ec-pager="paymentsTable" hidden></div>
                     </div>
                     </div><!-- /paymentsView -->
                 </div>
@@ -1348,6 +1505,10 @@
                                                              Pending at once (approveGuestDonation()/approveDevoteeDonation()'s
                                                              own "Confirm & Send Receipt" button only handles exactly one). --}}
                                                         @if($canEditDonation && $p->payment_status === 'Pending')
+                                                        <form action="{{ route('admin.donations.cancelPendingPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this pending payment? Use this when the money will not arrive this way, for example the donor paid by another method.')">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:0.72rem;" title="This payment will not arrive: cancel it">Cancel</button>
+                                                        </form>
                                                         <form action="{{ route('admin.donations.confirmPayment', $p->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm this payment was received?')">
                                                             @csrf
                                                             <button type="submit" class="btn-action-approve" style="padding:4px 10px; font-size:0.72rem;" title="Confirm this payment was received">
@@ -1781,7 +1942,7 @@
                                             </div>
                                             <div id="settingsPaymentMethodsList" style="{{ $eventMethodsOverride === null ? 'display:none;' : '' }}">
                                                 <div class="d-flex flex-wrap gap-3">
-                                                    @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $method)
+                                                    @foreach(\App\Services\PaymentMethods::enabled() as $method)
                                                     <div class="form-check">
                                                         <input type="checkbox" name="enabled_payment_methods[]" value="{{ $method }}" class="form-check-input" id="settingsMethod{{ strtolower(str_replace(' ', '', $method)) }}"
                                                             {{ in_array($method, $eventMethodsOverride ?? $globalPaymentMethods, true) ? 'checked' : '' }}>
@@ -1789,6 +1950,23 @@
                                                     </div>
                                                     @endforeach
                                                 </div>
+                                            </div>
+                                        </div>
+                                        <div class="settings-section">
+                                            <h5><i class="bi bi-display"></i>Donation Counter</h5>
+                                            <p class="text-muted small mb-3">The colour scheme of this event's counter screen (Open POS).</p>
+                                            @php $posThemeNow = $event->pos_theme ?: 'maroon'; @endphp
+                                            <div class="ec-theme-choices" role="radiogroup" aria-label="Counter colour scheme">
+                                                <label class="ec-theme-choice">
+                                                    <input type="radio" name="pos_theme" value="maroon" {{ $posThemeNow === 'maroon' ? 'checked' : '' }}>
+                                                    <span class="ec-theme-choice__swatch" style="background:linear-gradient(135deg,#6B0F1A 0 60%,#C9952E 60%);"></span>
+                                                    <span><strong>Temple maroon</strong><small>Maroon and gold (default)</small></span>
+                                                </label>
+                                                <label class="ec-theme-choice">
+                                                    <input type="radio" name="pos_theme" value="navy" {{ $posThemeNow === 'navy' ? 'checked' : '' }}>
+                                                    <span class="ec-theme-choice__swatch" style="background:linear-gradient(135deg,#0F1F3D 0 60%,#2563EB 60%);"></span>
+                                                    <span><strong>Navy and blue</strong><small>Same as the tickets counter</small></span>
+                                                </label>
                                             </div>
                                         </div>
                                     </div>
@@ -2285,7 +2463,7 @@
                                         {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
                                              picking any real option here is required unless Payment Status stays Pledge. --}}
                                         <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
-                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $mode)
+                                        @foreach(\App\Services\PaymentMethods::options($row->payment_method, true) as $mode)
                                             <option value="{{ $mode }}" {{ $row->payment_method === $mode ? 'selected' : '' }}>{{ $mode }}</option>
                                         @endforeach
                                     </select>
@@ -2398,7 +2576,7 @@
                                         {{-- Blank only ever pre-selected for a Pledge still awaiting a method —
                                              picking any real option here is required unless Payment Status stays Pledge. --}}
                                         <option value="" {{ $row->payment_method === null ? 'selected' : '' }}>Not selected (Pledge)</option>
-                                        @foreach(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'] as $method)
+                                        @foreach(\App\Services\PaymentMethods::guestOptions($row->payment_method, true) as $method)
                                             <option value="{{ $method }}" {{ $row->payment_method === $method ? 'selected' : '' }}>{{ $method }}</option>
                                         @endforeach
                                     </select>
@@ -2454,7 +2632,7 @@
                                     <label class="form-label fw-semibold">Payment Method</label>
                                     {{-- EFT Terminal excluded — see addGuestPayment()'s own docblock. --}}
                                     <select name="payment_method" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Manual', 'Stripe'] as $mode)
+                                        @foreach(\App\Services\PaymentMethods::options(null, true, ['EFT Terminal']) as $mode)
                                             <option value="{{ $mode }}">{{ $mode }}</option>
                                         @endforeach
                                     </select>
@@ -2507,7 +2685,7 @@
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Payment Method</label>
                                     <select name="payment_method" class="form-select rounded-3" required>
-                                        @foreach(['Cash', 'Bank', 'EFT Manual', 'Stripe'] as $method)
+                                        @foreach(\App\Services\PaymentMethods::guestOptions(null, true, ['EFT Terminal']) as $method)
                                             <option value="{{ $method }}">{{ $method }}</option>
                                         @endforeach
                                     </select>
@@ -2807,7 +2985,7 @@
                 if (countEl) { countEl.textContent = rows.length ? (visible + ' of ' + rows.length + ' payments shown') : ''; }
                 if (totalEl) {
                     totalEl.innerHTML = rows.length
-                        ? 'Filtered Total: <span class="amt">' + paymentsCurrency + ' ' + totalAmount.toFixed(2) + '</span>'
+                        ? 'Filtered Total: <span class="amt">' + ((paymentsCurrency === 'AUD' || paymentsCurrency === '') ? '$' : paymentsCurrency + ' ') + totalAmount.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>'
                         : '';
                 }
             }
@@ -2973,7 +3151,7 @@
                 if (countEl) { countEl.textContent = rows.length ? (visible + ' of ' + rows.length + ' donations shown') : ''; }
                 if (totalEl) {
                     totalEl.innerHTML = rows.length
-                        ? 'Filtered Total: <span class="amt">' + donationsCurrency + ' ' + totalAmount.toFixed(2) + '</span>'
+                        ? 'Filtered Total: <span class="amt">' + ((donationsCurrency === 'AUD' || donationsCurrency === '') ? '$' : donationsCurrency + ' ') + totalAmount.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>'
                         : '';
                 }
             }
@@ -3064,6 +3242,9 @@
                         syncAllPill(g);
                     });
                     if (settlementSelect) { settlementSelect.value = ''; }
+                    // Only All Time stays lit — the period picked before (This Month etc.)
+                    // used to stay highlighted alongside it.
+                    pills.forEach(function (b) { b.classList.remove('active'); });
                     const allPill = pillsWrap.querySelector('[data-range="all"]');
                     if (allPill) { allPill.classList.add('active'); }
                     setQuickRange('all');
@@ -3791,5 +3972,110 @@
         });
         @endif
     </script>
+    <script src="{{ asset('vendor/chartjs/chart.min.js') }}"></script>
+    <script type="application/json" id="ecTrendData">{!! json_encode([
+        'weekly' => ['labels' => $weeklyTrend->pluck('label')->values(), 'values' => $weeklyTrend->pluck('total')->map(fn ($v) => round((float) $v, 2))->values()],
+        'monthly' => ['labels' => $monthlyTrend->pluck('label')->values(), 'values' => $monthlyTrend->pluck('total')->map(fn ($v) => round((float) $v, 2))->values()],
+        'currency' => in_array($temple['currency'] ?? '', ['AUD', ''], true) ? '$' : (($temple['currency'] ?? '') . ' '),
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+    <script>
+        // Dashboard: money received by week / month (the Weekly/Monthly toggle above just
+        // shows one wrapper or the other).
+        (function () {
+            if (typeof Chart === 'undefined') { return; }
+            const data = JSON.parse(document.getElementById('ecTrendData').textContent);
+            Chart.defaults.font.family = "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
+            Chart.defaults.color = '#64748b';
+            const fmt = function (v) { return data.currency + Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 }); };
+            function draw(id, series) {
+                const canvas = document.getElementById(id);
+                if (!canvas) { return; }
+                new Chart(canvas, {
+                    type: 'bar',
+                    data: { labels: series.labels, datasets: [{ label: 'Received', data: series.values, backgroundColor: '#2563eb', hoverBackgroundColor: '#1d4ed8', borderRadius: 4, borderSkipped: false, maxBarThickness: 38 }] },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (i) { return ' ' + fmt(i.parsed.y); } } } },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 12 } },
+                            y: { beginAtZero: true, grid: { color: '#eef2f6' }, border: { display: false }, ticks: { callback: fmt, maxTicksLimit: 5 } },
+                        },
+                    },
+                });
+            }
+            draw('ecTrendWeekly', data.weekly);
+            draw('ecTrendMonthly', data.monthly);
+        })();
+
+        // All Transactions: pages of rows for the Pledges and Payments tables. The existing
+        // search / filter / sort code shows or hides rows (style.display) and re-orders them;
+        // this only splits whatever is currently shown into pages, so it never changes what
+        // the filters match, the counts or the filtered total.
+        (function () {
+            function setupPager(tableId, rowSelector, noun) {
+                const table = document.getElementById(tableId);
+                const bar = document.querySelector('[data-ec-pager="' + tableId + '"]');
+                const sizeSelect = document.querySelector('[data-ec-page-size="' + tableId + '"]');
+                if (!table || !bar) { return; }
+                const tbody = table.tBodies[0];
+                let page = 1;
+
+                function perPage() {
+                    const v = parseInt(sizeSelect ? sizeSelect.value : '50', 10);
+                    return v > 0 ? v : Infinity;
+                }
+                function pageButton(label, target, opts) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = label;
+                    if (opts && opts.active) { b.className = 'is-active'; b.setAttribute('aria-current', 'page'); }
+                    if (opts && opts.disabled) { b.disabled = true; }
+                    if (opts && opts.aria) { b.setAttribute('aria-label', opts.aria); }
+                    b.addEventListener('click', function () { page = target; render(); table.closest('.ec-table-card').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+                    return b;
+                }
+                function render() {
+                    const all = Array.from(tbody.querySelectorAll(rowSelector));
+                    const shown = all.filter(function (r) { return r.style.display !== 'none'; });
+                    const per = perPage();
+                    const pages = per === Infinity ? 1 : Math.max(1, Math.ceil(shown.length / per));
+                    if (page > pages) { page = pages; }
+                    const start = per === Infinity ? 0 : (page - 1) * per;
+                    const end = per === Infinity ? shown.length : start + per;
+                    all.forEach(function (r) { r.classList.remove('ec-off-page'); });
+                    shown.forEach(function (r, i) { if (i < start || i >= end) { r.classList.add('ec-off-page'); } });
+
+                    bar.innerHTML = '';
+                    if (pages <= 1) { bar.hidden = true; return; }
+                    bar.hidden = false;
+                    const info = document.createElement('span');
+                    info.textContent = (start + 1) + '–' + Math.min(end, shown.length) + ' of ' + shown.length + ' ' + noun;
+                    const nav = document.createElement('div');
+                    nav.className = 'ec-pages';
+                    nav.appendChild(pageButton('‹', page - 1, { disabled: page === 1, aria: 'Previous page' }));
+                    const want = new Set([1, pages, page - 1, page, page + 1]);
+                    let last = 0;
+                    for (let p = 1; p <= pages; p++) {
+                        if (!want.has(p)) { continue; }
+                        if (p - last > 1) { const gap = document.createElement('span'); gap.className = 'ec-gap'; gap.textContent = '…'; nav.appendChild(gap); }
+                        nav.appendChild(pageButton(String(p), p, { active: p === page }));
+                        last = p;
+                    }
+                    nav.appendChild(pageButton('›', page + 1, { disabled: page === pages, aria: 'Next page' }));
+                    bar.appendChild(info);
+                    bar.appendChild(nav);
+                }
+
+                // A filter or sort change (rows shown/hidden or re-ordered) starts again at page 1.
+                new MutationObserver(function () { page = 1; render(); })
+                    .observe(tbody, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+                if (sizeSelect) { sizeSelect.addEventListener('change', function () { page = 1; render(); }); }
+                render();
+            }
+            setupPager('donationsTable', 'tr[data-donation-date]', 'transactions');
+            setupPager('paymentsTable', 'tr[data-payment-date]', 'payments');
+        })();
+    </script>
+@include('partials.session-timeout')
 </body>
 </html>

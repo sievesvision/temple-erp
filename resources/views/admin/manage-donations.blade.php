@@ -1,15 +1,15 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Manage Donations')
+@section('title', 'Donations')
 
 @section('page-css')
 <style>
     .page-header {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 24px 32px;
         margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         display: flex;
         justify-content: space-between;
@@ -20,24 +20,24 @@
     .page-header h1 {
         font-weight: 700;
         font-size: 1.8rem;
-        color: #2d1f0e;
+        color: #0f172a;
         margin: 0;
     }
     .page-header h1 i {
-        color: #b8863a;
+        color: #2563eb;
         margin-right: 12px;
     }
     .page-header .subtitle {
-        color: #7b6b5a;
+        color: #475569;
         font-size: 0.95rem;
         margin-top: 4px;
     }
     .btn-add {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border: none;
         padding: 12px 24px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         transition: all 0.3s;
         display: inline-flex;
@@ -47,15 +47,15 @@
     }
     .btn-add:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(184, 134, 58, 0.3);
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3);
         color: white;
     }
     .stat-card {
         background: white;
-        border-radius: 24px;
+        border-radius: 12px;
         padding: 22px 24px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.02);
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border: 1px solid rgba(37, 99, 235, 0.06);
         transition: transform 0.15s, box-shadow 0.2s;
         height: 100%;
         display: flex;
@@ -64,26 +64,26 @@
     }
     .stat-card:hover {
         transform: translateY(-2px);
-        box-shadow: 0 16px 32px rgba(184, 134, 58, 0.08);
+        box-shadow: 0 16px 32px rgba(37, 99, 235, 0.08);
     }
     .stat-card .stat-label {
         font-size: 0.85rem;
         text-transform: uppercase;
         letter-spacing: 0.3px;
-        color: #7b6b5a;
+        color: #475569;
         font-weight: 600;
     }
     .stat-card .stat-number {
         font-size: 2.2rem;
         font-weight: 700;
-        color: #1e1e2a;
+        color: #0f172a;
         letter-spacing: -0.5px;
         margin: 4px 0 0 0;
     }
     .stat-icon {
         width: 52px;
         height: 52px;
-        border-radius: 18px;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -91,7 +91,7 @@
         color: white;
     }
     .stat-icon.gold {
-        background: #b8863a;
+        background: #2563eb;
     }
     .stat-icon.blue {
         background: #2a6fdb;
@@ -104,57 +104,57 @@
     }
     .table-card {
         background: white;
-        border-radius: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06);
+        border-radius: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02);
         overflow: hidden;
         margin-bottom: 24px;
     }
     .table-card .card-header {
         background: transparent;
-        border-bottom: 1px solid #f0ece6;
+        border-bottom: 1px solid #e2e8f0;
         padding: 18px 24px;
         font-weight: 600;
         font-size: 1.05rem;
-        color: #2d1f0e;
+        color: #0f172a;
     }
     .table-card .table thead th {
         font-weight: 600;
-        color: #5a4e3e;
-        border-bottom: 2px solid #f0ece6;
+        color: #334155;
+        border-bottom: 2px solid #e2e8f0;
         padding: 14px 16px;
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .table-card .table tbody td {
         padding: 14px 16px;
-        border-bottom: 1px solid #f5f0ea;
-        color: #1e1e2a;
+        border-bottom: 1px solid #eff6ff;
+        color: #0f172a;
         font-weight: 500;
         vertical-align: middle;
     }
     .table-card .table tbody tr:hover {
-        background: #faf8f5;
+        background: #f8fafc;
     }
     .nav-tabs .nav-link {
         border-radius: 12px 12px 0 0;
-        color: #7b6b5a;
+        color: #475569;
         font-weight: 500;
         border: none;
         padding: 12px 20px;
     }
     .nav-tabs .nav-link.active {
-        color: #b8863a;
-        border-bottom: 3px solid #b8863a;
+        color: #2563eb;
+        border-bottom: 3px solid #2563eb;
         font-weight: 600;
         background: transparent;
     }
     .btn-action-edit, .btn-action-delete, .btn-action-resend, .btn-action-approve, .btn-action-checkstatus {
         border: none;
         padding: 6px 12px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 600;
         font-size: 0.72rem;
         transition: 0.2s;
@@ -165,11 +165,11 @@
         white-space: nowrap;
     }
     .btn-action-edit {
-        background: rgba(184, 134, 58, 0.1);
-        color: #b8863a;
+        background: rgba(37, 99, 235, 0.1);
+        color: #2563eb;
     }
     .btn-action-edit:hover {
-        background: #b8863a;
+        background: #2563eb;
         color: white;
     }
     .btn-action-delete {
@@ -201,7 +201,7 @@
         background: #1f9d6a;
         color: white;
         padding: 8px 16px;
-        border-radius: 40px;
+        border-radius: 8px;
         font-weight: 700;
         font-size: 0.78rem;
         transition: 0.2s;
@@ -224,21 +224,21 @@
         color: white;
     }
     .quick-filter-btn {
-        background: #faf8f5;
-        border: 1px solid #f0ece6;
-        color: #7b6b5a;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
         font-weight: 600;
         font-size: 0.8rem;
         padding: 8px 18px;
-        border-radius: 40px;
+        border-radius: 8px;
         transition: 0.2s;
     }
     .quick-filter-btn:hover {
-        background: #f0ece6;
-        color: #5a4e3e;
+        background: #e2e8f0;
+        color: #334155;
     }
     .quick-filter-btn.active {
-        background: linear-gradient(135deg, #b8863a, #d4a05a);
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
         color: white;
         border-color: transparent;
     }
@@ -248,52 +248,48 @@
         justify-content: space-between;
         gap: 10px;
         padding: 10px 12px;
-        border: 1px solid #f0ece6;
+        border: 1px solid #e2e8f0;
         border-radius: 12px;
         margin-bottom: 8px;
         cursor: pointer;
     }
     .donation-tier-option.selected {
-        border-color: #b8863a;
-        background: #fdf9f2;
+        border-color: #2563eb;
+        background: #eff6ff;
     }
     .option-chip {
-        background: #faf5eb;
-        border: 1px solid #f0ece6;
-        color: #7b6b5a;
+        background: #eff6ff;
+        border: 1px solid #e2e8f0;
+        color: #475569;
         font-size: 0.75rem;
         padding: 4px 12px;
-        border-radius: 40px;
+        border-radius: 8px;
         cursor: pointer;
     }
     .option-chip:hover {
-        background: #b8863a;
+        background: #2563eb;
         color: white;
         border-color: transparent;
     }
 </style>
 @endsection
 
+@section('appbar-tools')
+    @include('admin.partials.fy-picker', ['fy' => $fy, 'action' => route('admin.donations.index')])
+    <a href="{{ route('admin.donations.export', ['fy' => $fy]) }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Export</a>
+    @if($canAddDonation)
+    <div class="dropdown">
+        <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-plus-lg me-1"></i>Record donation</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#recordDevoteeDonationModal"><i class="bi bi-person-check me-2"></i>From a registered devotee</a></li>
+            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#recordGuestDonationModal"><i class="bi bi-person me-2"></i>From a guest / walk-in</a></li>
+        </ul>
+    </div>
+    @endif
+@endsection
+
 @section('content')
-<div class="page-header">
-    <div>
-        <h1><i class="bi bi-wallet2"></i>Manage Donations</h1>
-        <div class="subtitle">Log, view, and audit donations received from registered devotees and guest donors</div>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-        <a href="{{ route('admin.donations.export') }}" class="btn-add" style="background: linear-gradient(135deg, #1f9d6a, #34b380);">
-            <i class="bi bi-file-earmark-excel-fill"></i> Export to Excel
-        </a>
-        @if($canAddDonation)
-        <button class="btn-add" data-bs-toggle="modal" data-bs-target="#recordDevoteeDonationModal">
-            <i class="bi bi-person-check-fill"></i> Log Devotee Donation
-        </button>
-        <button class="btn-add" style="background: linear-gradient(135deg, #2a6fdb, #548ee8);" data-bs-toggle="modal" data-bs-target="#recordGuestDonationModal">
-            <i class="bi bi-person-heart"></i> Log Guest Donation
-        </button>
-        @endif
-    </div>
-</div>
+<div class="dash">
 
 @if(session('success'))
     <div class="alert alert-success alert-dismissible fade show border-0 rounded-4 shadow-sm mb-4 p-3" role="alert" style="background: #d1fae5; color: #065f46;">
@@ -319,111 +315,252 @@
     </div>
 @endif
 
-<!-- STATS ROW -->
-<div class="row g-4 mb-4">
-    <div class="col-md-3">
-        <div class="stat-card">
-            <div>
-                <div class="stat-label">Total Donations Received</div>
-                <div class="stat-number">{{ $temple['currency'] }} {{ number_format($grandTotal, 2) }}</div>
-            </div>
-            <div class="stat-icon gold"><i class="bi bi-cash-coin"></i></div>
-        </div>
+@php
+    $dMoney = fn ($v) => \App\Services\AdminDashboard::money((float) $v, 0);
+    $dMoney2 = fn ($v) => \App\Services\AdminDashboard::money((float) $v, 2);
+    $yearName = $fy === 'all' ? 'All years' : \App\Services\FinancialYear::label($fy);
+    $t = $totalFigures;
+    $summaryRows = $eventSummary->concat($generalFigures->donation_count ? [$generalFigures] : []);
+@endphp
+<section class="dash-kpis" aria-label="Donation totals">
+    <div class="dash-kpi">
+        <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
+        <span class="dash-kpi__label">Received · {{ $yearName }}</span>
+        <span class="dash-kpi__value">{{ $dMoney($grandTotal) }}</span>
+        <span class="dash-kpi__sub">{{ number_format($t->paid_count) }} donations @if($ehundiTotal > 0) · includes e-Hundi {{ $dMoney($ehundiTotal) }}@endif</span>
     </div>
-    <div class="col-md-3">
-        <div class="stat-card">
-            <div>
-                <div class="stat-label">Devotee Contributions</div>
-                <div class="stat-number">{{ $temple['currency'] }} {{ number_format($devoteeTotal, 2) }}</div>
-            </div>
-            <div class="stat-icon green"><i class="bi bi-people-fill"></i></div>
-        </div>
+    <div class="dash-kpi">
+        <span class="dash-kpi__icon tone-violet"><i class="bi bi-journal-bookmark"></i></span>
+        <span class="dash-kpi__label">Owed</span>
+        <span class="dash-kpi__value {{ $t->owed_total > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $dMoney($t->owed_total) }}</span>
+        <span class="dash-kpi__sub">{{ number_format($t->owed_count) }} pledges &amp; part-paid balances</span>
     </div>
-    <div class="col-md-3">
-        <div class="stat-card">
-            <div>
-                <div class="stat-label">Guest / Walk-In Donations</div>
-                <div class="stat-number">{{ $temple['currency'] }} {{ number_format($guestTotal, 2) }}</div>
-            </div>
-            <div class="stat-icon blue"><i class="bi bi-person-heart"></i></div>
-        </div>
+    <a class="dash-kpi" href="#" data-quick="status" data-value="pending">
+        <span class="dash-kpi__icon tone-amber"><i class="bi bi-patch-question"></i></span>
+        <span class="dash-kpi__label">Pending</span>
+        <span class="dash-kpi__value {{ $t->pending_total > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $dMoney($t->pending_total) }}</span>
+        <span class="dash-kpi__sub">{{ number_format($t->pending_count) }} bank / cash donations awaiting approval</span>
+    </a>
+    <div class="dash-kpi">
+        <span class="dash-kpi__icon tone-blue"><i class="bi bi-stars"></i></span>
+        <span class="dash-kpi__label">Events with donations</span>
+        <span class="dash-kpi__value">{{ number_format($eventSummary->count()) }}</span>
+        <span class="dash-kpi__sub">{{ number_format($t->donation_count) }} donation records</span>
     </div>
-    <div class="col-md-3">
-        <div class="stat-card">
-            <div>
-                <div class="stat-label">e-Hundi Collections</div>
-                <div class="stat-number">{{ $temple['currency'] }} {{ number_format($ehundiTotal, 2) }}</div>
-            </div>
-            <div class="stat-icon purple"><i class="bi bi-box-seam-fill"></i></div>
-        </div>
-    </div>
-</div>
+</section>
 
-<!-- TABS NAVIGATION -->
-<div class="card border-0 shadow-sm rounded-4 p-0" style="background: white;">
-    <div class="px-4 pt-3 border-bottom">
-        <ul class="nav nav-tabs border-0" id="donationTabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="all-donations-tab" data-bs-toggle="tab" data-bs-target="#all-donations-pane" type="button" role="tab"><i class="bi bi-wallet2 text-warning me-1"></i>All Donations</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="ehundi-tab" data-bs-toggle="tab" data-bs-target="#ehundi-pane" type="button" role="tab"><i class="bi bi-coin text-warning me-1"></i>e-Hundi Offerings</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="event-summary-tab" data-bs-toggle="tab" data-bs-target="#event-summary-pane" type="button" role="tab"><i class="bi bi-calendar-event text-warning me-1"></i>Event Donations</button>
-            </li>
-        </ul>
+{{-- The year at a glance: each event, other (general) donations, and the total. --}}
+<article class="dash-card dash-card--flush" id="yearSummary">
+    <header class="dash-card__head px-3 pt-3">
+        <h2><i class="bi bi-table"></i> {{ $yearName }} by event</h2>
+        <span class="dash-card__hint">Click an event to see its donations</span>
+    </header>
+    <div class="dash-table-wrap">
+        <table class="dash-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th class="num">Donations</th>
+                    <th class="num">Received</th>
+                    <th class="num">Owed</th>
+                    <th class="num">Pending</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($summaryRows as $r)
+                <tr>
+                    <td>
+                        @if($r->event_id)
+                            <a href="#events" data-open-event="{{ $r->event_id }}">{{ $r->event_name }}</a>
+                        @else
+                            <a href="#general" data-open-view="general">{{ $r->event_name }}</a>
+                        @endif
+                    </td>
+                    <td class="num">{{ number_format($r->donation_count) }}</td>
+                    <td class="num"><strong>{{ $dMoney2($r->paid_total) }}</strong></td>
+                    <td class="num {{ $r->owed_total > 0 ? '' : 'muted' }}">{{ $r->owed_total > 0 ? $dMoney2($r->owed_total) : '—' }}</td>
+                    <td class="num {{ $r->pending_total > 0 ? '' : 'muted' }}">{{ $r->pending_total > 0 ? $dMoney2($r->pending_total) : '—' }}</td>
+                </tr>
+                @empty
+                <tr><td colspan="5" class="dash-empty"><i class="bi bi-inbox"></i> No donations in {{ $yearName }}.</td></tr>
+                @endforelse
+                @if($ehundiTotal > 0)
+                <tr>
+                    <td><a href="#ehundi" data-open-view="ehundi">e-Hundi</a></td>
+                    <td class="num">{{ number_format($ehundiDonations->count()) }}</td>
+                    <td class="num"><strong>{{ $dMoney2($ehundiTotal) }}</strong></td>
+                    <td class="num muted">—</td>
+                    <td class="num muted">—</td>
+                </tr>
+                @endif
+            </tbody>
+            @if($summaryRows->isNotEmpty())
+            <tfoot>
+                <tr>
+                    <td>Total</td>
+                    <td class="num">{{ number_format($t->donation_count + ($ehundiTotal > 0 ? $ehundiDonations->count() : 0)) }}</td>
+                    <td class="num">{{ $dMoney2($grandTotal) }}</td>
+                    <td class="num">{{ $dMoney2($t->owed_total) }}</td>
+                    <td class="num">{{ $dMoney2($t->pending_total) }}</td>
+                </tr>
+            </tfoot>
+            @endif
+        </table>
     </div>
+</article>
 
-    <div class="tab-content p-4" id="donationTabsContent">
+@php $generalCount = $allDonations->whereNull('event_id')->count(); @endphp
+<nav class="adm-tabs" role="tablist" aria-label="Donation views" id="donationViews">
+    <button type="button" class="is-active" data-view="all" data-pane="all-donations-pane"><i class="bi bi-wallet2"></i>All donations <span class="adm-tabs__count">{{ number_format($allDonations->count()) }}</span></button>
+    <button type="button" data-view="events" data-pane="all-donations-pane"><i class="bi bi-stars"></i>Event donations <span class="adm-tabs__count">{{ number_format($allDonations->count() - $generalCount) }}</span></button>
+    <button type="button" data-view="general" data-pane="all-donations-pane"><i class="bi bi-bank"></i>General donations <span class="adm-tabs__count">{{ number_format($generalCount) }}</span></button>
+    @if($ehundiDonations->isNotEmpty())
+    <button type="button" data-view="ehundi" data-pane="ehundi-pane"><i class="bi bi-coin"></i>e-Hundi <span class="adm-tabs__count">{{ number_format($ehundiDonations->count()) }}</span></button>
+    @endif
+</nav>
+
+<div id="donationTabsContent">
         <!-- All Donations Pane -->
-        <div class="tab-pane fade show active" id="all-donations-pane" role="tabpanel">
-            <div class="d-flex flex-wrap gap-2 mb-3" id="donationQuickFilters">
-                <button type="button" class="quick-filter-btn active" data-filter="all">All</button>
-                <button type="button" class="quick-filter-btn" data-filter="type:devotee">Devotee Donations</button>
-                <button type="button" class="quick-filter-btn" data-filter="type:guest">Guest Donations</button>
-                <button type="button" class="quick-filter-btn" data-filter="status:pending">Pending</button>
-                <button type="button" class="quick-filter-btn" data-filter="status:paid">Approved</button>
-                <button type="button" class="quick-filter-btn" data-filter="stripe:issues">Stripe Issues</button>
+        <div class="adm-pane is-active" id="all-donations-pane" role="tabpanel">
+            <nav class="adm-pills" id="eventPills" aria-label="Events" hidden>
+                <button type="button" class="is-active" data-event-id="">All events <span>{{ number_format($eventSummary->sum('donation_count')) }}</span></button>
+                @foreach($eventSummary as $ev)
+                <button type="button" data-event-id="{{ $ev->event_id }}">{{ $ev->event_name }} <span>{{ $dMoney($ev->paid_total) }}</span></button>
+                @endforeach
+            </nav>
+            <div class="adm-stack" id="donationList">
+            <div class="adm-toolbar" id="donationFilters">
+                <label class="adm-filter"><span>Donor</span>
+                    <select data-filter="type" aria-label="Donor type">
+                        <option value="">Everyone</option>
+                        <option value="devotee">Registered devotees</option>
+                        <option value="guest">Guests / walk-ins</option>
+                    </select>
+                </label>
+                <label class="adm-filter" data-hide-in="general events"><span>Event</span>
+                    <select data-filter="event" aria-label="Event">
+                        <option value="">Any event or none</option>
+                        @foreach($eventSummary as $ev)
+                            <option value="{{ $ev->event_id }}">{{ $ev->event_name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="adm-filter"><span>Status</span>
+                    <select data-filter="status" aria-label="Status">
+                        <option value="">Any</option>
+                        <option value="pending">Awaiting approval</option>
+                        <option value="paid">Paid</option>
+                        <option value="pledge">Pledge</option>
+                        <option value="partially paid">Part paid</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="stripe-issues">Online payment problems</option>
+                    </select>
+                </label>
+                <label class="adm-filter"><span>Method</span>
+                    <select data-filter="method" aria-label="Payment method">
+                        <option value="">Any</option>
+                        @foreach(\App\Services\PaymentMethods::enabled() as $m)
+                            <option value="{{ strtolower($m === 'Bank Transfer' ? 'bank' : $m) }}">{{ \App\Services\PaymentMethods::label($m) }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @if($fy !== 'all')
+                <label class="adm-filter"><span>Month</span>
+                    <select data-filter="month" aria-label="Month">
+                        <option value="">Whole year</option>
+                        @foreach(array_reverse(\App\Services\FinancialYear::months($fy), true) as $k => $v)
+                            <option value="{{ $k }}">{{ $v }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @endif
+                <label class="adm-filter" data-dates><span>Dates</span>
+                    <input type="date" data-filter="from" aria-label="From date">
+                    <span class="adm-filter__to">to</span>
+                    <input type="date" data-filter="to" aria-label="To date">
+                </label>
+                <a href="#" class="adm-clear" data-clear-filters hidden><i class="bi bi-x-circle me-1"></i>Clear filters</a>
             </div>
-            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-                <label class="small text-muted mb-0 fw-semibold">Date</label>
-                <input type="date" id="donationDateFrom" class="form-control form-control-sm rounded-3" style="width:150px;" title="From date">
-                <span class="text-muted small">to</span>
-                <input type="date" id="donationDateTo" class="form-control form-control-sm rounded-3" style="width:150px;" title="To date">
-                <button type="button" id="donationDateClear" class="btn btn-sm btn-outline-secondary rounded-3">Clear dates</button>
-            </div>
-            <div class="table-responsive">
-                <table class="table align-middle" id="allDonationsTable">
+            <article class="dash-card dash-card--flush">
+                <div class="dash-table-wrap">
+                <table class="dash-table" id="allDonationsTable" data-noun="donations">
                     <thead>
                         <tr>
-                            <th>Type</th>
-                            <th>ID</th>
-                            <th>Name</th>
-                            <th>Contact</th>
-                            <th>Amount</th>
-                            <th>Event / Purpose</th>
-                            <th>Payment Method</th>
-                            <th>Transaction ID</th>
                             <th>Date</th>
+                            <th>Donor</th>
+                            <th>Event / purpose</th>
+                            <th>Method</th>
+                            <th class="num">Amount</th>
                             <th>Status</th>
-                            <th class="text-end">Actions</th>
+                            <th class="dash-col-actions"><span class="visually-hidden">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($allDonations as $row)
+                        @foreach($allDonations as $row)
                             @include('admin.partials.donation-row', ['row' => $row])
-                        @empty
-                        <tr>
-                            <td colspan="11" class="text-center text-muted py-5">
-                                <i class="bi bi-wallet2 fs-1 d-block mb-2 text-warning"></i>
-                                No donations found.
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
+                </div>
+            </article>
             </div>
+
+            {{-- One event (picked from the pills): its figures and one column per donation option. --}}
+            @foreach($eventSummary as $ev)
+            @php $eventOptions = $eventOptionsByEventId[$ev->event_id] ?? collect(); @endphp
+            <div class="adm-stack event-content-pane" id="event-detail-pane-{{ $ev->event_id }}" hidden>
+                <article class="dash-card dash-card--flush">
+                    <header class="dash-card__head">
+                        <div>
+                            <h2><i class="bi bi-stars"></i> {{ $ev->event_name }}</h2>
+                            <span class="dash-card__hint">{{ number_format($ev->donation_count) }} donations · Received <strong>{{ $dMoney2($ev->paid_total) }}</strong>@if($ev->owed_total > 0) · Owed {{ $dMoney2($ev->owed_total) }}@endif @if($ev->pending_total > 0) · Pending {{ $dMoney2($ev->pending_total) }}@endif</span>
+                        </div>
+                        <div class="dash-card__actions">
+                            @if($canAddDonation)
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openDonationModalForEvent('devotee', {{ $ev->event_id }})"><i class="bi bi-plus-lg me-1"></i>Devotee donation</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openDonationModalForEvent('guest', {{ $ev->event_id }})"><i class="bi bi-plus-lg me-1"></i>Guest donation</button>
+                            @endif
+                            <a href="{{ route('admin.donations.export', ['event_id' => $ev->event_id]) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download me-1"></i>Export</a>
+                        </div>
+                    </header>
+                    <div class="dash-table-wrap">
+                        <table class="dash-table" data-event-table data-noun="donations">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Donor</th>
+                                    @foreach($eventOptions as $opt)
+                                        <th class="num">{{ $opt->label }}</th>
+                                    @endforeach
+                                    <th class="num">Other</th>
+                                    <th class="num">Total</th>
+                                    <th>Method</th>
+                                    <th>Status</th>
+                                    <th class="dash-col-actions"><span class="visually-hidden">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($eventDonationRows[$ev->event_id] ?? [] as $row)
+                                @php $c = collect([$row->email ?? null, $row->mobile ?? null])->filter()->implode(' · '); @endphp
+                                <tr data-status="{{ strtolower($row->payment_status) }}">
+                                    <td class="text-nowrap" data-order="{{ $row->donation_date }} {{ $row->created_at }}">{{ date('j M Y', strtotime($row->donation_date)) }}<small class="dash-sub">{{ $row->display_id }}</small></td>
+                                    <td><span class="dash-strong">{{ $row->display_name ?: 'Anonymous' }}</span><small class="dash-sub">{{ $row->donation_type === 'devotee' ? 'Devotee' : 'Guest' }}@if($c) · {{ $c }}@endif</small></td>
+                                    @foreach($eventOptions as $opt)
+                                        <td class="num {{ ($row->option_amounts[$opt->id] ?? 0) > 0 ? '' : 'muted' }}" data-order="{{ $row->option_amounts[$opt->id] ?? 0 }}">{{ ($row->option_amounts[$opt->id] ?? 0) > 0 ? $dMoney2($row->option_amounts[$opt->id]) : '—' }}</td>
+                                    @endforeach
+                                    <td class="num {{ $row->other_amount > 0 ? '' : 'muted' }}" data-order="{{ $row->other_amount }}">{{ $row->other_amount > 0 ? $dMoney2($row->other_amount) : '—' }}</td>
+                                    <td class="num" data-order="{{ $row->amount }}"><strong>{{ $dMoney2($row->amount) }}</strong></td>
+                                    <td class="text-nowrap">{{ \App\Services\PaymentMethods::label($row->payment_method) }}</td>
+                                    <td><span class="dash-badge dash-badge--{{ ['Paid' => 'green', 'Pending' => 'amber', 'Partially Paid' => 'amber', 'Pledge' => 'violet', 'Cancelled' => 'slate', 'Failed' => 'red'][$row->payment_status] ?? 'slate' }}">{{ $row->payment_status === 'Partially Paid' ? 'Part paid' : $row->payment_status }}</span></td>
+                                    <td class="dash-col-actions">@include('admin.partials.donation-actions', ['row' => $row])</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </div>
+            @endforeach
 
             @if($canEditDonation)
             @foreach($devoteeDonations as $d)
@@ -437,7 +574,7 @@
                         <form action="{{ route('admin.donations.updateDevotee', $d->id) }}" method="POST">
                             @csrf
                             <div class="modal-header border-0 pb-0">
-                                <h5 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square text-warning me-2"></i>Edit Devotee Donation</h5>
+                                <h5 class="modal-title fw-bold text-dark"><i class="bi bi-pencil-square text-primary me-2"></i>Edit Devotee Donation</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body py-3">
@@ -462,7 +599,7 @@
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold">Payment Mode</label>
                                         <select name="payment_mode" class="form-select rounded-3" required>
-                                            @foreach(['Cash', 'Bank Transfer', 'Cheque', 'EFT Terminal', 'Stripe'] as $mode)
+                                            @foreach(\App\Services\PaymentMethods::options($d->payment_method) as $mode)
                                                 <option value="{{ $mode }}" {{ $d->payment_method === $mode ? 'selected' : '' }}>{{ $mode }}</option>
                                             @endforeach
                                         </select>
@@ -501,8 +638,8 @@
                                 </div>
                             </div>
                             <div class="modal-footer border-0 pt-0">
-                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                                <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Save Changes</button>
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-primary">Save Changes</button>
                             </div>
                         </form>
                     </div>
@@ -574,7 +711,7 @@
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold">Payment Method</label>
                                         <select name="payment_method" class="form-select rounded-3" required>
-                                            @foreach(['Cash', 'Bank', 'EFT Terminal', 'Stripe'] as $method)
+                                            @foreach(\App\Services\PaymentMethods::guestOptions($g->payment_method) as $method)
                                                 <option value="{{ $method }}" {{ $g->payment_method === $method ? 'selected' : '' }}>{{ $method }}</option>
                                             @endforeach
                                         </select>
@@ -594,8 +731,8 @@
                                 </div>
                             </div>
                             <div class="modal-footer border-0 pt-0">
-                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                                <button type="submit" class="btn btn-primary text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2a6fdb, #548ee8); border:none;">Save Changes</button>
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-primary">Save Changes</button>
                             </div>
                         </form>
                     </div>
@@ -606,209 +743,28 @@
         </div>
 
         <!-- e-Hundi Offerings Pane -->
-        <div class="tab-pane fade" id="ehundi-pane" role="tabpanel">
-            <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead>
-                        <tr>
-                            <th>Offering ID</th>
-                            <th>Donor Name</th>
-                            <th>Contact Details</th>
-                            <th>Amount</th>
-                            <th>Status</th>
-                            <th>Date / Time</th>
-                        </tr>
-                    </thead>
+        <div class="adm-pane" id="ehundi-pane" role="tabpanel">
+            <article class="dash-card dash-card--flush">
+                <div class="dash-table-wrap">
+                <table class="dash-table" id="ehundiTable" data-noun="offerings">
+                    <thead><tr><th>Date</th><th>Donor</th><th class="num">Amount</th><th>Status</th></tr></thead>
                     <tbody>
-                        @forelse($ehundiDonations as $eh)
+                        @foreach($ehundiDonations as $eh)
+                        @php $c = collect([$eh->email ?? null, $eh->mobile ?? null])->filter()->implode(' · '); @endphp
                         <tr>
-                            <td><strong>EH{{ str_pad($eh->id, 5, '0', STR_PAD_LEFT) }}</strong></td>
-                            <td>
-                                @if($eh->devotee_id)
-                                    <span class="fw-semibold text-dark">{{ $eh->devotee_name }}</span>
-                                    <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">Registered Devotee</span>
-                                @else
-                                    <span class="text-muted fst-italic">Anonymous Guest</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($eh->devotee_id)
-                                    <div class="small text-dark">{{ $eh->mobile ?? 'N/A' }}</div>
-                                    <div class="small text-muted">{{ $eh->email ?? 'N/A' }}</div>
-                                @else
-                                    <span class="text-muted">N/A</span>
-                                @endif
-                            </td>
-                            <td><span class="fw-bold text-success">{{ $temple['currency'] }} {{ number_format($eh->amount, 2) }}</span></td>
-                            <td><span class="badge bg-success bg-opacity-10 text-success px-3 py-2 rounded-pill">{{ $eh->payment_status }}</span></td>
-                            <td>{{ date('d M Y h:i A', strtotime($eh->created_at)) }}</td>
+                            <td class="text-nowrap" data-order="{{ $eh->created_at }}">{{ date('j M Y, g:i a', strtotime($eh->created_at)) }}<small class="dash-sub">EH{{ str_pad($eh->id, 5, '0', STR_PAD_LEFT) }}</small></td>
+                            <td>@if($eh->devotee_id)<span class="dash-strong">{{ $eh->devotee_name }}</span><small class="dash-sub">Devotee{{ $c ? ' · ' . $c : '' }}</small>@else<span class="muted">Anonymous</span>@endif</td>
+                            <td class="num" data-order="{{ $eh->amount }}"><strong>{{ $dMoney2($eh->amount) }}</strong></td>
+                            <td><span class="dash-badge dash-badge--green">{{ $eh->payment_status }}</span></td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
-                                <i class="bi bi-coin fs-1 d-block mb-2 text-warning"></i>
-                                No e-Hundi offerings recorded yet.
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
-            </div>
+                </div>
+            </article>
         </div>
 
-        <!-- Event Donations Pane -->
-        <div class="tab-pane fade" id="event-summary-pane" role="tabpanel">
-            <div class="d-flex align-items-end gap-3 mb-4 flex-wrap">
-                <div style="max-width: 420px; flex: 1;">
-                    <label class="form-label fw-semibold">View</label>
-                    <select id="eventViewSelect" class="form-select rounded-3">
-                        <option value="event-overview-pane" data-event-id="">Overview (all events)</option>
-                        @foreach($eventSummary as $ev)
-                        <option value="event-detail-pane-{{ $ev->event_id }}" data-event-id="{{ $ev->event_id }}">{{ $ev->event_name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <a href="{{ route('admin.donations.export') }}" id="eventExportBtn" class="btn-add" style="background: linear-gradient(135deg, #1f9d6a, #34b380);">
-                    <i class="bi bi-file-earmark-excel-fill"></i> Export to Excel
-                </a>
-            </div>
-
-            <!-- Overview: the aggregate per-event summary -->
-            <div class="event-content-pane" id="event-overview-pane">
-                <div class="table-responsive">
-                    <table class="table align-middle">
-                        <thead>
-                            <tr>
-                                <th>Event</th>
-                                <th>Donations Received</th>
-                                <th>Paid Total</th>
-                                <th>Pending</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($eventSummary as $ev)
-                            <tr>
-                                <td><span class="fw-semibold text-dark">{{ $ev->event_name }}</span></td>
-                                <td>{{ $ev->donation_count }}</td>
-                                <td><span class="fw-bold text-success">{{ $temple['currency'] }} {{ number_format($ev->paid_total, 2) }}</span> <span class="text-muted small">({{ $ev->paid_count }})</span></td>
-                                <td>
-                                    @if($ev->pending_count > 0)
-                                        <span class="text-warning fw-semibold">{{ $temple['currency'] }} {{ number_format($ev->pending_total, 2) }}</span> <span class="text-muted small">({{ $ev->pending_count }})</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="4" class="text-center text-muted py-5">
-                                    <i class="bi bi-calendar-event fs-1 d-block mb-2 text-warning"></i>
-                                    No event-linked donations recorded yet.
-                                </td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- One donation option per column, e.g. for Vinyagar Chathurthi: Sponsorship for
-                 a Conch / Participation in Homam / Donations each get their own column, with
-                 the amount that donor put toward that specific option. -->
-            @foreach($eventSummary as $ev)
-            @php $eventOptions = $eventOptionsByEventId[$ev->event_id] ?? collect(); @endphp
-            <div class="event-content-pane" id="event-detail-pane-{{ $ev->event_id }}" style="display:none;">
-                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                    <h5 class="fw-bold mb-0 text-dark">{{ $ev->event_name }}</h5>
-                    @if($canAddDonation)
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn-add" style="padding: 8px 18px; font-size: 0.85rem;" onclick="openDonationModalForEvent('devotee', {{ $ev->event_id }})">
-                            <i class="bi bi-person-check-fill"></i> Add Devotee Donation
-                        </button>
-                        <button type="button" class="btn-add" style="padding: 8px 18px; font-size: 0.85rem; background: linear-gradient(135deg, #2a6fdb, #548ee8);" onclick="openDonationModalForEvent('guest', {{ $ev->event_id }})">
-                            <i class="bi bi-person-heart"></i> Add Guest Donation
-                        </button>
-                    </div>
-                    @endif
-                </div>
-                <div class="table-responsive">
-                    <table class="table align-middle">
-                        <thead>
-                            <tr>
-                                <th>Type</th>
-                                <th>ID</th>
-                                <th>Name</th>
-                                <th>Contact</th>
-                                @foreach($eventOptions as $opt)
-                                    <th>{{ $opt->label }}</th>
-                                @endforeach
-                                <th>Other</th>
-                                <th>Total Amount</th>
-                                <th>Payment Method</th>
-                                <th>Transaction ID</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($eventDonationRows[$ev->event_id] ?? [] as $row)
-                            <tr>
-                                <td>
-                                    @if($row->donation_type === 'devotee')
-                                        <span class="badge bg-warning bg-opacity-10 text-warning px-3 py-2 rounded-pill"><i class="bi bi-people-fill me-1"></i>Devotee</span>
-                                    @else
-                                        <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill"><i class="bi bi-person-heart me-1"></i>Guest</span>
-                                    @endif
-                                </td>
-                                <td><strong>{{ $row->display_id }}</strong></td>
-                                <td><span class="fw-semibold text-dark">{{ $row->display_name }}</span></td>
-                                <td>
-                                    <div class="small text-dark">{{ $row->mobile ?? 'No mobile' }}</div>
-                                    <div class="small text-muted">{{ $row->email ?? 'No email' }}</div>
-                                </td>
-                                @foreach($eventOptions as $opt)
-                                <td>
-                                    @if(($row->option_amounts[$opt->id] ?? 0) > 0)
-                                        <span class="fw-semibold text-success">{{ $temple['currency'] }} {{ number_format($row->option_amounts[$opt->id], 2) }}</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                </td>
-                                @endforeach
-                                <td>
-                                    @if($row->other_amount > 0)
-                                        <span class="fw-semibold text-dark">{{ $temple['currency'] }} {{ number_format($row->other_amount, 2) }}</span>
-                                    @else
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                </td>
-                                <td><span class="fw-bold text-success">{{ $temple['currency'] }} {{ number_format($row->amount, 2) }}</span></td>
-                                <td><span class="badge bg-light text-dark border px-3 py-2 rounded-pill">{{ $row->payment_method }}</span></td>
-                                <td><code class="small text-dark d-inline-block text-truncate" style="max-width: 110px;" title="{{ $row->transaction_id }}">{{ $row->transaction_id }}</code></td>
-                                <td>{{ date('d M Y', strtotime($row->donation_date)) }}</td>
-                                <td>
-                                    @php
-                                        $rowStatusColor = ['Paid' => 'success', 'Pending' => 'warning', 'Cancelled' => 'secondary', 'Failed' => 'danger'][$row->payment_status] ?? 'secondary';
-                                    @endphp
-                                    <span class="badge bg-{{ $rowStatusColor }} bg-opacity-10 text-{{ $rowStatusColor }} px-3 py-2 rounded-pill">{{ $row->payment_status }}</span>
-                                </td>
-                                <td class="text-end">
-                                    @include('admin.partials.donation-actions', ['row' => $row])
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="{{ 8 + $eventOptions->count() }}" class="text-center text-muted py-4">No donations recorded for this event yet.</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            @endforeach
-        </div>
-    </div>
+</div>
 </div>
 
 <!-- RECORD DEVOTEE DONATION MODAL -->
@@ -818,7 +774,7 @@
             <form action="{{ route('admin.donations.storeDevotee') }}" method="POST">
                 @csrf
                 <div class="modal-header border-0 pb-0">
-                    <h5 class="modal-title fw-bold text-dark"><i class="bi bi-person-check-fill text-warning me-2"></i>Log Devotee Donation</h5>
+                    <h5 class="modal-title fw-bold text-dark"><i class="bi bi-person-check text-primary me-2"></i>Log Devotee Donation</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body py-3">
@@ -876,8 +832,8 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Record Donation</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Record Donation</button>
                 </div>
             </form>
         </div>
@@ -950,7 +906,7 @@
                         $guestPaymentOptions = [];
                         if (in_array('Cash', $enabledPaymentMethods)) { $guestPaymentOptions['Cash'] = 'Cash'; }
                         if (in_array('Bank Transfer', $enabledPaymentMethods) || in_array('Cheque', $enabledPaymentMethods)) {
-                            $guestPaymentOptions['Bank'] = 'Bank Transfer / Cheque';
+                            $guestPaymentOptions['Bank'] = in_array('Cheque', $enabledPaymentMethods) && in_array('Bank Transfer', $enabledPaymentMethods) ? 'Bank Transfer / Cheque' : (in_array('Bank Transfer', $enabledPaymentMethods) ? 'Bank Transfer' : 'Cheque');
                         }
                     @endphp
                     <div class="mb-3">
@@ -995,8 +951,8 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-primary text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2a6fdb, #548ee8); border:none;">Record Donation</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Record Donation</button>
                 </div>
             </form>
         </div>
@@ -1022,68 +978,94 @@
 </script>
 <script>
     $(function () {
-        let activeDonationFilter = 'all';
+        // One filter state for the donations table: the view tab (all / general) plus the
+        // toolbar selects. Everything is already on the page, so filtering is instant.
+        const state = { view: 'all', type: '', event: '', status: '', method: '', month: '', from: '', to: '' };
 
-        // Combined quick-filter (type/status) + date-range filter for the unified
-        // donations table. Runs alongside DataTables' own built-in search box, which
-        // already covers name/email/mobile since those are visible table columns.
-        $.fn.dataTable.ext.search.push(function (settings, searchData, index, rowData, counter) {
-            if (settings.nTable.id !== 'allDonationsTable') {
-                return true;
-            }
-
-            const $row = $(settings.aoData[index].nTr);
-            const type = $row.data('type');
-            const status = String($row.data('status'));
-            const method = String($row.data('method'));
-            const date = String($row.data('date'));
-
-            if (activeDonationFilter !== 'all') {
-                const [key, value] = activeDonationFilter.split(':');
-                if (key === 'type' && type !== value) return false;
-                if (key === 'status' && status !== value) return false;
-                if (key === 'stripe' && value === 'issues') {
-                    if (method !== 'stripe' || !['pending', 'cancelled', 'failed'].includes(status)) return false;
-                }
-            }
-
-            const from = $('#donationDateFrom').val();
-            const to = $('#donationDateTo').val();
-            if (from && date < from) return false;
-            if (to && date > to) return false;
-
+        $.fn.dataTable.ext.search.push(function (settings, searchData, index) {
+            if (settings.nTable.id !== 'allDonationsTable') return true;
+            const row = settings.aoData[index].nTr.dataset;
+            const status = String(row.status || '');
+            const method = String(row.method || '');
+            if (state.view === 'general' && row.event) return false;
+            if (state.view === 'events' && !row.event) return false;
+            if (state.type && row.type !== state.type) return false;
+            if (state.event && String(row.event) !== state.event) return false;
+            if (state.status === 'stripe-issues') {
+                if (method !== 'stripe' || !['pending', 'cancelled', 'failed'].includes(status)) return false;
+            } else if (state.status && status !== state.status) return false;
+            if (state.method && method !== state.method) return false;
+            if (state.month && String(row.date || '').slice(0, 7) !== state.month) return false;
+            if (state.from && row.date < state.from) return false;
+            if (state.to && row.date > state.to) return false;
             return true;
         });
 
         const donationsTable = $('#allDonationsTable').DataTable({
-            pageLength: 25,
-            order: [],
-            language: {
-                emptyTable: 'No donations found.',
-                search: '',
-                searchPlaceholder: 'Search by name, email or mobile...'
-            },
-            columnDefs: [
-                { orderable: false, targets: -1 }
-            ]
+            order: [[0, 'desc']],
+            columnDefs: [{ orderable: false, targets: -1 }],
+            language: { emptyTable: 'No donations in this year.', searchPlaceholder: 'Search donor, email, event, reference…' }
+        });
+        $('#ehundiTable').DataTable({ order: [[0, 'desc']], language: { emptyTable: 'No e-Hundi offerings in this year.' } });
+
+        const $filters = $('#donationFilters [data-filter]');
+        const refresh = function () {
+            $filters.each(function () { state[this.dataset.filter] = this.value; });
+            $('#donationFilters .adm-filter').each(function () { $(this).toggleClass('is-set', $(this).find('[data-filter]').toArray().some(f => f.value)); });
+            $('[data-clear-filters]').prop('hidden', !$filters.toArray().some(f => f.value));
+            donationsTable.draw();
+        };
+        // A month and a date range are the same filter: choosing one clears the other.
+        $filters.on('change', function () {
+            if (this.dataset.filter === 'month') $('#donationFilters [data-filter="from"], #donationFilters [data-filter="to"]').val('');
+            if (this.dataset.filter === 'from' || this.dataset.filter === 'to') $('#donationFilters [data-filter="month"]').val('');
+            refresh();
+        });
+        $('[data-clear-filters]').on('click', function (e) { e.preventDefault(); $filters.val(''); refresh(); });
+
+        // KPI shortcut: "Awaiting approval" filters the list.
+        $('[data-quick]').on('click', function (e) {
+            e.preventDefault();
+            showView('all');
+            $('#donationFilters [data-filter="' + this.dataset.quick + '"]').val(this.dataset.value);
+            refresh();
         });
 
-        $('#donationQuickFilters .quick-filter-btn').on('click', function () {
-            $('#donationQuickFilters .quick-filter-btn').removeClass('active');
-            $(this).addClass('active');
-            activeDonationFilter = $(this).data('filter');
-            donationsTable.draw();
-        });
+        // View tabs: All / Event donations / General / e-Hundi.
+        function showView(view) {
+            const btn = document.querySelector('#donationViews [data-view="' + view + '"]');
+            if (!btn) return;
+            document.querySelectorAll('#donationViews [data-view]').forEach(b => b.classList.toggle('is-active', b === btn));
+            document.querySelectorAll('#donationTabsContent > .adm-pane').forEach(p => p.classList.toggle('is-active', p.id === btn.dataset.pane));
+            state.view = view;
+            $('[data-hide-in]').each(function () { $(this).prop('hidden', this.dataset.hideIn.split(' ').includes(view)); });
+            if (view !== 'all') { $('#donationFilters [data-filter="event"]').val(''); }
+            $('#eventPills').prop('hidden', view !== 'events');
+            showEvent('');
+            refresh();
+            history.replaceState(null, '', '#' + view);
+        }
+        document.querySelectorAll('#donationViews [data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
 
-        $('#donationDateFrom, #donationDateTo').on('change', function () {
-            donationsTable.draw();
-        });
-
-        $('#donationDateClear').on('click', function () {
-            $('#donationDateFrom').val('');
-            $('#donationDateTo').val('');
-            donationsTable.draw();
-        });
+        // Event pills: "All events" is the list above (event donations only); an event shows
+        // its own table with a column per donation option.
+        function showEvent(id) {
+            id = String(id || '');
+            document.querySelectorAll('#eventPills [data-event-id]').forEach(p => p.classList.toggle('is-active', p.dataset.eventId === id));
+            $('#donationList').prop('hidden', id !== '');
+            document.querySelectorAll('.event-content-pane').forEach(function (pane) {
+                const on = pane.id === 'event-detail-pane-' + id;
+                pane.hidden = !on;
+                const table = pane.querySelector('table[data-event-table]');
+                if (on && table && !$.fn.dataTable.isDataTable(table)) {
+                    $(table).DataTable({ order: [[0, 'desc']], columnDefs: [{ orderable: false, targets: -1 }] });
+                }
+            });
+        }
+        window.showDonationEvent = showEvent;
+        document.querySelectorAll('#eventPills [data-event-id]').forEach(p => p.addEventListener('click', () => showEvent(p.dataset.eventId)));
+        const initial = (location.hash || '').replace('#', '');
+        if (initial && initial !== 'all') showView(initial);
     });
 </script>
 <script>
@@ -1262,36 +1244,17 @@
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
-    // Event Donations tab: a single dropdown switches between the Overview (aggregate
-    // per-event totals) and each event's own pivoted donation table. The Export button
-    // stays in sync with the dropdown — exporting the whole thing from Overview, or just
-    // that event (with its own option columns) once a specific event is selected.
-    const EVENT_EXPORT_BASE_URL = @json(route('admin.donations.export'));
 
-    document.addEventListener('DOMContentLoaded', function () {
-        function showEventPane(target) {
-            document.querySelectorAll('.event-content-pane').forEach(function (p) { p.style.display = 'none'; });
-            const pane = document.getElementById(target);
-            if (pane) { pane.style.display = 'block'; }
-        }
-
-        const eventViewSelect = document.getElementById('eventViewSelect');
-        const eventExportBtn = document.getElementById('eventExportBtn');
-
-        function syncExportLink() {
-            if (!eventViewSelect || !eventExportBtn) { return; }
-            const selectedOption = eventViewSelect.options[eventViewSelect.selectedIndex];
-            const eventId = selectedOption ? selectedOption.getAttribute('data-event-id') : '';
-            eventExportBtn.href = eventId ? (EVENT_EXPORT_BASE_URL + '?event_id=' + eventId) : EVENT_EXPORT_BASE_URL;
-        }
-
-        if (eventViewSelect) {
-            eventViewSelect.addEventListener('change', function () {
-                showEventPane(this.value);
-                syncExportLink();
-            });
-        }
-        syncExportLink();
+    document.addEventListener('click', function (e) {
+        const ev = e.target.closest('[data-open-event]');
+        const view = e.target.closest('[data-open-view]');
+        if (!ev && !view) return;
+        e.preventDefault();
+        const tab = document.querySelector('#donationViews [data-view="' + (ev ? 'events' : view.dataset.openView) + '"]');
+        if (tab) tab.click();
+        if (ev && window.showDonationEvent) window.showDonationEvent(ev.dataset.openEvent);
+        document.getElementById('donationViews').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     });
 </script>
 @endsection

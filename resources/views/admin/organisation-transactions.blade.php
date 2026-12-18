@@ -1,536 +1,471 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Transactions')
+{{-- Transactions › Overview (scope 'all') and Transactions › Tickets (scope 'tickets').
+     One financial year (top bar), two views: Insights (nothing to run — figures, charts
+     and the period table) and All transactions (the records, with instant filters,
+     including Month and From / To inside the year). Data:
+     OrganisationReportController::show() → App\Services\TransactionReport. --}}
 
-@section('page-css')
-<style>
-    .page-header {
-        background: white; border-radius: 24px; padding: 24px 32px; margin-bottom: 20px;
-        border: 1px solid rgba(184, 134, 58, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
-    }
-    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #2d1f0e; margin: 0; }
-    .page-header h1 i { color: #b8863a; margin-right: 12px; }
-    .page-header .subtitle { color: #7b6b5a; font-size: 0.95rem; margin-top: 4px; }
-    .hub-links { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
-    .hub-link {
-        background: white; border: 1px solid rgba(184, 134, 58, 0.12); border-radius: 14px;
-        padding: 12px 20px; color: #2d1f0e; text-decoration: none; font-weight: 600; font-size: 0.88rem;
-        display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.02);
-    }
-    .hub-link:hover { border-color: #b8863a; color: #b8863a; }
-    .hub-link i { color: #b8863a; }
-    .filter-bar {
-        background: white; border-radius: 20px; padding: 16px 20px; margin-bottom: 20px;
-        border: 1px solid rgba(184, 134, 58, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
-    }
+@section('title', $scope === 'tickets' ? 'Tickets' : 'Transactions')
 
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
-    .kpi-card {
-        background: white; border-radius: 20px; padding: 20px 22px; border: 1px solid rgba(184, 134, 58, 0.07);
-        box-shadow: 0 8px 24px rgba(0,0,0,0.02);
-    }
-    .kpi-label { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #8A6A1E; }
-    .kpi-value { font-size: 1.65rem; font-weight: 800; color: #1e1e2a; margin-top: 4px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 0.8rem; color: #7b6b5a; margin-top: 4px; }
-    .kpi-sub.up { color: #1f9d6a; font-weight: 700; }
-    .kpi-sub.down { color: #c94b4b; font-weight: 700; }
+@php
+    $isTickets = $scope === 'tickets';
+    $route = $isTickets ? 'admin.transactions.tickets' : 'admin.transactions.index';
+    $money = fn ($v, $dp = 0) => \App\Services\AdminDashboard::money((float) $v, $dp);
+    $n = fn ($v) => number_format((float) $v);
+    $fyQ = ['fy' => $fy];
+    $filterQ = array_filter(['type' => $isTickets ? null : $list['type'], 'method' => $list['method'], 'status' => $list['status'], 'channel' => $list['channel']]);
+    $listQ = $filterQ + array_filter($dates);
+    $url = fn (array $q = []) => route($route, array_filter(array_merge($fyQ, $q), fn ($v) => $v !== null && $v !== ''));
+    $terminalQ = $fy === 'all' ? ['period' => 'all'] : ['period' => 'custom', 'from' => $from, 'to' => $to];
+    $d = fn ($v) => \Carbon\Carbon::parse($v)->format('j M Y');
+    $exportQ = array_filter([
+        'date_from' => $ledgerFilters['date_from'], 'date_to' => $ledgerFilters['date_to'], 'grain' => $grain,
+        'event_id' => $isTickets ? 'tickets' : ($list['type'] ?: null),
+        'payment_method' => $list['method'] ?: null, 'status' => $list['status'] ?: null, 'channel' => $list['channel'] ?: null,
+    ]);
+    $statusBadge = fn ($s) => match ($s) { 'Paid' => 'green', 'Partially Paid', 'Pending' => 'amber', 'Pledge' => 'violet', 'Cancelled', 'Failed' => 'red', default => 'slate' };
+    $statusLabel = fn ($s) => $s === 'Partially Paid' ? 'Part paid' : $s;
+    $methodColour = ['Cash' => 'c5', 'EFT Terminal' => 'c1', 'Bank Transfer' => 'c0', 'Stripe' => 'c3', 'Cheque' => 'c2', 'Other' => 'c6'];
+    $methodTotal = collect($charts['by_method'])->sum('total');
+    $channelTotal = collect($charts['by_channel'])->sum('total');
+    $typeTotal = collect($charts['by_type'])->sum('total');
+    $sourceMax = collect($charts['top_sources'])->max('total') ?: 1;
+    $salesMax = $ticketSales->max('total') ?: 1;
+    $delta = $stats['change_pct'];
+    $grainNames = ['day' => 'Daily', 'week' => 'Weekly', 'month' => 'Monthly'];
+    $periodUnit = ['day' => 'Day', 'week' => 'Week', 'month' => 'Month'][$grain];
+    $statusCounts = collect($charts['by_status'])->pluck('total', 'label');
+    $listCount = $rows->count();
+@endphp
 
-    .section-label { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #8A6A1E; margin: 28px 0 14px; }
-    .section-label:first-of-type { margin-top: 0; }
-
-    .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 24px; }
-    .insight-card {
-        border-radius: 18px; padding: 16px 18px; display: flex; gap: 12px; align-items: flex-start;
-        border: 1px solid rgba(0,0,0,0.04); box-shadow: 0 6px 18px rgba(0,0,0,0.02);
-    }
-    .insight-card.tone-positive { background: #f0fbf6; border-color: rgba(31,157,106,0.18); }
-    .insight-card.tone-warning { background: #fff8ec; border-color: rgba(201,75,75,0.15); }
-    .insight-card.tone-info { background: #f4f7fd; border-color: rgba(42,111,219,0.14); }
-    .insight-icon {
-        width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-        font-size: 1.1rem; flex-shrink: 0;
-    }
-    .tone-positive .insight-icon { background: #1f9d6a; color: white; }
-    .tone-warning .insight-icon { background: #c94b4b; color: white; }
-    .tone-info .insight-icon { background: #2a6fdb; color: white; }
-    .insight-title { font-weight: 700; font-size: 0.92rem; color: #2d1f0e; }
-    .insight-body { font-size: 0.82rem; color: #6b5f52; margin-top: 2px; line-height: 1.35; }
-
-    .chart-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-bottom: 20px; }
-    @media (max-width: 992px) { .chart-grid { grid-template-columns: 1fr; } }
-    .chart-card {
-        background: white; border-radius: 22px; border: 1px solid rgba(184, 134, 58, 0.06);
-        box-shadow: 0 8px 24px rgba(0,0,0,0.02); padding: 20px 22px;
-    }
-    .chart-card h6 { font-weight: 700; color: #2d1f0e; margin-bottom: 14px; font-size: 0.92rem; }
-    .chart-card canvas { max-height: 280px; }
-    .mini-chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-    @media (max-width: 768px) { .mini-chart-row { grid-template-columns: 1fr; } }
-
-    .table-card {
-        background: white; border-radius: 24px; border: 1px solid rgba(184, 134, 58, 0.06);
-        box-shadow: 0 8px 24px rgba(0,0,0,0.02); overflow: hidden; margin-bottom: 24px;
-    }
-    .table-card .card-header {
-        background: transparent; border-bottom: 1px solid #f0ece6; padding: 18px 24px; font-weight: 600;
-        font-size: 1.05rem; color: #2d1f0e; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-    }
-    .table-card .table thead th { font-weight: 600; color: #5a4e3e; border-bottom: 2px solid #f0ece6; padding: 14px 16px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; background: #faf8f5; }
-    .table-card .table tbody td { padding: 12px 16px; border-bottom: 1px solid #f5f0ea; color: #1e1e2a; font-weight: 500; vertical-align: middle; font-size: 0.88rem; }
-    .table-card .table tbody tr:hover { background: #faf8f5; }
-    .channel-pill {
-        display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 700;
-        background: #f3ebe0; color: #8A6A1E;
-    }
-    .channel-pill.channel-unknown { background: #f0ece6; color: #8a8276; }
-
-    .section-label.collapsible { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; }
-    .section-label.collapsible .chevron { transition: transform 0.2s ease; font-size: 1rem; }
-    .section-label.collapsible[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
-
-    .export-actions { display: flex; gap: 8px; }
-    .export-btn {
-        border: 1px solid rgba(184, 134, 58, 0.25); background: white; color: #8A6A1E; font-weight: 700;
-        font-size: 0.82rem; border-radius: 10px; padding: 7px 14px; display: inline-flex; align-items: center; gap: 6px;
-        text-decoration: none;
-    }
-    .export-btn:hover { background: #faf4e8; color: #8A6A1E; }
-
-    /* DataTables customization to match the page's own table styling. The table-card has
-       no side padding of its own (the table sits flush against its rounded edges), so the
-       length/search controls row and the info/pagination row below the table both need
-       their own horizontal gutter here or they'd touch the card's edge. */
-    .table-card .dataTables_wrapper { display: block; padding: 0 24px 18px; }
-    .table-card .dataTables_wrapper > .row:first-child { padding-top: 16px; margin-bottom: 4px; }
-    .dataTables_wrapper .dataTables_filter input {
-        border-radius: 10px; border: 1px solid #e3dccf; padding: 6px 12px; margin-left: 8px;
-    }
-    .dataTables_wrapper .dataTables_length select {
-        border-radius: 10px; border: 1px solid #e3dccf; margin: 0 6px; min-width: 70px;
-        padding: 6px 26px 6px 10px;
-    }
-    .dataTables_wrapper .dataTables_paginate .paginate_button { border-radius: 8px !important; }
-    .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #b8863a !important; border-color: #b8863a !important; color: white !important; }
-    .dataTables_wrapper .dataTables_info { color: #7b6b5a; font-size: 0.82rem; }
-    .table-card .card-header-controls { padding: 12px 24px; border-bottom: 1px solid #f0ece6; }
-</style>
+@section('appbar-tools')
+    @include('admin.partials.fy-picker', ['action' => route($route), 'keep' => ['tab' => $tab, 'grain' => request('grain')] + $filterQ])
+    <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download me-1"></i>Export</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ route('admin.transactions.export.excel', $exportQ) }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Excel (all sheets)</a></li>
+            <li><a class="dropdown-item" href="{{ route('admin.transactions.export.pdf', $exportQ) }}"><i class="bi bi-file-earmark-pdf me-2 text-danger"></i>PDF</a></li>
+        </ul>
+    </div>
+    @if($isTickets)
+        <a href="{{ route('admin.tickets.pos') }}" class="btn btn-primary"><i class="bi bi-cart3 me-1"></i>Ticket POS</a>
+    @endif
 @endsection
 
 @section('content')
-<div class="page-header">
-    <h1><i class="bi bi-graph-up-arrow"></i>Transactions</h1>
-    <div class="subtitle">Every donation, ticket order and card payment, unified — revenue, trends and channel insights across every Event Portal, the Pooja Portal, Registers, Kiosks and POS counters.</div>
-</div>
+<div class="dash">
+    <nav class="adm-tabs" role="tablist" aria-label="{{ $isTickets ? 'Tickets' : 'Transactions' }} views">
+        <a href="{{ $url(['tab' => 'insights'] + $listQ) }}" data-tab="insights" role="tab" class="{{ $tab === 'insights' ? 'is-active' : '' }}" aria-selected="{{ $tab === 'insights' ? 'true' : 'false' }}"><i class="bi bi-graph-up"></i>Insights</a>
+        <a href="{{ $url(['tab' => 'list'] + $listQ) }}" data-tab="list" role="tab" class="{{ $tab === 'list' ? 'is-active' : '' }}" aria-selected="{{ $tab === 'list' ? 'true' : 'false' }}"><i class="bi bi-list-ul"></i>{{ $isTickets ? 'All orders' : 'All transactions' }} <span class="adm-tabs__count">{{ $n($listCount) }}{{ $listCount >= 1000 ? '+' : '' }}</span></a>
+        @if($isTickets && Route::has('admin.tickets.index'))
+            <a href="{{ route('admin.tickets.index') }}" class="ms-auto"><i class="bi bi-ticket-detailed"></i>Ticket catalogue</a>
+        @endif
+    </nav>
 
-<div class="hub-links">
-    <a href="{{ route('admin.donations.index') }}" class="hub-link"><i class="bi bi-cash-coin"></i>All Donations</a>
-    <a href="{{ route('admin.tickets.index') }}" class="hub-link"><i class="bi bi-ticket-perforated-fill"></i>All Ticket Orders</a>
-    <a href="{{ route('admin.reports.index') }}" class="hub-link"><i class="bi bi-bar-chart-fill"></i>Reports</a>
-    <a href="{{ route('admin.logs.index') }}" class="hub-link"><i class="bi bi-journal-text"></i>Audit Logs</a>
-    <span class="export-actions ms-auto">
-        <a href="{{ route('admin.transactions.export.excel', request()->query()) }}" class="export-btn"><i class="bi bi-file-earmark-excel"></i>Export Excel</a>
-        <a href="{{ route('admin.transactions.export.pdf', request()->query()) }}" class="export-btn"><i class="bi bi-file-earmark-pdf"></i>Export PDF</a>
-    </span>
-</div>
+    {{-- ═════════════ Insights ═════════════ --}}
+    <div class="adm-pane {{ $tab === 'insights' ? 'is-active' : '' }}" data-pane="insights" id="insightsBody">
+        <p class="dash-card__hint mb-0">{{ $isTickets ? 'Ticket sales' : 'Every donation, pledge and ticket order' }} for <strong>{{ $label }}</strong>@if($from) ({{ $d($from) }} – {{ $d($to) }})@endif.</p>
 
-<div class="filter-bar">
-    <form method="GET" action="{{ route('admin.transactions.index') }}" class="row g-2 align-items-center">
-        <div class="col-md-2">
-            <select name="event_id" class="form-select rounded-3">
-                <option value="">All Sources</option>
-                <option value="tickets" {{ $filters['event_id'] === 'tickets' ? 'selected' : '' }}>Pooja Portal (Tickets)</option>
-                @foreach($events as $e)
-                    <option value="{{ $e->event_id }}" {{ (string) $filters['event_id'] === (string) $e->event_id ? 'selected' : '' }}>{{ $e->event_name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="col-md-2">
-            <select name="channel" class="form-select rounded-3">
-                <option value="">Any Channel</option>
-                @foreach($channels as $c)
-                    <option value="{{ $c }}" {{ $filters['channel'] === $c ? 'selected' : '' }}>{{ \App\Services\TransactionChannel::label($c) }}</option>
-                @endforeach
-                <option value="unknown" {{ $filters['channel'] === 'unknown' ? 'selected' : '' }}>Unknown / Legacy</option>
-            </select>
-        </div>
-        <div class="col-md-2">
-            <select name="payment_method" class="form-select rounded-3">
-                <option value="">Any Method</option>
-                @foreach(['Cash','Bank Transfer','EFT Terminal','UPI','Cheque','Stripe'] as $m)
-                    <option value="{{ $m }}" {{ $filters['payment_method'] === $m ? 'selected' : '' }}>{{ $m }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="col-md-2">
-            <select name="status" class="form-select rounded-3">
-                <option value="">Any Status</option>
-                @foreach(['Paid','Partially Paid','Pending','Pledge','Cancelled'] as $s)
-                    <option value="{{ $s }}" {{ $filters['status'] === $s ? 'selected' : '' }}>{{ $s }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="col-md-2">
-            <select name="operator_id" class="form-select rounded-3">
-                <option value="">Any Operator</option>
-                @foreach($operators as $op)
-                    <option value="{{ $op->id }}" {{ (string) $filters['operator_id'] === (string) $op->id ? 'selected' : '' }}>{{ $op->name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="col-md-2">
-            <select name="provider" class="form-select rounded-3">
-                <option value="">Any Card Provider</option>
-                <option value="linkly" {{ $providerFilter === 'linkly' ? 'selected' : '' }}>Linkly Cloud</option>
-                <option value="cba_sci" {{ $providerFilter === 'cba_sci' ? 'selected' : '' }}>CBA Smart Terminal</option>
-            </select>
-        </div>
-        <div class="col-md-2">
-            <select id="quickRange" class="form-select rounded-3">
-                <option value="">Quick Range…</option>
-                <option value="today">Today</option>
-                <option value="yesterday">Yesterday</option>
-                <option value="this_week">This Week</option>
-                <option value="last_7">Last 7 Days</option>
-                <option value="this_month">This Month</option>
-                <option value="last_month">Last Month</option>
-                <option value="this_quarter">This Quarter</option>
-                <option value="this_year">This Year</option>
-            </select>
-        </div>
-        <div class="col-md-2">
-            <input type="date" name="date_from" id="dateFrom" class="form-control rounded-3" value="{{ $filters['date_from'] }}" placeholder="From">
-        </div>
-        <div class="col-md-2">
-            <input type="date" name="date_to" id="dateTo" class="form-control rounded-3" value="{{ $filters['date_to'] }}" placeholder="To">
-        </div>
-        <div class="col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Filter</button>
-            @if(array_filter($filters) || $providerFilter)
-            <a href="{{ route('admin.transactions.index') }}" class="btn btn-outline-secondary rounded-pill px-3">Clear</a>
+        <section class="dash-kpis" aria-label="Key figures">
+            <div class="dash-kpi">
+                <span class="dash-kpi__icon tone-green"><i class="bi bi-cash-coin"></i></span>
+                <span class="dash-kpi__label">Received</span>
+                <span class="dash-kpi__value">{{ $money($stats['total_paid']) }}
+                    @if($delta !== null && $fy !== 'all')<span class="dash-delta dash-delta--{{ $delta > 0 ? 'up' : ($delta < 0 ? 'down' : 'flat') }}" title="Compared with the same dates last year, {{ $d($stats['prev_from']) }} – {{ $d($stats['prev_to']) }}"><i class="bi bi-arrow-{{ $delta >= 0 ? 'up' : 'down' }}-right"></i>{{ $delta > 0 ? '+' : '' }}{{ $delta }}%</span>@endif
+                </span>
+                <span class="dash-kpi__sub">@if($fy !== 'all')Same dates last year {{ $money($stats['prev_period_paid']) }}@else Since the first record @endif</span>
+            </div>
+            <div class="dash-kpi">
+                <span class="dash-kpi__icon tone-blue"><i class="bi bi-receipt"></i></span>
+                <span class="dash-kpi__label">{{ $isTickets ? 'Orders paid' : 'Payments' }}</span>
+                <span class="dash-kpi__value">{{ $n($stats['paid_count']) }}</span>
+                <span class="dash-kpi__sub">Average {{ $money($stats['average_txn'], 2) }} {{ $isTickets ? 'per order' : 'per payment' }}</span>
+            </div>
+            <a class="dash-kpi" href="{{ $url(['tab' => 'list', 'status' => 'open']) }}">
+                <span class="dash-kpi__icon tone-violet"><i class="bi bi-hourglass-split"></i></span>
+                <span class="dash-kpi__label">{{ $isTickets ? 'Pending orders' : 'Still owed' }}</span>
+                <span class="dash-kpi__value {{ $stats['pending_amount'] > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $money($stats['pending_amount']) }}</span>
+                <span class="dash-kpi__sub">{{ $n($stats['pending_count']) }} {{ $isTickets ? 'orders not yet paid' : 'pledges & pending payments' }}</span>
+            </a>
+            @if($isTickets)
+            <div class="dash-kpi">
+                <span class="dash-kpi__icon tone-rose"><i class="bi bi-ticket-perforated"></i></span>
+                <span class="dash-kpi__label">Tickets sold</span>
+                <span class="dash-kpi__value">{{ $n($ticketSales->sum('quantity')) }}</span>
+                <span class="dash-kpi__sub">{{ $ticketSales->count() }} {{ $ticketSales->count() === 1 ? 'ticket type' : 'ticket types' }}@if($ticketSales->isNotEmpty()) · best seller {{ $ticketSales->sortByDesc('quantity')->first()->name }}@endif</span>
+            </div>
+            @else
+            <a class="dash-kpi" href="{{ route('admin.transactions.terminals', $terminalQ) }}" title="Open the card terminal log">
+                <span class="dash-kpi__icon tone-blue"><i class="bi bi-credit-card-2-front"></i></span>
+                <span class="dash-kpi__label">Card approvals</span>
+                @if($terminal && $terminal['rate'] !== null)
+                    <span class="dash-kpi__value">{{ rtrim(rtrim(number_format($terminal['rate'], 1), '0'), '.') }}<small>%</small></span>
+                    <span class="dash-progress" role="progressbar" aria-valuenow="{{ (int) $terminal['rate'] }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ min(100, $terminal['rate']) }}%"></span></span>
+                    <span class="dash-kpi__sub">{{ $n($terminal['approved']) }} approved · {{ $n($terminal['declined']) }} declined @if($terminal['cancelled']) · {{ $n($terminal['cancelled']) }} cancelled @endif</span>
+                @else
+                    <span class="dash-kpi__value dash-kpi__value--empty">—</span>
+                    <span class="dash-kpi__sub">No card terminal payments in this period</span>
+                @endif
+            </a>
             @endif
-        </div>
-    </form>
-</div>
+        </section>
 
-<div class="kpi-grid">
-    <div class="kpi-card">
-        <div class="kpi-label">Revenue (Paid)</div>
-        <div class="kpi-value">{{ $temple['currency'] ?? 'AUD' }} {{ number_format($stats['total_paid'], 2) }}</div>
-        @if($stats['change_pct'] !== null)
-        <div class="kpi-sub {{ $stats['change_pct'] >= 0 ? 'up' : 'down' }}">
-            <i class="bi bi-arrow-{{ $stats['change_pct'] >= 0 ? 'up' : 'down' }}-short"></i>{{ abs($stats['change_pct']) }}% vs previous period
-        </div>
+        <section class="dash-grid">
+            <article class="dash-card dash-span-3">
+                <header class="dash-card__head">
+                    <h2><i class="bi bi-bar-chart-line"></i> Money received</h2>
+                    <span class="dash-card__hint">By {{ $trend['grain'] }}, split by how it was paid</span>
+                </header>
+                @if($stats['total_paid'] > 0)
+                    <div class="dash-chart" style="height:260px"><canvas id="chTrend" aria-label="Money received by {{ $trend['grain'] }}"></canvas></div>
+                @else
+                    <p class="dash-empty"><i class="bi bi-inbox"></i> Nothing received in this period.</p>
+                @endif
+            </article>
+
+            @if($isTickets)
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-trophy"></i> Best sellers</h2></header>
+                @if($ticketSales->isNotEmpty())
+                    <ul class="dash-bars">
+                        @foreach($ticketSales->take(7) as $i => $t)
+                        <li>
+                            <span class="dash-bars__label" title="{{ $t->name }}">{{ $t->name }}</span>
+                            <span class="dash-bars__track"><span class="dash-bars__fill c{{ $i % 7 }}" style="width:{{ round(100 * $t->total / $salesMax) }}%"></span></span>
+                            <span class="dash-bars__val">{{ $money($t->total) }}<small>× {{ $n($t->quantity) }}</small></span>
+                        </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="dash-empty">No tickets sold in this period.</p>
+                @endif
+            </article>
+            @else
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-pie-chart"></i> By type</h2></header>
+                @if($typeTotal > 0)
+                    <ul class="dash-bars">
+                        @foreach($charts['by_type'] as $i => $t)
+                        <li>
+                            <span class="dash-bars__label"><a href="{{ $url(['tab' => 'list', 'type' => $t['key']]) }}">{{ $t['label'] }}</a></span>
+                            <span class="dash-bars__track"><span class="dash-bars__fill c{{ $i }}" style="width:{{ round(100 * $t['total'] / $typeTotal) }}%"></span></span>
+                            <span class="dash-bars__val">{{ $money($t['total']) }}<small>{{ round(100 * $t['total'] / $typeTotal) }}%</small></span>
+                        </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="dash-empty">Nothing received in this period.</p>
+                @endif
+            </article>
+            @endif
+        </section>
+
+        <section class="dash-grid">
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-wallet2"></i> How people paid</h2></header>
+                @if($methodTotal > 0)
+                    <ul class="dash-bars">
+                        @foreach($charts['by_method'] as $m)
+                        @php $key = \App\Services\TransactionReport::normaliseMethod($m['label']); @endphp
+                        <li>
+                            <span class="dash-bars__label"><a href="{{ $url(['tab' => 'list', 'method' => $m['label']]) }}">{{ \App\Services\TransactionReport::methodLabel($key === 'Other' ? ($m['label'] ?: 'Other') : $key) }}</a></span>
+                            <span class="dash-bars__track"><span class="dash-bars__fill {{ $methodColour[$key] ?? 'c6' }}" style="width:{{ round(100 * $m['total'] / $methodTotal) }}%"></span></span>
+                            <span class="dash-bars__val">{{ $money($m['total']) }}<small>{{ round(100 * $m['total'] / $methodTotal) }}%</small></span>
+                        </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="dash-empty">Nothing received in this period.</p>
+                @endif
+            </article>
+
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-shop"></i> Channels</h2></header>
+                @if($channelTotal > 0)
+                    <div class="dash-donut">
+                        <div class="dash-chart" style="height:150px"><canvas id="chChannels" aria-label="Money received by channel"></canvas></div>
+                        <div class="dash-donut__centre"><strong>{{ count($charts['by_channel']) }}</strong><span>{{ count($charts['by_channel']) === 1 ? 'channel' : 'channels' }}</span></div>
+                    </div>
+                    <ul class="dash-legend">
+                        @foreach($charts['by_channel'] as $i => $c)
+                        <li>
+                            <span class="dash-legend__dot c{{ $i % 7 }}"></span>
+                            <a class="dash-legend__name" href="{{ $url(['tab' => 'list', 'channel' => $c['key']]) }}" title="{{ $c['label'] }}">{{ $c['label'] }}</a>
+                            <span class="dash-legend__val">{{ round(100 * $c['total'] / $channelTotal) }}<small>%</small></span>
+                        </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="dash-empty">Nothing received in this period.</p>
+                @endif
+            </article>
+
+            @if(!$isTickets)
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-diagram-3"></i> Top sources</h2></header>
+                @if(count($charts['top_sources']))
+                    <ul class="dash-bars">
+                        @foreach($charts['top_sources'] as $i => $s)
+                        <li>
+                            <span class="dash-bars__label" title="{{ $s['label'] }}"><a href="{{ $url(['tab' => 'list', 'type' => $s['key']]) }}">{{ $s['label'] }}</a></span>
+                            <span class="dash-bars__track"><span class="dash-bars__fill c{{ $i % 7 }}" style="width:{{ round(100 * $s['total'] / $sourceMax) }}%"></span></span>
+                            <span class="dash-bars__val">{{ $money($s['total']) }}</span>
+                        </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="dash-empty">Nothing received in this period.</p>
+                @endif
+            </article>
+            @else
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-check2-square"></i> Order status</h2></header>
+                <ul class="dash-legend">
+                    @foreach(['Paid', 'Pending', 'Cancelled'] as $s)
+                    <li>
+                        <span class="dash-legend__dot" style="background:var(--bs-{{ ['Paid' => 'success', 'Pending' => 'warning', 'Cancelled' => 'danger'][$s] }})"></span>
+                        <a class="dash-legend__name" href="{{ $url(['tab' => 'list', 'status' => $s]) }}">{{ $s }}</a>
+                        <span class="dash-legend__val">{{ $n($statusCounts[$s] ?? 0) }}</span>
+                    </li>
+                    @endforeach
+                </ul>
+            </article>
+            @endif
+
+            <article class="dash-card">
+                <header class="dash-card__head"><h2><i class="bi bi-lightbulb"></i> Insights</h2></header>
+                <div class="d-flex flex-column gap-2">
+                    @forelse(array_slice($insights, 0, 4) as $in)
+                    @php $tone = ['positive' => 'green', 'warning' => 'amber', 'info' => 'blue'][$in['tone']] ?? 'slate'; @endphp
+                    <div class="dash-insight">
+                        <span class="dash-insight__icon tone-{{ $tone }}"><i class="bi {{ $in['icon'] }}"></i></span>
+                        <span><strong>{{ $in['title'] }}</strong><small>{{ $in['body'] }}</small></span>
+                    </div>
+                    @empty
+                    <p class="dash-empty">Not enough activity in this period for insights.</p>
+                    @endforelse
+                </div>
+            </article>
+        </section>
+
+        <article class="dash-card" id="periodReport">
+            <header class="dash-card__head">
+                <h2><i class="bi bi-table"></i> {{ $grainNames[$grain] }} breakdown</h2>
+                <nav class="dash-seg" aria-label="Group by">
+                    @foreach($grainNames as $key => $label)
+                        <a href="{{ $url(['grain' => $key, 'tab' => 'insights'] + $listQ) }}#periodReport" class="{{ $grain === $key ? 'is-active' : '' }}">{{ $label }}</a>
+                    @endforeach
+                </nav>
+            </header>
+            @if(count($periodTable['rows']))
+            <div class="dash-table-wrap">
+                <table class="dash-table" id="periodTable">
+                    <thead>
+                        <tr>
+                            <th>{{ $periodUnit }}</th>
+                            <th class="num">{{ $isTickets ? 'Orders' : 'Payments' }}</th>
+                            <th class="num">Received</th>
+                            @foreach($periodTable['columns'] as $m)
+                                <th class="num">{{ \App\Services\TransactionReport::methodLabel($m) }}</th>
+                            @endforeach
+                            <th class="num">{{ $isTickets ? 'Pending' : 'Still owed' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($periodTable['rows'] as $b)
+                        <tr>
+                            <td><a href="{{ $url(['tab' => 'list', 'from' => $b['from'], 'to' => $b['to']]) }}" title="See these transactions">{{ $b['label'] }}</a></td>
+                            <td class="num">{{ $n($b['count']) }}</td>
+                            <td class="num"><strong>{{ $money($b['received'], 2) }}</strong></td>
+                            @foreach($periodTable['columns'] as $m)
+                                <td class="num {{ ($b['methods'][$m] ?? 0) > 0 ? '' : 'muted' }}">{{ ($b['methods'][$m] ?? 0) > 0 ? $money($b['methods'][$m], 2) : '—' }}</td>
+                            @endforeach
+                            <td class="num {{ $b['owed'] > 0 ? '' : 'muted' }}">{{ $b['owed'] > 0 ? $money($b['owed'], 2) : '—' }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total</td>
+                            <td class="num">{{ $n($periodTable['totals']['count']) }}</td>
+                            <td class="num">{{ $money($periodTable['totals']['received'], 2) }}</td>
+                            @foreach($periodTable['columns'] as $m)
+                                <td class="num">{{ $money($periodTable['totals']['methods'][$m], 2) }}</td>
+                            @endforeach
+                            <td class="num">{{ $money($periodTable['totals']['owed'], 2) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            @else
+                <p class="dash-empty"><i class="bi bi-inbox"></i> Nothing received or owed in this period.</p>
+            @endif
+        </article>
+    </div>
+
+    {{-- ═════════════ All transactions ═════════════ --}}
+    <div class="adm-pane {{ $tab === 'list' ? 'is-active' : '' }}" data-pane="list">
+        <form class="adm-toolbar" method="get" action="{{ route($route) }}" data-autosubmit>
+            <input type="hidden" name="fy" value="{{ $fy }}">
+            <input type="hidden" name="tab" value="list">
+            @unless($isTickets)
+            <label class="adm-filter {{ $list['type'] ? 'is-set' : '' }}"><span>Type</span>
+                <select name="type" aria-label="Type">
+                    <option value="">All types</option>
+                    @foreach(\App\Services\TransactionReport::TYPES as $k => $v)
+                        <option value="{{ $k }}" @selected($list['type'] === $k)>{{ $v }}</option>
+                    @endforeach
+                    @if($events->isNotEmpty())
+                    <optgroup label="One event">
+                        @foreach($events as $e)
+                            <option value="{{ $e->event_id }}" @selected((string) $list['type'] === (string) $e->event_id)>{{ $e->event_name }}</option>
+                        @endforeach
+                    </optgroup>
+                    @endif
+                </select>
+            </label>
+            @endunless
+            <label class="adm-filter {{ $list['method'] ? 'is-set' : '' }}"><span>Method</span>
+                <select name="method" aria-label="Payment method">
+                    <option value="">Any</option>
+                    @foreach(\App\Services\PaymentMethods::enabled() as $m)
+                        <option value="{{ $m }}" @selected($list['method'] === $m)>{{ \App\Services\TransactionReport::methodLabel($m) }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="adm-filter {{ $list['status'] ? 'is-set' : '' }}"><span>Status</span>
+                <select name="status" aria-label="Status">
+                    <option value="">Any</option>
+                    @unless($isTickets)<option value="open" @selected($list['status'] === 'open')>Still owed</option>@endunless
+                    @foreach($isTickets ? ['Paid', 'Pending', 'Cancelled'] : \App\Services\TransactionReport::STATUSES as $s)
+                        <option value="{{ $s }}" @selected($list['status'] === $s)>{{ $statusLabel($s) }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="adm-filter {{ $list['channel'] ? 'is-set' : '' }}"><span>Channel</span>
+                <select name="channel" aria-label="Channel">
+                    <option value="">Any</option>
+                    @foreach(\App\Services\TransactionChannel::all() as $c)
+                        <option value="{{ $c }}" @selected($list['channel'] === $c)>{{ \App\Services\TransactionChannel::label($c) }}</option>
+                    @endforeach
+                    <option value="unknown" @selected($list['channel'] === 'unknown')>Not recorded</option>
+                </select>
+            </label>
+            @if($months)
+            <label class="adm-filter {{ $dates['month'] ? 'is-set' : '' }}"><span>Month</span>
+                <select name="month" aria-label="Month" data-month>
+                    <option value="">Whole year</option>
+                    @foreach(array_reverse($months, true) as $k => $v)
+                        <option value="{{ $k }}" @selected($dates['month'] === $k)>{{ $v }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @endif
+            <label class="adm-filter {{ $dates['from'] || $dates['to'] ? 'is-set' : '' }}"><span>Dates</span>
+                <input type="date" name="from" value="{{ $dates['from'] }}" aria-label="From date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
+                <span class="adm-filter__to">to</span>
+                <input type="date" name="to" value="{{ $dates['to'] }}" aria-label="To date" data-date @if($from) min="{{ $from }}" max="{{ $to }}" @endif>
+            </label>
+            @if($listQ)
+                <a class="adm-clear" href="{{ $url(['tab' => 'list']) }}"><i class="bi bi-x-circle me-1"></i>Clear filters</a>
+            @endif
+            <span class="adm-toolbar__spacer"></span>
+            @if(array_filter($dates))<span class="adm-toolbar__note">Showing {{ $d($ledgerFilters['date_from']) }} – {{ $d($ledgerFilters['date_to']) }}</span>@endif
+            <noscript><button type="submit" class="btn btn-primary btn-sm">Apply</button></noscript>
+        </form>
+
+        <article class="dash-card dash-card--flush">
+            <div class="dash-table-wrap">
+                <table class="dash-table" id="ledgerTable" data-noun="{{ $isTickets ? 'orders' : 'transactions' }}">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>{{ $isTickets ? 'Customer' : 'Donor / customer' }}</th>
+                            <th>{{ $isTickets ? 'Order' : 'Type' }}</th>
+                            <th>Channel</th>
+                            <th>Method</th>
+                            <th class="num">Amount</th>
+                            <th>Status</th>
+                            @if($isTickets)<th>Sold by</th>@endif
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($rows as $row)
+                        <tr data-status="{{ strtolower($row->status) }}">
+                            <td class="text-nowrap" data-order="{{ $row->created_at->timestamp }}">{{ $row->created_at->format('j M Y') }}<small class="d-block text-muted">{{ $row->created_at->format('g:i a') }}</small></td>
+                            <td>{{ $row->donor ?: ($row->is_tickets ? 'Walk-in' : 'Anonymous') }}</td>
+                            <td>
+                                @if($isTickets)
+                                    TO{{ str_pad($row->id, 5, '0', STR_PAD_LEFT) }}
+                                @else
+                                    {{ $row->source_label }}<small class="d-block text-muted">{{ $row->type }}</small>
+                                @endif
+                            </td>
+                            <td class="muted">{{ $row->channel_label }}</td>
+                            <td>{{ $row->payment_method ? \App\Services\TransactionReport::methodLabel(\App\Services\TransactionReport::normaliseMethod($row->payment_method) === 'Other' ? $row->payment_method : \App\Services\TransactionReport::normaliseMethod($row->payment_method)) : '—' }}</td>
+                            <td class="num" data-order="{{ $row->amount }}"><strong>{{ $money($row->amount, 2) }}</strong></td>
+                            <td><span class="dash-badge dash-badge--{{ $statusBadge($row->status) }}">{{ $statusLabel($row->status) }}</span></td>
+                            @if($isTickets)<td class="muted">{{ $row->operator_name ?? '—' }}</td>@endif
+                        </tr>
+                        @empty
+                        <tr><td colspan="{{ $isTickets ? 8 : 7 }}" class="dash-empty">Nothing matches these dates and filters.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </article>
+        @if($listCount >= 1000)
+            <p class="dash-card__hint">Showing the newest 1,000. The Excel export has every record.</p>
         @endif
     </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Paid Transactions</div>
-        <div class="kpi-value">{{ number_format($stats['paid_count']) }}</div>
-        <div class="kpi-sub">Avg {{ $temple['currency'] ?? 'AUD' }} {{ number_format($stats['average_txn'], 2) }} / transaction</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Pending</div>
-        <div class="kpi-value">{{ $temple['currency'] ?? 'AUD' }} {{ number_format($stats['pending_amount'], 2) }}</div>
-        <div class="kpi-sub">{{ number_format($stats['pending_count']) }} awaiting confirmation</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Cancelled</div>
-        <div class="kpi-value">{{ number_format($stats['cancelled_count']) }}</div>
-        <div class="kpi-sub">Of {{ number_format($stats['total_count']) }} total records</div>
-    </div>
 </div>
 
-<div class="section-label collapsible" data-bs-toggle="collapse" data-bs-target="#insightsBody" aria-expanded="true" role="button">
-    <span><i class="bi bi-stars me-1"></i>Insights &amp; Trends</span>
-    <i class="bi bi-chevron-down chevron"></i>
-</div>
-<div class="collapse show" id="insightsBody">
-    <div class="insights-grid">
-        @foreach($insights as $insight)
-        <div class="insight-card tone-{{ $insight['tone'] }}">
-            <div class="insight-icon"><i class="bi {{ $insight['icon'] }}"></i></div>
-            <div>
-                <div class="insight-title">{{ $insight['title'] }}</div>
-                <div class="insight-body">{{ $insight['body'] }}</div>
-            </div>
-        </div>
-        @endforeach
-    </div>
-
-    <div class="chart-grid">
-        <div class="chart-card">
-            <h6><i class="bi bi-graph-up me-1"></i>Revenue Trend ({{ $stats['window_days'] }} days)</h6>
-            <canvas id="trendChart"></canvas>
-        </div>
-        <div class="chart-card">
-            <h6><i class="bi bi-trophy-fill me-1"></i>Top Sources</h6>
-            <canvas id="topSourcesChart"></canvas>
-        </div>
-    </div>
-
-    <div class="mini-chart-row">
-        <div class="chart-card">
-            <h6><i class="bi bi-credit-card-fill me-1"></i>Revenue by Payment Method</h6>
-            <canvas id="methodChart"></canvas>
-        </div>
-        <div class="chart-card">
-            <h6><i class="bi bi-shop me-1"></i>Revenue by Channel</h6>
-            <canvas id="channelChart"></canvas>
-        </div>
-    </div>
-</div>
-
-<div class="section-label"><i class="bi bi-receipt me-1"></i>Unified Ledger</div>
-<div class="table-card">
-    <div class="card-header">
-        <span>Donations & Ticket Orders ({{ $rows->count() }}@if($rows->count() === 300)+@endif)</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table align-middle" id="ledgerTable">
-            <thead>
-                <tr>
-                    <th>Date/Time</th>
-                    <th>Source</th>
-                    <th>Type</th>
-                    <th>Donor/Customer</th>
-                    <th>Channel</th>
-                    <th>Method</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                    <th>Operator</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                <tr>
-                    <td>{{ $row->created_at->format('d M Y, h:i A') }}</td>
-                    <td>{{ $row->source_label }}</td>
-                    <td>{{ $row->type }}</td>
-                    <td>{{ $row->donor ?? '—' }}</td>
-                    <td><span class="channel-pill {{ $row->channel ? '' : 'channel-unknown' }}">{{ $row->channel_label }}</span></td>
-                    <td>{{ $row->payment_method }}</td>
-                    <td>{{ $temple['currency'] ?? 'AUD' }} {{ number_format($row->amount, 2) }}</td>
-                    <td>
-                        <span class="badge {{ $row->status === 'Paid' ? 'bg-success' : ($row->status === 'Cancelled' ? 'bg-danger' : 'bg-secondary') }}">{{ $row->status }}</span>
-                    </td>
-                    <td>{{ $row->operator_name ?? '—' }}</td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="9" class="text-center text-muted py-5">
-                        <i class="bi bi-receipt fs-1 d-block mb-2 text-warning"></i>
-                        No donations or ticket orders match these filters.
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div class="section-label"><i class="bi bi-credit-card me-1"></i>Card Terminal Activity</div>
-<div class="table-card">
-    <div class="card-header">
-        <span>EFT / mx51 Gateway Activity ({{ $gateway->count() }}@if($gateway->count() === 150)+@endif)</span>
-        <span class="text-muted" style="font-size:0.78rem; font-weight:500;">Approvals already appear above as a Paid donation/order — this is terminal-level health, not additional revenue.</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table align-middle" id="gatewayTable">
-            <thead>
-                <tr>
-                    <th>Date/Time</th>
-                    <th>Source</th>
-                    <th>Provider</th>
-                    <th>Terminal</th>
-                    <th>Type</th>
-                    <th>Channel</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                    <th>Operator</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($gateway as $row)
-                <tr>
-                    <td>{{ $row->created_at?->format('d M Y, h:i A') }}</td>
-                    <td>{{ $row->txn->event?->event_name ?? 'Pooja Portal (Tickets)' }}</td>
-                    <td>{{ $row->provider === 'linkly' ? 'Linkly Cloud' : 'CBA Smart Terminal' }}</td>
-                    <td>{{ $row->txn->eftTerminal?->label ?? '—' }}</td>
-                    <td class="text-capitalize">{{ strtolower($row->txn->txn_type ?? '') }}</td>
-                    <td><span class="channel-pill {{ ($row->txn->source_channel ?? null) ? '' : 'channel-unknown' }}">{{ \App\Services\TransactionChannel::label($row->txn->source_channel ?? null) }}</span></td>
-                    <td>{{ $row->txn->currency_code ?? 'AUD' }} {{ number_format($row->txn->amount ?? 0, 2) }}</td>
-                    <td>
-                        @php $status = $row->txn->status ?? ''; @endphp
-                        <span class="badge {{ in_array(strtoupper($status), ['APPROVED','FINALISED']) ? 'bg-success' : (in_array(strtoupper($status), ['DECLINED','FAILED','CANCELLED']) ? 'bg-danger' : 'bg-secondary') }}">{{ $status }}</span>
-                    </td>
-                    <td>{{ $row->txn->initiator?->name ?? '—' }}</td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="9" class="text-center text-muted py-5">
-                        <i class="bi bi-credit-card fs-1 d-block mb-2 text-warning"></i>
-                        No card terminal activity matches these filters.
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-</div>
+<script type="application/json" id="tx-data">{!! json_encode([
+    'trend' => $trend,
+    'channels' => collect($charts['by_channel'])->map(fn ($c) => ['label' => $c['label'], 'total' => round($c['total'], 2)])->values(),
+    'currency' => ($temple['currency'] ?? 'AUD') === 'AUD' ? '$' : (($temple['currency'] ?? '') . ' '),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 @endsection
 
 @section('page-js')
 <script src="{{ asset('vendor/chartjs/chart.min.js') }}"></script>
+<script src="{{ asset('js/admin-charts.js') }}?v={{ @filemtime(public_path('js/admin-charts.js')) }}"></script>
 <script>
 (function () {
-    const gold = '#b8863a';
-    const palette = ['#b8863a', '#2a6fdb', '#1f9d6a', '#c94b6e', '#8a6a1e', '#6f8fd0'];
-    const chartInstances = [];
+    const data = JSON.parse(document.getElementById('tx-data').textContent);
+    AdminCharts.trend('chTrend', data.trend, data.currency);
+    AdminCharts.donut('chChannels', data.channels, data.currency);
 
-    const trendCtx = document.getElementById('trendChart');
-    if (trendCtx) {
-        chartInstances.push(new Chart(trendCtx, {
-            type: 'line',
-            data: {
-                labels: @json($charts['trend_labels']),
-                datasets: [{
-                    label: 'Paid Revenue',
-                    data: @json($charts['trend_values']),
-                    borderColor: gold,
-                    backgroundColor: 'rgba(184,134,58,0.12)',
-                    fill: true,
-                    tension: 0.35,
-                    pointRadius: 2,
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } }
-            }
-        }));
-    }
-
-    const topSourcesCtx = document.getElementById('topSourcesChart');
-    if (topSourcesCtx) {
-        const sources = @json($charts['top_sources']);
-        chartInstances.push(new Chart(topSourcesCtx, {
-            type: 'bar',
-            data: {
-                labels: sources.map(s => s.label),
-                datasets: [{
-                    label: 'Revenue',
-                    data: sources.map(s => s.total),
-                    backgroundColor: palette,
-                    borderRadius: 8,
-                }]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: { x: { beginAtZero: true } }
-            }
-        }));
-    }
-
-    const methodCtx = document.getElementById('methodChart');
-    if (methodCtx) {
-        const methods = @json($charts['by_method']);
-        chartInstances.push(new Chart(methodCtx, {
-            type: 'doughnut',
-            data: {
-                labels: methods.map(m => m.label),
-                datasets: [{ data: methods.map(m => m.total), backgroundColor: palette }]
-            },
-            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
-        }));
-    }
-
-    const channelCtx = document.getElementById('channelChart');
-    if (channelCtx) {
-        const channels = @json($charts['by_channel']);
-        chartInstances.push(new Chart(channelCtx, {
-            type: 'doughnut',
-            data: {
-                labels: channels.map(c => c.label),
-                datasets: [{ data: channels.map(c => c.total), backgroundColor: palette }]
-            },
-            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
-        }));
-    }
-
-    // The charts now live inside the collapsible Insights panel — when it's re-opened
-    // after being collapsed, Chart.js needs an explicit resize since its canvases had
-    // zero width while hidden (display: none), so a stale/zero-size render would stick
-    // otherwise.
-    const insightsBody = document.getElementById('insightsBody');
-    if (insightsBody) {
-        insightsBody.addEventListener('shown.bs.collapse', function () {
-            chartInstances.forEach(c => c.resize());
+    // Views switch in place; the URL follows so a refresh or a shared link opens the same view.
+    document.querySelectorAll('.adm-tabs [data-tab]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            const tab = link.dataset.tab;
+            document.querySelectorAll('.adm-tabs [data-tab]').forEach(l => { l.classList.toggle('is-active', l === link); l.setAttribute('aria-selected', l === link ? 'true' : 'false'); });
+            document.querySelectorAll('.adm-pane').forEach(p => p.classList.toggle('is-active', p.dataset.pane === tab));
+            document.querySelectorAll('[data-fy-form] input[name="tab"]').forEach(i => i.value = tab);
+            history.replaceState(null, '', link.href);
+            if (window.jQuery && $.fn.dataTable) $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
         });
-    }
-})();
-</script>
-<script>
-$(function () {
-    // Quick date-range presets next to the From/To fields — picking one fills both date
-    // inputs and submits the filter form immediately, same as manually typing a range.
-    document.getElementById('quickRange').addEventListener('change', function () {
-        const val = this.value;
-        if (!val) return;
-        const fmt = d => d.toISOString().slice(0, 10);
-        const today = new Date();
-        let from = new Date(today), to = new Date(today);
-
-        switch (val) {
-            case 'today':
-                break;
-            case 'yesterday':
-                from.setDate(from.getDate() - 1);
-                to.setDate(to.getDate() - 1);
-                break;
-            case 'this_week':
-                from.setDate(today.getDate() - today.getDay());
-                break;
-            case 'last_7':
-                from.setDate(today.getDate() - 6);
-                break;
-            case 'this_month':
-                from = new Date(today.getFullYear(), today.getMonth(), 1);
-                break;
-            case 'last_month':
-                from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-                to = new Date(today.getFullYear(), today.getMonth(), 0);
-                break;
-            case 'this_quarter':
-                from = new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1);
-                break;
-            case 'this_year':
-                from = new Date(today.getFullYear(), 0, 1);
-                break;
-        }
-
-        document.getElementById('dateFrom').value = fmt(from);
-        document.getElementById('dateTo').value = fmt(to);
-        this.closest('form').submit();
     });
 
-    // Unified Ledger / Card Terminal Activity tables — search box + pagination, matching
-    // the DataTables convention already used on the other admin management pages.
-    const tableOptions = {
-        pageLength: 25,
-        order: [],
-        language: {
-            emptyTable: 'No records found.',
-            search: '',
-            searchPlaceholder: 'Search this table…',
-        },
-    };
-    if ($('#ledgerTable').length) {
-        $('#ledgerTable').DataTable(tableOptions);
-    }
-    if ($('#gatewayTable').length) {
-        $('#gatewayTable').DataTable(tableOptions);
+    // Filters apply as soon as one changes — no Apply button to find. A month and a date
+    // range are the same filter, so choosing one clears the other.
+    document.querySelectorAll('form[data-autosubmit] select').forEach(s => s.addEventListener('change', () => {
+        if (s.matches('[data-month]')) s.form.querySelectorAll('[data-date]').forEach(i => i.value = '');
+        s.form.submit();
+    }));
+    document.querySelectorAll('form[data-autosubmit] [data-date]').forEach(i => i.addEventListener('change', () => {
+        const month = i.form.querySelector('[data-month]');
+        if (month) month.value = '';
+        const [a, b] = i.form.querySelectorAll('[data-date]');
+        if (a.value && b.value) i.form.submit();
+    }));
+})();
+$(function () {
+    if ($('#ledgerTable tbody tr td').length > 1) {
+        $('#ledgerTable').DataTable({ order: [], language: { searchPlaceholder: 'Search name, event, amount…' } });
     }
 });
 </script>

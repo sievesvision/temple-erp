@@ -5,31 +5,31 @@
 @section('page-css')
 <style>
     .page-header {
-        background: white; border-radius: 24px; padding: 24px 32px; margin-bottom: 24px;
-        border: 1px solid rgba(184, 134, 58, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
+        background: white; border-radius: 12px; padding: 24px 32px; margin-bottom: 24px;
+        border: 1px solid rgba(37, 99, 235, 0.06); box-shadow: 0 8px 24px rgba(0,0,0,0.02);
     }
-    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #2d1f0e; margin: 0; }
-    .page-header h1 i { color: #b8863a; margin-right: 12px; }
-    .page-header .subtitle { color: #7b6b5a; font-size: 0.95rem; margin-top: 4px; }
+    .page-header h1 { font-weight: 700; font-size: 1.8rem; color: #0f172a; margin: 0; }
+    .page-header h1 i { color: #2563eb; margin-right: 12px; }
+    .page-header .subtitle { color: #475569; font-size: 0.95rem; margin-top: 4px; }
     .table-card {
-        background: white; border-radius: 24px; border: 1px solid rgba(184, 134, 58, 0.06);
+        background: white; border-radius: 12px; border: 1px solid rgba(37, 99, 235, 0.06);
         box-shadow: 0 8px 24px rgba(0,0,0,0.02); overflow: hidden;
     }
-    .table-card .card-header { background: transparent; border-bottom: 1px solid #f0ece6; padding: 18px 24px; font-weight: 600; font-size: 1.05rem; color: #2d1f0e; }
-    .table-card .table thead th { font-weight: 600; color: #5a4e3e; border-bottom: 2px solid #f0ece6; padding: 14px 16px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; background: #faf8f5; }
-    .table-card .table tbody td { padding: 14px 16px; border-bottom: 1px solid #f5f0ea; color: #1e1e2a; font-weight: 500; vertical-align: middle; }
-    .table-card .table tbody tr:hover { background: #faf8f5; }
+    .table-card .card-header { background: transparent; border-bottom: 1px solid #e2e8f0; padding: 18px 24px; font-weight: 600; font-size: 1.05rem; color: #0f172a; }
+    .table-card .table thead th { font-weight: 600; color: #334155; border-bottom: 2px solid #e2e8f0; padding: 14px 16px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; background: #f8fafc; }
+    .table-card .table tbody td { padding: 14px 16px; border-bottom: 1px solid #eff6ff; color: #0f172a; font-weight: 500; vertical-align: middle; }
+    .table-card .table tbody tr:hover { background: #f8fafc; }
     .btn-action-reset {
         background: rgba(139, 92, 246, 0.1); color: #8b5cf6; border: none; padding: 6px 14px;
-        border-radius: 40px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
+        border-radius: 8px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
     }
     .btn-action-reset:hover { background: #8b5cf6; color: white; }
     .btn-action-danger {
         background: rgba(220, 38, 38, 0.1); color: #dc2626; border: none; padding: 6px 14px;
-        border-radius: 40px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
+        border-radius: 8px; font-weight: 600; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 4px;
     }
     .btn-action-danger:hover { background: #dc2626; color: white; }
-    code.pairing-code { font-size: 1.3rem; letter-spacing: 0.2em; background: #faf8f5; padding: 4px 12px; border-radius: 8px; }
+    code.pairing-code { font-size: 1.3rem; letter-spacing: 0.2em; background: #f8fafc; padding: 4px 12px; border-radius: 8px; }
 </style>
 @endsection
 
@@ -39,7 +39,7 @@
         <h1><i class="bi bi-display"></i>Registers</h1>
         <div class="subtitle">Physical counters/stations — each one pairs to its own browser once, and can be pointed at a different event's or Ticket Sales' own default EFT terminal.</div>
     </div>
-    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;" data-bs-toggle="modal" data-bs-target="#createRegisterModal">
+    <button type="button" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;" data-bs-toggle="modal" data-bs-target="#createRegisterModal">
         <i class="bi bi-plus-lg me-1"></i>Create Register
     </button>
 </div>
@@ -136,8 +136,8 @@
                     <input type="text" name="name" class="form-control rounded-3" placeholder="e.g. Front Counter" required>
                 </div>
                 <div class="modal-footer border-0 pt-0">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#f0ece6; border:none; color:#1e1e2a;">Cancel</button>
-                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #b8863a, #d4a05a); border:none;">Create</button>
+                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal" style="background:#e2e8f0; border:none; color:#0f172a;">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white fw-bold rounded-pill px-4" style="background: linear-gradient(135deg, #2563eb, #3b82f6); border:none;">Create</button>
                 </div>
             </form>
         </div>
