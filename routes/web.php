@@ -679,6 +679,7 @@ Route::middleware(['auth', 'role:Admin,Committee,Accountant,Event Coordinator'])
     Route::post('/admin/donation/store-guest', [\App\Http\Controllers\DonationController::class, 'storeGuestDonation'])->name('admin.donations.storeGuest');
     Route::post('/admin/donation/update-devotee/{id}', [\App\Http\Controllers\DonationController::class, 'updateDevoteeDonation'])->name('admin.donations.updateDevotee');
     Route::post('/admin/donation/update-guest/{id}', [\App\Http\Controllers\DonationController::class, 'updateGuestDonation'])->name('admin.donations.updateGuest');
+    Route::post('/admin/donation/update-guest-donor/{id}', [\App\Http\Controllers\DonationController::class, 'updateGuestDonor'])->name('admin.donations.updateGuestDonor');
     Route::delete('/admin/donation/delete-devotee/{id}', [\App\Http\Controllers\DonationController::class, 'deleteDevoteeDonation'])->name('admin.donations.deleteDevotee');
     Route::delete('/admin/donation/delete-guest/{id}', [\App\Http\Controllers\DonationController::class, 'deleteGuestDonation'])->name('admin.donations.deleteGuest');
     Route::post('/admin/donation/resend-receipt/{type}/{id}', [\App\Http\Controllers\DonationController::class, 'resendReceipt'])->name('admin.donations.resendReceipt');

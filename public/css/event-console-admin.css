@@ -478,3 +478,9 @@
 .ec-body .td-modal .modal-footer { padding: 12px 20px; border-top: 1px solid #e2e8f0; gap: 8px; }
 .ec-body .ec-dt-add { height: 38px; flex-shrink: 0; }
 .ec-body .qe-field[hidden] { display: none; }
+.ec-body .td-donor-form { display: none; margin-top: 4px; }
+.ec-body .td-donor.editing .td-donor-form { display: block; }
+.ec-body .td-donor.editing :is(.td-donor-view, .td-donor-edit-btn) { display: none; }
+.ec-body .td-donor-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.ec-body .td-btn-primary { border-color: #2563eb; background: #2563eb; color: #fff; }
+.ec-body .td-btn-primary:hover { background: #1d4ed8; }

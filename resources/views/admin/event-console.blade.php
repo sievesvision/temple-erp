@@ -1456,7 +1456,10 @@
                     $tdParts = preg_split('/\s+/', trim((string) $row->display_name));
                     $tdInitials = mb_strtoupper(mb_substr($tdParts[0] ?? '?', 0, 1) . (count($tdParts) > 1 ? mb_substr(end($tdParts), 0, 1) : ''));
                     $tdStatusLabel = match ($row->payment_status) { 'Paid' => 'Completed', 'Pending' => 'Awaiting payment', default => $row->payment_status };
-                    $tdPaidPct = $row->amount > 0 ? min(100, round($row->total_paid / $row->amount * 100)) : 0;
+                    // Same received / still-owed rule as the dashboard and reports (DonationTotals).
+                    $tdReceived = \App\Services\DonationTotals::received($row);
+                    $tdOwed = \App\Services\DonationTotals::outstanding($row);
+                    $tdPaidPct = $row->amount > 0 ? min(100, round($tdReceived / $row->amount * 100)) : 0;
                     $tdNote = $row->donation_type === 'devotee' ? ($row->remarks ?? null) : ($row->purpose_details ?? null);
                 @endphp
                 <div class="modal fade td-modal" id="{{ $rowModalId }}" tabindex="-1" aria-hidden="true">
@@ -1479,13 +1482,44 @@
                                     @if($row->payment_status !== 'Cancelled')
                                     <div class="td-progress" aria-hidden="true"><span style="width: {{ $tdPaidPct }}%"></span></div>
                                     <div class="td-progress-meta">
-                                        <span>Paid <b class="text-success">{{ $tdMoney($row->total_paid) }}</b></span>
-                                        @if($row->outstanding_balance > 0)
-                                        <span>Still owed <b class="td-owed">{{ $tdMoney($row->outstanding_balance) }}</b></span>
+                                        <span>Paid <b class="text-success">{{ $tdMoney($tdReceived) }}</b></span>
+                                        @if($tdOwed > 0.004)
+                                        <span>Still owed <b class="td-owed">{{ $tdMoney($tdOwed) }}</b></span>
                                         @else
                                         <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill"></i> Paid in full</span>
                                         @endif
                                     </div>
+                                    @endif
+                                </section>
+
+                                {{-- Donor: name / email / mobile can always be corrected on a guest donation
+                                     (they don't touch the money), even once it is paid. --}}
+                                <section class="td-section td-donor" id="tdDonor{{ $row->donation_type }}{{ $row->id }}">
+                                    <div class="td-section-head">
+                                        <h6>Donor</h6>
+                                        @if($canEditDonation && $row->donation_type === 'guest')
+                                        <button type="button" class="td-link-btn td-donor-edit-btn" onclick="this.closest('.td-donor').classList.add('editing')"><i class="bi bi-pencil"></i>Edit</button>
+                                        @endif
+                                    </div>
+                                    <dl class="td-list td-donor-view">
+                                        <dt>Name</dt><dd>{{ $row->display_name }}</dd>
+                                        <dt>Email</dt><dd class="td-break">{{ $row->email ?: '—' }}</dd>
+                                        <dt>Mobile</dt><dd>{{ $row->mobile ?: '—' }}</dd>
+                                    </dl>
+                                    @if($row->donation_type === 'devotee')
+                                    <p class="td-empty mt-2 mb-0">A devotee's details come from their account; edit them on the devotee's profile.</p>
+                                    @endif
+                                    @if($canEditDonation && $row->donation_type === 'guest')
+                                    <form class="td-donor-form" method="POST" action="{{ route('admin.donations.updateGuestDonor', $row->id) }}">
+                                        @csrf
+                                        <div class="qe-field"><label for="tdName{{ $row->id }}">Full name <span class="required">*</span></label><input type="text" id="tdName{{ $row->id }}" name="donor_name" value="{{ $row->display_name }}" required maxlength="255"></div>
+                                        <div class="qe-field"><label for="tdEmail{{ $row->id }}">Email</label><input type="email" id="tdEmail{{ $row->id }}" name="email" value="{{ $row->email }}" maxlength="255"></div>
+                                        <div class="qe-field"><label for="tdMobile{{ $row->id }}">Mobile</label><input type="text" id="tdMobile{{ $row->id }}" name="mobile" value="{{ $row->mobile }}" maxlength="20"></div>
+                                        <div class="td-donor-actions">
+                                            <button type="button" class="td-btn" onclick="this.closest('.td-donor').classList.remove('editing')">Cancel</button>
+                                            <button type="submit" class="td-btn td-btn-primary"><i class="bi bi-check2"></i>Save donor</button>
+                                        </div>
+                                    </form>
                                     @endif
                                 </section>
 
@@ -1497,8 +1531,6 @@
                                         @if($row->purpose && $row->purpose !== 'Event Donation')
                                         <dt>Purpose</dt><dd>{{ $row->purpose }}</dd>
                                         @endif
-                                        @if($row->mobile)<dt>Mobile</dt><dd>{{ $row->mobile }}</dd>@endif
-                                        @if($row->email)<dt>Email</dt><dd class="td-break">{{ $row->email }}</dd>@endif
                                         <dt>Transaction ID</dt>
                                         <dd class="td-break">{{ $row->transaction_id ?: '—' }}@if(!empty($row->linkly_txn_ref))<small>Linkly: {{ $row->linkly_txn_ref }}</small>@endif</dd>
                                         @if($row->payment_status === 'Paid')

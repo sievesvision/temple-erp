@@ -1,0 +1,79 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\LinklyTransaction;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/**
+ * Portal transaction view: donor details can always be corrected on a guest donation
+ * (even once paid / taken on the EFT terminal), and an approved terminal payment still
+ * offers Refund.
+ */
+class TransactionViewDonorAndRefundTest extends TestCase
+{
+    private function admin(): User
+    {
+        return User::factory()->create(['role' => 'Admin', 'mobile' => fake()->unique()->numerify('04########')]);
+    }
+
+    private function event(): int
+    {
+        return DB::table('events')->insertGetId(['event_name' => 'View Test Event', 'event_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function eftDonation(int $eventId): int
+    {
+        return DB::table('donations_without_logins')->insertGetId([
+            'event_id' => $eventId, 'donor_name' => 'Wrong Name', 'amount' => 101, 'email' => 'wrong@example.com', 'mobile' => '0400000000',
+            'payment_method' => 'EFT Terminal', 'payment_status' => 'Paid', 'donation_status' => 'Completed', 'purpose' => 'General',
+            'donation_date' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    public function test_an_admin_can_correct_the_donor_on_a_paid_eft_donation_without_touching_the_money(): void
+    {
+        $eventId = $this->event();
+        $id = $this->eftDonation($eventId);
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.donations.updateGuestDonor', $id), ['donor_name' => 'Right Name', 'email' => 'right@example.com', 'mobile' => '0411111111'])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('donations_without_logins', [
+            'id' => $id, 'donor_name' => 'Right Name', 'email' => 'right@example.com', 'mobile' => '0411111111',
+            'amount' => 101, 'payment_method' => 'EFT Terminal', 'payment_status' => 'Paid',
+        ]);
+    }
+
+    public function test_a_devotee_cannot_edit_donor_details(): void
+    {
+        $eventId = $this->event();
+        $id = $this->eftDonation($eventId);
+        $devotee = User::factory()->create(['role' => 'Devotee', 'mobile' => fake()->unique()->numerify('04########')]);
+
+        $this->actingAs($devotee)->post(route('admin.donations.updateGuestDonor', $id), ['donor_name' => 'Hacked']);
+
+        $this->assertDatabaseHas('donations_without_logins', ['id' => $id, 'donor_name' => 'Wrong Name']);
+    }
+
+    public function test_the_view_shows_edit_donor_and_refund_for_an_approved_terminal_payment(): void
+    {
+        $admin = $this->admin();
+        $eventId = $this->event();
+        $id = $this->eftDonation($eventId);
+        $txn = LinklyTransaction::create([
+            'pos_txn_ref' => 'EFT-OK-001', 'client_ref' => 'client-ok-1', 'linkly_session_id' => 'session-ok-1',
+            'txn_type' => 'purchase', 'event_id' => $eventId, 'eft_terminal_id' => null,
+            'donation_type' => 'guest', 'donation_id' => $id, 'amount' => 101.00, 'currency_code' => 'AUD',
+            'status' => 'approved', 'initiated_by' => $admin->id,
+        ]);
+
+        $html = $this->actingAs($admin)->get(route('admin.events.portal', $eventId))->assertOk()->getContent();
+
+        $this->assertStringContainsString(route('admin.donations.updateGuestDonor', $id), $html);
+        $this->assertStringContainsString('openEftRefundModal(' . $txn->id . ',', $html);
+    }
+}
