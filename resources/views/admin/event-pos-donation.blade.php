@@ -1804,6 +1804,9 @@
                     @endif
                     <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="terminal" id="posEftSettingsMenuItem"><i class="bi bi-credit-card-2-front"></i>Terminal settings</a></li>
                     <li class="pos-phone-only"><hr class="dropdown-divider"></li>
+                    {{-- Only inside the SSVK Counter Android app (window.SsvkNative): its own
+                         server / printer settings. --}}
+                    <li id="posAppSettingsItem" hidden><a class="dropdown-item" href="#" id="posAppSettingsLink"><i class="bi bi-tablet"></i>App settings</a></li>
                     @if($canReturnToConsole)
                     <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
                     @endif
@@ -1850,6 +1853,15 @@
         </div>
     </nav>
     <script>
+        // SSVK Counter app: show "App settings" in the user menu.
+        (function () {
+            var item = document.getElementById('posAppSettingsItem');
+            var link = document.getElementById('posAppSettingsLink');
+            if (item && link && window.SsvkNative && typeof window.SsvkNative.openSettings === 'function') {
+                item.hidden = false;
+                link.addEventListener('click', function (e) { e.preventDefault(); window.SsvkNative.openSettings(); });
+            }
+        })();
         // Narrow (icons-only) sidebar, remembered on this device. Applied straight away so
         // the page never flashes the wide sidebar first.
         (function () {
