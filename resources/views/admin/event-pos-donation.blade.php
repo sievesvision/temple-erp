@@ -1688,6 +1688,33 @@
             .pos-pay-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
             .pos-method-section .pos-card-title { font-size: 1.2rem; }
         }
+        /* ================================================================
+           Till and Card terminal as pages of the counter, in the same style as Pending.
+           ================================================================ */
+        .pos-view-title h2 { margin: 0; font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); font-family: inherit; }
+        .pos-view-title p { margin: 4px 0 0; color: var(--ink-2); font-size: 0.95rem; }
+        .pos-view-header { margin-bottom: 18px; }
+        .pos-terminal-view[hidden] { display: none; }
+        .pos-terminal-view { display: flex; flex-direction: column; width: 100%; max-width: 1400px; margin: 0 auto; }
+        .pos-terminal-frame { width: 100%; height: 75vh; border: 0; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+        @media (min-width: 900px) {
+            .pos-view-back-btn { display: none; }
+            body[data-pos-view="till"] .pos-shell > .pos-main,
+            body[data-pos-view="terminal"] .pos-shell > .pos-main { padding: 26px 34px 24px; background: var(--work-bg); }
+            body[data-pos-view="terminal"] .pos-shell > .pos-main { overflow: hidden; display: flex; flex-direction: column; }
+            body[data-pos-view="terminal"] .pos-terminal-view:not([hidden]) { flex: 1 1 auto; min-height: 0; }
+            body[data-pos-view="terminal"] .pos-terminal-frame { flex: 1 1 auto; height: auto; min-height: 0; }
+        }
+        @media (min-width: 900px) and (max-height: 780px) {
+            .pos-view-title h2 { font-size: 1.4rem; }
+            .pos-view-title p { font-size: 0.85rem; }
+            .pos-view-header { margin-bottom: 10px; }
+            body[data-pos-view="till"] .pos-shell > .pos-main,
+            body[data-pos-view="terminal"] .pos-shell > .pos-main { padding: 14px 26px 14px; }
+        }
+        @media (max-width: 899px) {
+            .pos-view-title h2 { font-size: 1.5rem; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1727,7 +1754,7 @@
                     @if($canSettleCash)
                     <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="till"><i class="bi bi-cash-stack"></i>Settle till</a></li>
                     @endif
-                    <li class="pos-phone-only"><a class="dropdown-item" href="#" id="posEftSettingsMenuItem"><i class="bi bi-credit-card-2-front"></i>Terminal settings</a></li>
+                    <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="terminal" id="posEftSettingsMenuItem"><i class="bi bi-credit-card-2-front"></i>Terminal settings</a></li>
                     <li class="pos-phone-only"><hr class="dropdown-divider"></li>
                     @if($canReturnToConsole)
                     <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
@@ -1764,7 +1791,7 @@
                 <i class="bi bi-cash-stack"></i><span>Till</span>
             </button>
             @endif
-            <button type="button" class="pos-rail-btn pos-rail-terminal" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings">
+            <button type="button" class="pos-rail-btn pos-rail-terminal" data-view="terminal" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings">
                 <span class="pos-rail-terminal-icon"><i class="bi bi-credit-card-2-front"></i><span class="pos-rail-dot" aria-hidden="true"></span></span>
                 <span>Terminal</span>
                 <small class="pos-rail-terminal-name" id="posRailTerminalName"></small>
@@ -1999,7 +2026,7 @@
         @if($canSettleCash)
         <div class="pos-settle-view" id="posSettleTillView">
             <div class="pos-view-header">
-                <h2><i class="bi bi-cash-stack me-2"></i>Settle Till</h2>
+                <div class="pos-view-title"><h2>Settle till</h2><p>Count the cash drawer and close the current period.</p></div>
                 <button type="button" class="pos-view-back-btn" id="posSettleTillBackBtn"><i class="bi bi-arrow-left"></i>Back to new entry</button>
             </div>
             <div id="posSettleTillBody">
@@ -2007,6 +2034,16 @@
             </div>
         </div>
         @endif
+
+        {{-- Card terminal — the EFT Terminal Settings page shown as a page of the counter
+             (same embedded page the old popup used), opened from the sidebar like Pending. --}}
+        <div class="pos-terminal-view" id="posTerminalView" hidden>
+            <div class="pos-view-header">
+                <div class="pos-view-title"><h2>Card terminal</h2><p>Pair, rename or choose the default EFT terminal for this counter.</p></div>
+                <button type="button" class="pos-view-back-btn" data-view="entry"><i class="bi bi-arrow-left"></i>Back to new entry</button>
+            </div>
+            <iframe id="posTerminalFrame" class="pos-terminal-frame" src="about:blank" title="EFT Terminal Settings"></iframe>
+        </div>
     </div>
     </div>
 
@@ -2336,13 +2373,6 @@
             posEftSettingsTopbarBtn.title = ready ? ('Card terminal: ' + currentTerminalLabel()) : 'Card terminal not set up — tap to pair';
         }
         updateEftSettingsTopbarBtn();
-        if (posEftSettingsTopbarBtn) {
-            posEftSettingsTopbarBtn.addEventListener('click', function () { openEftTerminalSettingsModal(); });
-        }
-        const posEftSettingsMenuItem = document.getElementById('posEftSettingsMenuItem');
-        if (posEftSettingsMenuItem) {
-            posEftSettingsMenuItem.addEventListener('click', function (e) { e.preventDefault(); openEftTerminalSettingsModal(); });
-        }
 
         // Payment methods that confirm money on the spot ("PAY now") versus ones that only
         // record a claim to be verified later ("pledge") — drives both the summary card's
@@ -3149,6 +3179,7 @@
             entry: document.getElementById('posEntryView'),
             pending: document.getElementById('posPendingView'),
             till: document.getElementById('posSettleTillView'),
+            terminal: document.getElementById('posTerminalView'),
         };
         let posCurrentView = 'entry';
         function showPosView(name) {
@@ -3158,6 +3189,8 @@
             if (posViews.entry) { posViews.entry.style.display = name === 'entry' ? '' : 'none'; }
             if (posViews.pending) { posViews.pending.hidden = name !== 'pending'; }
             if (posViews.till) { posViews.till.classList.toggle('active', name === 'till'); }
+            if (posViews.terminal) { posViews.terminal.hidden = name !== 'terminal'; }
+            if (typeof window.posOnTerminalView === 'function') { window.posOnTerminalView(name === 'terminal'); }
             document.querySelectorAll('.pos-nav [data-view], .pos-rail [data-view]').forEach(function (btn) {
                 const on = btn.dataset.view === name;
                 btn.classList.toggle('active', on);
@@ -3169,7 +3202,7 @@
             if (name === 'till' && typeof window.posOnTillOpen === 'function') { window.posOnTillOpen(); }
         }
         window.showPosView = showPosView;
-        document.querySelectorAll('.pos-nav [data-view], .pos-rail [data-view]').forEach(function (btn) {
+        document.querySelectorAll('.pos-nav [data-view], .pos-rail [data-view], .pos-view-back-btn[data-view]').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
                 e.preventDefault();
                 showPosView(this.dataset.view);
@@ -3794,6 +3827,38 @@
     </script>
 
     @include('admin.partials.eft-terminal-settings-modal')
+    <script>
+        // Card terminal page: loads the settings page on first open. If anything was changed
+        // in it, leaving the page reloads the counter so its terminal list / Card method
+        // reflect the change (just looking at it never reloads, so a half-typed donation
+        // isn't lost).
+        (function () {
+            const frame = document.getElementById('posTerminalFrame');
+            if (!frame) { return; }
+            const url = @json(route('admin.eft-terminals.index')) + '?embedded=1';
+            let wasOpen = false, changed = false, loads = 0;
+            frame.addEventListener('load', function () {
+                if (frame.src === 'about:blank') { return; }
+                loads++;
+                if (loads > 1) { changed = true; }
+                try {
+                    const doc = frame.contentDocument;
+                    ['submit', 'change', 'click'].forEach(function (ev) {
+                        doc.addEventListener(ev, function (e) {
+                            if (ev !== 'click' || (e.target.closest && e.target.closest('button, [type=submit], a[href]'))) { changed = true; }
+                        }, true);
+                    });
+                } catch (e) { changed = true; }
+            });
+            window.posOnTerminalView = function (open) {
+                if (open && frame.getAttribute('src') === 'about:blank') { frame.src = url; }
+                if (wasOpen && !open && changed) { window.location.reload(); }
+                wasOpen = open;
+            };
+            // Everything else on the page that used to open the popup now opens this page.
+            window.openEftTerminalSettingsModal = function () { window.showPosView('terminal'); };
+        })();
+    </script>
 
     @if($canSettleCash)
     @php
