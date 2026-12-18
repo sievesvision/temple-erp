@@ -1774,7 +1774,7 @@
         }
         @media (min-width: 1200px) and (max-height: 900px) {
             body.pos-touch .pos-section[aria-label="Donor details"] { grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr); }
-            body.pos-touch .pos-section[aria-label="Donor details"] .pos-row.two-col { grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.38fr); }
+            body.pos-touch .pos-section[aria-label="Donor details"] .pos-row.two-col { grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.62fr); }
         }
     </style>
 </head>
@@ -1889,9 +1889,9 @@
                 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
                 btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
             }
-            // Slim is the default; only an explicit "expanded" choice widens it.
-            var saved = true;
-            try { saved = localStorage.getItem(KEY) !== '0'; } catch (e) {}
+            // Expanded is the default; it's slim only where someone chose Collapse on this device.
+            var saved = false;
+            try { saved = localStorage.getItem(KEY) === '1'; } catch (e) {}
             apply(saved);
             btn.addEventListener('click', function () {
                 var on = !document.body.classList.contains('pos-rail-collapsed');
@@ -1947,17 +1947,17 @@
                     </div>
                     <div class="pos-row two-col">
                         <div class="pos-field-box">
-                            <i class="bi bi-telephone pos-field-icon"></i>
+                            <i class="bi bi-envelope pos-field-icon"></i>
                             <div class="pos-field-stack">
-                                <span class="pos-field-inline-label">Mobile{{ $event->require_donor_mobile ? '' : ' (optional)' }}</span>
-                                <input type="text" id="posGuestMobile" placeholder="04XX XXX XXX" autocomplete="off" class="pos-field-inline-input">
+                                <span class="pos-field-inline-label">Email{{ $event->require_donor_email ? ' *' : ' (optional)' }}</span>
+                                <input type="email" id="posGuestEmail" placeholder="example@email.com" autocomplete="off" class="pos-field-inline-input">
                             </div>
                         </div>
                         <div class="pos-field-box">
-                            <i class="bi bi-envelope pos-field-icon"></i>
+                            <i class="bi bi-telephone pos-field-icon"></i>
                             <div class="pos-field-stack">
-                                <span class="pos-field-inline-label">Email{{ $event->require_donor_email ? '' : ' (optional)' }}</span>
-                                <input type="email" id="posGuestEmail" placeholder="example@email.com" autocomplete="off" class="pos-field-inline-input">
+                                <span class="pos-field-inline-label">Mobile{{ $event->require_donor_mobile ? ' *' : ' (optional)' }}</span>
+                                <input type="text" id="posGuestMobile" placeholder="04XX XXX XXX" autocomplete="off" class="pos-field-inline-input">
                             </div>
                         </div>
                     </div>
