@@ -1429,6 +1429,53 @@
             .pos-rail-tools { display: none; }
             .pos-nav .pos-phone-only { display: list-item; list-style: none; }
         }
+        /* ================================================================
+           Frame colours: a deep brand top bar, a soft brand-tinted sidebar, the neutral grey
+           work area and the white checkout — four clearly different planes.
+           ================================================================ */
+        :root { --rail-bg: #F5E9E7; --rail-line: #E8D5D2; --rail-hover: #EDDCD9; }
+        body.pos-theme-navy { --rail-bg: #E9EFF8; --rail-line: #D3DDEC; --rail-hover: #DDE6F3; }
+
+        .pos-nav { background: var(--nav-bg); color: #fff; border-bottom: none; box-shadow: 0 1px 0 rgba(0,0,0,0.12), 0 4px 14px rgba(15,23,42,0.10); position: relative; z-index: 30; }
+        .pos-brand { gap: 14px; }
+        .pos-brand-logo { width: 46px; height: 46px; padding: 4px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
+        .pos-brand-text h1 { color: #fff; }
+        .pos-brand-sub { color: rgba(255,255,255,0.72); }
+        .pos-nav .pos-nav-tool { color: #fff; }
+        .pos-nav .pos-nav-tool i { color: #fff; }
+        .pos-nav .pos-nav-tool:hover, .pos-nav .pos-nav-tool[aria-expanded="true"] { background: rgba(255,255,255,0.12); color: #fff; }
+        .pos-nav-tools > .dropdown:last-child { border-left: none; padding-left: 0; margin-left: 0; }
+        .pos-nav .pos-avatar { background: rgba(255,255,255,0.16); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); }
+        .pos-nav .dropdown-menu { color: var(--ink); }
+
+        .pos-rail { background: var(--rail-bg); border-right: 1px solid var(--rail-line); }
+        .pos-rail-btn { color: var(--ink); }
+        .pos-rail-btn:hover { background: var(--rail-hover); }
+        .pos-rail-btn.active, .pos-rail-btn.active:hover { background: var(--maroon); color: #fff; box-shadow: 0 4px 12px rgba(var(--primary-rgb),0.28); }
+        .pos-rail-btn.active i { color: #fff; }
+        .pos-rail-tools { border-top-color: var(--rail-line); }
+        .pos-rail-dot { border-color: var(--rail-bg); }
+        .pos-rail-btn.active .pos-rail-terminal-name { color: rgba(255,255,255,0.8); }
+
+        /* The frame always stays put (desktop / tablet landscape): top bar, sidebar and footer
+           are fixed in place on every view; only the work area scrolls. */
+        @media (min-width: 900px) {
+            body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+            .pos-shell { flex: 1 1 auto !important; min-height: 0; }
+            .pos-rail { overflow-y: auto; }
+            .pos-shell > .pos-main { min-height: 0; overflow-y: auto; }
+            body[data-pos-view="entry"] .pos-shell > .pos-main { overflow: hidden; }
+            body[data-pos-view="entry"] .pos-footer-bar, body[data-pos-view="pending"] .pos-footer-bar { display: block; }
+            .pos-footer-bar { flex-shrink: 0; box-shadow: none; border-top: 1px solid var(--line); }
+            .pos-footer, body[data-pos-view="entry"] .pos-footer { padding: 6px 24px; min-height: 34px; }
+            .pos-footer-powered-sub { display: none; }
+            .pos-footer-right { display: flex; align-items: baseline; gap: 10px; }
+            .pos-footer-date { font-size: 0.8rem; }
+        }
+        /* Phones / tablet portrait: the New / Pending strip sticks under the top of the screen. */
+        @media (max-width: 899px) {
+            .pos-rail { position: sticky; top: 0; z-index: 25; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1436,7 +1483,6 @@
     <nav class="pos-nav" aria-label="Counter">
         <div class="pos-brand">
             <img src="{{ $temple['admin_logo_icon'] ?? $temple['logo'] ?? '' }}" alt="" class="pos-brand-logo">
-            <span class="pos-brand-rule" aria-hidden="true"></span>
             <div class="pos-brand-text">
                 <h1>{{ $event->event_name }}</h1>
                 <span class="pos-brand-sub">{{ $temple['name'] ?? 'Temple' }}</span>
