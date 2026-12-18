@@ -1522,6 +1522,56 @@
             .pos-brand-sub::before { display: none; }
             .pos-rail-btn.active, .pos-rail-btn.active:hover { box-shadow: inset 0 -3px 0 var(--rail-mark); }
         }
+        /* ================================================================
+           Frame v3: soft maroon (or soft blue) sidebar with the selected item filled in the
+           brand colour, a collapsible icons-only mode, and a proper user badge.
+           ================================================================ */
+        :root { --rail-dark: #F5E9E7; }
+        body.pos-theme-navy { --rail-dark: #E9EFF8; }
+        .pos-rail { background: var(--rail-dark); border-right: 1px solid var(--rail-line); transition: flex-basis .18s ease; }
+        .pos-rail-btn { color: var(--ink); }
+        .pos-rail-btn:hover { background: var(--rail-hover); color: var(--ink); }
+        .pos-rail-btn.active, .pos-rail-btn.active:hover { background: var(--maroon); color: #fff; box-shadow: 0 4px 12px rgba(var(--primary-rgb),0.25); }
+        .pos-rail-tools { border-top-color: var(--rail-line); }
+        .pos-rail-terminal-name { color: var(--ink-2); }
+        .pos-rail-terminal.pos-topbar-btn-setup .pos-rail-terminal-name { color: #B45309; }
+        .pos-rail-btn.active .pos-rail-terminal-name { color: rgba(255,255,255,0.8); }
+        .pos-rail-btn .pos-nav-badge { box-shadow: 0 0 0 2px var(--rail-dark); }
+
+        .pos-rail-collapse { display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border: none; border-radius: 10px; background: transparent; color: var(--ink-2); font-size: 0.82rem; font-weight: 500; }
+        .pos-rail-collapse:hover { background: var(--rail-hover); color: var(--ink); }
+        .pos-rail-collapse i { font-size: 1rem; transition: transform .18s ease; }
+
+        @media (min-width: 900px) {
+            .pos-nav { background: linear-gradient(90deg, var(--rail-dark) 0 calc(var(--rail-w) - 1px), var(--rail-line) calc(var(--rail-w) - 1px) var(--rail-w), transparent var(--rail-w)), linear-gradient(0deg, var(--line) 0 1px, #fff 1px); }
+            /* Icons only */
+            body.pos-rail-collapsed .pos-nav { --rail-w: 72px; }
+            body.pos-rail-collapsed .pos-nav .pos-brand-logo { width: 40px; height: 40px; margin: 0 16px; }
+            body.pos-rail-collapsed .pos-rail { flex-basis: 72px; padding-left: 8px; padding-right: 8px; }
+            body.pos-rail-collapsed .pos-rail-btn { padding: 12px 0; }
+            body.pos-rail-collapsed .pos-rail-btn > span:not(.pos-nav-badge):not(.pos-rail-terminal-icon),
+            body.pos-rail-collapsed .pos-rail-terminal-name,
+            body.pos-rail-collapsed .pos-rail-collapse span { display: none; }
+            body.pos-rail-collapsed .pos-rail-btn .pos-nav-badge { top: 4px; right: 6px; }
+            body.pos-rail-collapsed .pos-rail-collapse i { transform: rotate(180deg); }
+        }
+        @media (max-width: 899px) {
+            .pos-rail-collapse { display: none; }
+            .pos-rail-btn.active, .pos-rail-btn.active:hover { box-shadow: none; }
+        }
+
+        /* User badge: initials, full name and role, chevron */
+        .pos-nav .pos-user-btn { height: auto; min-height: 44px; padding: 4px 10px 4px 5px; gap: 10px; border-radius: 12px; }
+        .pos-nav .pos-user-btn::after { display: none; }
+        .pos-nav .pos-user-btn .pos-avatar { width: 36px; height: 36px; background: var(--maroon); color: #fff; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; }
+        .pos-user-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; min-width: 0; }
+        .pos-user-name { font-size: 0.92rem; font-weight: 600; color: var(--ink); white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+        .pos-user-role { font-size: 0.75rem; color: var(--ink-2); font-weight: 400; }
+        .pos-nav .pos-user-btn .pos-user-caret { font-size: 0.8rem; color: var(--ink-2); margin-left: 2px; }
+        @media (max-width: 899px) {
+            .pos-user-text, .pos-nav .pos-user-btn .pos-user-caret { display: none; }
+            .pos-nav .pos-user-btn { padding: 4px; }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
@@ -1538,8 +1588,13 @@
         <span class="pos-nav-rule" aria-hidden="true"></span>
         <div class="pos-nav-tools">
             <div class="dropdown">
-                <button class="pos-nav-tool dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
-                    <span class="pos-avatar" aria-hidden="true">{{ collect(preg_split('/\s+/', trim(auth()->user()->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') }}</span><span class="pos-nav-tool-label">{{ \Illuminate\Support\Str::of(auth()->user()->name)->explode(' ')->first() }}</span>
+                <button class="pos-nav-tool pos-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
+                    <span class="pos-avatar" aria-hidden="true">{{ collect(preg_split('/\s+/', trim(auth()->user()->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') }}</span>
+                    <span class="pos-user-text">
+                        <span class="pos-user-name">{{ auth()->user()->name }}</span>
+                        @if(auth()->user()->role)<span class="pos-user-role">{{ auth()->user()->role }}</span>@endif
+                    </span>
+                    <i class="bi bi-chevron-down pos-user-caret" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li><h6 class="dropdown-header">{{ auth()->user()->name }}</h6></li>
@@ -1597,8 +1652,32 @@
                 <span>Terminal</span>
                 <small class="pos-rail-terminal-name" id="posRailTerminalName"></small>
             </button>
+            <button type="button" class="pos-rail-collapse" id="posRailToggle" aria-pressed="false" title="Collapse sidebar">
+                <i class="bi bi-chevron-double-left"></i><span>Collapse</span>
+            </button>
         </div>
     </nav>
+    <script>
+        // Narrow (icons-only) sidebar, remembered on this device. Applied straight away so
+        // the page never flashes the wide sidebar first.
+        (function () {
+            var KEY = 'posRailCollapsed';
+            var btn = document.getElementById('posRailToggle');
+            function apply(on) {
+                document.body.classList.toggle('pos-rail-collapsed', on);
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                btn.title = on ? 'Expand sidebar' : 'Collapse sidebar';
+            }
+            var saved = false;
+            try { saved = localStorage.getItem(KEY) === '1'; } catch (e) {}
+            apply(saved);
+            btn.addEventListener('click', function () {
+                var on = !document.body.classList.contains('pos-rail-collapsed');
+                apply(on);
+                try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+            });
+        })();
+    </script>
     <div class="pos-main">
         <div id="posEntryView">
         @if($editDonation)
