@@ -590,11 +590,11 @@
                 </div>
                 <div class="sidebar-nav">
                     <div class="ec-sb-label">Event portal</div>
-                    <button type="button" class="sidebar-link" data-pane="pane-dashboard"><i class="bi bi-speedometer2"></i><span>Dashboard</span></button>
+                    <button type="button" class="sidebar-link active" data-pane="pane-dashboard"><i class="bi bi-speedometer2"></i><span>Dashboard</span></button>
                     @if($canAddDonation)
                     <a href="{{ route('admin.events.pos', $event->event_id) }}" class="sidebar-link"><i class="bi bi-lightning-charge-fill"></i><span>POS Mode</span></a>
                     @endif
-                    <button type="button" class="sidebar-link active" data-pane="pane-table"><i class="bi bi-card-list"></i><span>All Transactions</span></button>
+                    <button type="button" class="sidebar-link" data-pane="pane-table"><i class="bi bi-card-list"></i><span>All Transactions</span></button>
                     @if($canEditEvent)
                     <button type="button" class="sidebar-link" data-pane="pane-settings"><i class="bi bi-gear-fill"></i><span>Settings</span></button>
                     @endif
@@ -723,7 +723,7 @@
                     $ecEventDate = $event->event_date && empty($event->date_tbc) ? \Carbon\Carbon::parse($event->event_date) : null;
                     $ecStatusTone = match ($event->status ?? '') { 'Ongoing' => 'green', 'Upcoming' => 'blue', 'Completed' => 'slate', 'Cancelled' => 'red', default => 'slate' };
                 @endphp
-                <div class="console-pane" id="pane-dashboard">
+                <div class="console-pane active" id="pane-dashboard">
                 <div class="dash">
                     <section class="dash-hero">
                         <div>
@@ -964,7 +964,7 @@
                      isn't already represented by one — see EventConsoleController::show()'s
                      $eftOrphanRows docblock. Folds in what used to be a second, overlapping
                      table on the EFTPOS pane. -->
-                <div class="console-pane active" id="pane-table">
+                <div class="console-pane" id="pane-table">
                     <div class="page-header">
                         <div class="page-header-icon"><i class="bi bi-card-list"></i></div>
                         <div>
