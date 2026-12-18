@@ -1476,6 +1476,52 @@
         @media (max-width: 899px) {
             .pos-rail { position: sticky; top: 0; z-index: 25; }
         }
+        /* ================================================================
+           Frame v2: a dark neutral sidebar carrying the temple logo, and a slim white top
+           bar — so the brand colour is left to the buttons and selections alone.
+           ================================================================ */
+        :root { --rail-dark: #221B1D; --rail-ink: rgba(255,255,255,0.72); --rail-sel: rgba(255,255,255,0.10); --rail-mark: #E9C46A; }
+        body.pos-theme-navy { --rail-dark: #0F1F3D; --rail-mark: #93C5FD; }
+
+        .pos-nav { background: #fff; color: var(--ink); min-height: 56px; padding: 6px 22px; border-bottom: 1px solid var(--line); box-shadow: none; }
+        .pos-brand-text { flex-direction: row; align-items: baseline; gap: 10px; }
+        .pos-brand-text h1 { color: var(--ink); font-size: 1.1rem; font-weight: 700; }
+        .pos-brand-sub { color: var(--ink-2); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pos-brand-sub::before { content: '·'; margin-right: 10px; color: #B9B9C2; }
+        .pos-nav .pos-nav-tool { color: var(--ink); height: 42px; }
+        .pos-nav .pos-nav-tool i { color: var(--ink); }
+        .pos-nav .pos-nav-tool:hover, .pos-nav .pos-nav-tool[aria-expanded="true"] { background: var(--tile-bg); color: var(--ink); }
+        .pos-nav .pos-avatar { width: 34px; height: 34px; background: rgba(var(--primary-rgb),0.10); color: var(--maroon); box-shadow: none; font-size: 0.82rem; }
+
+        .pos-rail { background: var(--rail-dark); border-right: none; }
+        .pos-rail-btn { color: var(--rail-ink); }
+        .pos-rail-btn i { color: inherit; }
+        .pos-rail-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
+        .pos-rail-btn.active, .pos-rail-btn.active:hover { background: var(--rail-sel); color: #fff; box-shadow: inset 3px 0 0 var(--rail-mark); }
+        .pos-rail-tools { border-top-color: rgba(255,255,255,0.10); }
+        .pos-rail-dot { border-color: var(--rail-dark); }
+        .pos-rail-terminal-name { color: rgba(255,255,255,0.55); }
+        .pos-rail-terminal.pos-topbar-btn-setup .pos-rail-terminal-name { color: #FBBF24; }
+        .pos-rail-btn .pos-nav-badge { box-shadow: 0 0 0 2px var(--rail-dark); }
+
+        /* The sidebar's dark column runs up through the top bar; the logo sits in that corner. */
+        @media (min-width: 900px) {
+            .pos-nav { --rail-w: 116px; padding-left: 0; border-bottom: none; box-shadow: none;
+                background: linear-gradient(90deg, var(--rail-dark) 0 var(--rail-w), transparent var(--rail-w)), linear-gradient(0deg, var(--line) 0 1px, #fff 1px); }
+            .pos-brand { gap: 20px; }
+            .pos-nav .pos-brand-logo { width: 44px; height: 44px; margin: 0 calc((var(--rail-w) - 44px) / 2); padding: 4px; border-radius: 11px; background: #fff; box-shadow: none; }
+            .pos-rail { padding-top: 14px; }
+        }
+        @media (min-width: 900px) and (max-height: 780px) {
+            .pos-nav { --rail-w: 96px; min-height: 50px; padding-top: 3px; padding-bottom: 3px; }
+            .pos-nav .pos-brand-logo { width: 40px; height: 40px; margin: 0 calc((var(--rail-w) - 40px) / 2); }
+        }
+        @media (max-width: 899px) {
+            .pos-nav .pos-brand-logo { width: 38px; height: 38px; padding: 3px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+            .pos-brand-text { flex-direction: column; align-items: flex-start; gap: 0; }
+            .pos-brand-sub::before { display: none; }
+            .pos-rail-btn.active, .pos-rail-btn.active:hover { box-shadow: inset 0 -3px 0 var(--rail-mark); }
+        }
     </style>
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
