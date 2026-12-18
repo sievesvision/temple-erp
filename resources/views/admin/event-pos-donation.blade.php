@@ -1820,6 +1820,8 @@
                     {{-- Only inside the SSVK Counter Android app (window.SsvkNative): its own
                          server / printer settings. --}}
                     <li id="posAppSettingsItem" hidden><a class="dropdown-item" href="#" id="posAppSettingsLink"><i class="bi bi-tablet"></i>App settings</a></li>
+                    {{-- Reloads the counter if something looks stuck (handy in the app, which has no address bar). --}}
+                    <li><a class="dropdown-item" href="#" onclick="event.preventDefault(); window.location.reload();"><i class="bi bi-arrow-clockwise"></i>Reload page</a></li>
                     @if($canReturnToConsole)
                     <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
                     @endif
