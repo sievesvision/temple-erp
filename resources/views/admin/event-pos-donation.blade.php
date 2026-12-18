@@ -1343,7 +1343,7 @@
 
         /* Short laptop screens (e.g. 1366×768, or 1536×864 at 125% scaling): one more step
            tighter so the whole entry — pledge row included — and the button fit without scrolling. */
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-nav { min-height: 60px; padding: 6px 20px; }
             .pos-brand-logo { width: 40px; height: 40px; }
             .pos-nav-tool { height: 42px; }
@@ -1390,7 +1390,7 @@
         }
         /* Wide but short (1366×768-class laptops): name, mobile and email share one row,
            and the checkout list tightens a notch more. */
-        @media (min-width: 1200px) and (max-height: 780px) {
+        @media (min-width: 1200px) and (max-height: 900px) {
             .pos-section[aria-label="Donor details"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 18px; }
             .pos-section[aria-label="Donor details"] > :not(.pos-row) { grid-column: 1 / -1; }
             .pos-section[aria-label="Donor details"] > .pos-row { margin-bottom: 4px; }
@@ -1422,7 +1422,7 @@
         .pos-nav .dropdown-menu { min-width: 240px; padding: 6px; border-radius: 12px; border-color: var(--line); box-shadow: 0 10px 30px rgba(15,23,42,0.12); }
         .pos-nav .dropdown-item, .pos-menu-current { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; }
         .pos-nav .dropdown-item i, .pos-menu-current i { width: 18px; text-align: center; font-size: 1.05rem; flex-shrink: 0; }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-rail-tools { gap: 6px; padding-top: 8px; }
         }
         @media (max-width: 899px) {
@@ -1512,7 +1512,7 @@
             .pos-nav .pos-brand-logo { width: 44px; height: 44px; margin: 0 calc((var(--rail-w) - 44px) / 2); padding: 4px; border-radius: 11px; background: #fff; box-shadow: none; }
             .pos-rail { padding-top: 14px; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-nav { --rail-w: 96px; min-height: 50px; padding-top: 3px; padding-bottom: 3px; }
             .pos-nav .pos-brand-logo { width: 40px; height: 40px; margin: 0 calc((var(--rail-w) - 40px) / 2); }
         }
@@ -1611,7 +1611,7 @@
             .pos-footer-date { font-size: 0.76rem; font-weight: 600; }
             .pos-footer-time { font-size: 0.74rem; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             body { --rail-w: 96px; }
             body.pos-rail-collapsed { --rail-w: 72px; }
             .pos-rail-logo { height: 50px; }
@@ -1666,7 +1666,7 @@
         @media (min-width: 900px) {
             .pos-summary-rows { gap: 14px 16px; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-pay-row { gap: 10px; }
             .pos-method-section .pos-card-title { font-size: 1.1rem; }
             .pos-method-section .pos-method-btn, .pos-method-section .pos-method-btn.active { min-height: 40px; }
@@ -1705,7 +1705,7 @@
             body[data-pos-view="terminal"] .pos-terminal-view:not([hidden]) { flex: 1 1 auto; min-height: 0; }
             body[data-pos-view="terminal"] .pos-terminal-frame { flex: 1 1 auto; height: auto; min-height: 0; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-view-title h2 { font-size: 1.4rem; }
             .pos-view-title p { font-size: 0.85rem; }
             .pos-view-header { margin-bottom: 10px; }
@@ -1721,7 +1721,7 @@
             .pos-view-header, .pos-settle-view #posSettleTillBody, .pos-terminal-view { max-width: none; margin-left: 0; margin-right: 0; }
             .pos-view-header { margin-bottom: 18px; }
         }
-        @media (min-width: 900px) and (max-height: 780px) {
+        @media (min-width: 900px) and (max-height: 900px) {
             .pos-view-header { margin-bottom: 10px; }
         }
         /* ================================================================
