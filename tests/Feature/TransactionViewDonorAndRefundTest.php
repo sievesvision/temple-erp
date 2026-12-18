@@ -131,7 +131,7 @@ class TransactionViewDonorAndRefundTest extends TestCase
         $displayId = 'GD' . str_pad((string) $id, 5, '0', STR_PAD_LEFT);
         $this->assertStringContainsString('Refund of ' . $displayId, $html);
         $this->assertStringContainsString('id="eftDetaillinkly' . $refund->id . '"', $html);
-        $this->assertStringContainsString("getElementById('donationDetailguest" . $id . "')", $html);
+        $this->assertStringContainsString("ecSwitchModal(this, 'donationDetailguest" . $id . "')", $html);
         $this->assertStringContainsString('EFT-PUR-9', $html);
     }
 }

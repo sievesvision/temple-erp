@@ -1217,7 +1217,7 @@
                                     data-status="{{ strtolower($row->payment_status) }}"
                                     data-settlement="{{ $row->settlement_id ?? 'current' }}"
                                     data-pledge-status="{{ strtolower(str_replace(' ', '-', $row->donation_status)) }}"
-                                    class="donations-row-clickable" data-bs-toggle="modal" data-bs-target="#{{ $rowModalId }}">
+                                    class="donations-row-clickable" data-row-modal="{{ $rowModalId }}" tabindex="0">
                                     <td class="text-muted">{{ $row->display_id }}</td>
                                     {{-- donation_date is a business/accounting date an entry can be deliberately
                                          backdated to (the Add Transaction modal's own date picker) — shown as the
@@ -1306,7 +1306,7 @@
                                     data-settlement="current"
                                     data-donation-id=""
                                     data-pledge-status=""
-                                    class="donations-row-clickable" data-bs-toggle="modal" data-bs-target="#{{ $orphanModalId }}">
+                                    class="donations-row-clickable" data-row-modal="{{ $orphanModalId }}" tabindex="0">
                                     <td class="text-muted">—</td>
                                     <td>{{ $ot->created_at->format('d M Y') }}<div class="text-muted small">{{ $ot->created_at->format('g:i A') }}</div></td>
                                     <td class="col-name col-contact">
@@ -1703,7 +1703,7 @@
                                     <div class="td-section-head">
                                         <h6>Refund of</h6>
                                         @if($oOrigRow)
-                                        <button type="button" class="td-link-btn" onclick="(function(b){var cur=bootstrap.Modal.getInstance(b.closest('.modal')); if(cur){cur.hide();} bootstrap.Modal.getOrCreateInstance(document.getElementById('donationDetail{{ $oOrigRow->donation_type }}{{ $oOrigRow->id }}')).show();})(this)"><i class="bi bi-box-arrow-up-right"></i>Open donation</button>
+                                        <button type="button" class="td-link-btn" onclick="ecSwitchModal(this, 'donationDetail{{ $oOrigRow->donation_type }}{{ $oOrigRow->id }}')"><i class="bi bi-box-arrow-up-right"></i>Open donation</button>
                                         @endif
                                     </div>
                                     @if($oOrigRow)
@@ -2846,6 +2846,82 @@
 
     <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     <script>
+        // Rows open their transaction view on click, but never when the click is on a
+        // button, link, form or menu inside the row (Refund, View...), so a row action
+        // only ever opens its own popup.
+        document.addEventListener('click', function (e) {
+            const tr = e.target.closest('tr[data-row-modal]');
+            if (!tr || e.target.closest('button, a, input, select, textarea, label, form, .dropdown, .dropdown-menu')) { return; }
+            const m = document.getElementById(tr.dataset.rowModal);
+            if (m) { bootstrap.Modal.getOrCreateInstance(m).show(); }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('tr[data-row-modal]')) { return; }
+            const m = document.getElementById(e.target.dataset.rowModal);
+            if (m) { e.preventDefault(); bootstrap.Modal.getOrCreateInstance(m).show(); }
+        });
+        // After an action that reloads the page (Confirm received, Cancel, Add payment, Edit,
+        // Resend, Add transaction...), come back to the same place: the same Pledges/Payments
+        // tab, the same search text and the same scroll position — not the top of Pledges.
+        (function () {
+            const KEY = 'ecViewState';
+            const scrollers = function () {
+                return [document.scrollingElement].concat(Array.from(document.querySelectorAll('.app-main, .adm-main, .ec-main, .main-content')));
+            };
+            window.ecSaveViewState = function () {
+                const paymentsBtn = document.getElementById('viewTogglePayments');
+                const state = {
+                    at: Date.now(),
+                    payments: !!(paymentsBtn && paymentsBtn.classList.contains('active')),
+                    search: {},
+                    scroll: scrollers().map(function (el) { return el ? el.scrollTop : 0; }),
+                };
+                ['donationsSearchInput', 'paymentsSearchInput'].forEach(function (id) {
+                    const el = document.getElementById(id);
+                    if (el && el.value) { state.search[id] = el.value; }
+                });
+                try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+            };
+            document.addEventListener('submit', function (e) {
+                const f = e.target;
+                if (f && (f.method || '').toLowerCase() === 'post') { window.ecSaveViewState(); }
+            }, true);
+            window.addEventListener('load', function () {
+                let state = null;
+                try { state = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) {}
+                if (!state || Date.now() - state.at > 120000) { return; }
+                setTimeout(function () {
+                    if (state.payments) { const b = document.getElementById('viewTogglePayments'); if (b) { b.click(); } }
+                    Object.keys(state.search || {}).forEach(function (id) {
+                        const el = document.getElementById(id);
+                        if (el) { el.value = state.search[id]; el.dispatchEvent(new Event('input', { bubbles: true })); }
+                    });
+                    const restoreScroll = function () {
+                        const els = scrollers();
+                        (state.scroll || []).forEach(function (top, i) { if (els[i] && top) { els[i].scrollTop = top; } });
+                    };
+                    restoreScroll();
+                    setTimeout(restoreScroll, 250); // again once the table has re-filtered/paged
+                }, 50);
+            });
+        })();
+
+        // Move from one popup to another: wait until the first has closed, so two popups
+        // (and their dark backdrops) are never on screen together.
+        function ecSwitchModal(fromEl, toId) {
+            const to = document.getElementById(toId);
+            const from = fromEl.closest('.modal');
+            const fromInst = from ? bootstrap.Modal.getInstance(from) : null;
+            if (!to) { return; }
+            if (!fromInst) { bootstrap.Modal.getOrCreateInstance(to).show(); return; }
+            from.addEventListener('hidden.bs.modal', function done() {
+                from.removeEventListener('hidden.bs.modal', done);
+                bootstrap.Modal.getOrCreateInstance(to).show();
+            });
+            fromInst.hide();
+        }
+    </script>
+    <script>
         function appendOptionChipEc(chipEl, selector) {
             const scope = chipEl.closest('.modal-body') || document;
             const input = scope.querySelector(selector);
@@ -3882,6 +3958,7 @@
                         // above it) show up immediately in the table this was opened
                         // from — same reasoning as the Refresh button nearby.
                         try { localStorage.setItem('consoleActivePane', 'pane-table'); } catch (e) {}
+                        if (window.ecSaveViewState) { window.ecSaveViewState(); }
                         setTimeout(function () { location.reload(); }, 900);
                     } else {
                         showToast(result.data.message || 'Failed to save.', true);
@@ -3927,7 +4004,7 @@
                         if (av) { av.textContent = ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase(); }
                         section.classList.remove('editing');
                         // The table row(s) that open this popup.
-                        document.querySelectorAll('tr[data-bs-target="#' + modal.id + '"]').forEach(function (tr) {
+                        document.querySelectorAll('tr[data-row-modal="' + modal.id + '"]').forEach(function (tr) {
                             const cell = tr.querySelector('.col-contact');
                             if (cell) {
                                 cell.innerHTML = '<span class="ec-cell-main">' + esc(r.d.donor_name) + '</span>'
@@ -3956,15 +4033,21 @@
 
         // Opening a refund closes any transaction view that's open, so the refund
         // dialog is never left underneath another popup.
-        function closeOpenDetailModals() {
-            document.querySelectorAll('.modal.show').forEach(function (m) {
-                if (m.id === 'eftRefundModal' || m.id === 'sciRefundModal') { return; }
+        function closeOpenDetailModals(then) {
+            const open = Array.from(document.querySelectorAll('.modal.show')).filter(function (m) { return m.id !== 'eftRefundModal'; });
+            if (!open.length) { if (then) { then(); } return; }
+            let left = open.length;
+            open.forEach(function (m) {
                 const inst = bootstrap.Modal.getInstance(m);
-                if (inst) { inst.hide(); }
+                if (!inst) { if (--left === 0 && then) { then(); } return; }
+                m.addEventListener('hidden.bs.modal', function done() {
+                    m.removeEventListener('hidden.bs.modal', done);
+                    if (--left === 0 && then) { then(); }
+                });
+                inst.hide();
             });
         }
         function openEftRefundModal(transactionId, amount) {
-            closeOpenDetailModals();
             eftRefundTransactionId = transactionId;
             eftRefundPollCancelled = false;
             document.getElementById('eftRefundAmount').value = Number(amount).toFixed(2);
@@ -3972,7 +4055,7 @@
             document.getElementById('eftRefundStatusArea').style.display = 'none';
             document.getElementById('eftRefundConfirmBtn').style.display = '';
             document.getElementById('eftRefundConfirmBtn').disabled = false;
-            if (eftRefundBsModal) { eftRefundBsModal.show(); }
+            closeOpenDetailModals(function () { if (eftRefundBsModal) { eftRefundBsModal.show(); } });
         }
 
         function setEftRefundStatus(line1, line2) {
