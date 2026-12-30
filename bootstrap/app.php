@@ -73,6 +73,28 @@ return Application::configure(basePath: dirname(__DIR__))
         // plain HttpException(419, ..., $previous) BEFORE any custom render() callback gets
         // a chance to run — a closure type-hinted for TokenMismatchException itself would
         // never match. Check the status code instead (419 has no other source in this app).
+        // A counter page this account can't use (or any refused page inside the SSVK Counter
+        // Android app): rather than a dead-end "403 Unauthorized" screen, sign out and go to
+        // the counter PIN login, so someone with access can sign in there.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, $request) {
+            if ($e->getStatusCode() !== 403 || $request->expectsJson()) {
+                return null;
+            }
+            $counterRoutes = ['admin.events.pos', 'admin.tickets.pos', 'pos.select'];
+            $onCounter = $request->route() && in_array($request->route()->getName(), $counterRoutes, true);
+            $inApp = str_contains((string) $request->userAgent(), 'SsvkCounterApp');
+            if (!$onCounter && !$inApp) {
+                return null;
+            }
+            $who = \Illuminate\Support\Facades\Auth::user()?->name;
+            \Illuminate\Support\Facades\Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('pos.login')->with('error', $who
+                ? "{$who} can't open that page. Sign in with an account that has access."
+                : "Sign in with an account that has access to that page.");
+        });
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, $request) {
             if ($e->getStatusCode() !== 419) {
                 return null;

@@ -393,7 +393,27 @@ class TicketController extends Controller
         // gated by canSellTickets() separately, same read-only-landing pattern the console
         // uses for a view-level coordinator on the donations table.
         if (!$this->canSellTickets($user, $activeRole) && $controllerLevel === null) {
-            abort(403, 'Unauthorized access.');
+            // The active role is pinned to wherever the last login landed (a PIN login to an
+            // event's donation counter sets it to Event Coordinator). If another role this
+            // account really holds can use the ticket counter (its primary role, or its Ticket
+            // Controller assignment), switch to it rather than refusing.
+            $candidates = array_unique(array_filter([
+                $user->role,
+                \App\Services\TicketControllerLevel::of($user->id) ? 'Ticket Controller' : null,
+            ]));
+            $switched = null;
+            foreach ($candidates as $role) {
+                if ($role !== $activeRole && ($this->canSellTickets($user, $role) || $this->controllerLevel($user, $role) !== null)) {
+                    $switched = $role;
+                    break;
+                }
+            }
+            if (!$switched) {
+                abort(403, 'Unauthorized access.');
+            }
+            session(['active_role' => $switched]);
+            $activeRole = $switched;
+            $controllerLevel = $this->controllerLevel($user, $activeRole);
         }
 
         $tickets = Ticket::active()->orderBy('sort_order')->orderBy('name')->get();

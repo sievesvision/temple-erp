@@ -32,6 +32,15 @@ class RoleMiddleware
             return $next($request);
         }
 
+        // The two counters check access themselves, against every role the account holds
+        // (switching the active role when the one pinned by the last login doesn't fit) and
+        // sending a refused account to the PIN login. Gating them here on the active role
+        // alone would bounce an account that has access through its other role.
+        $route = $request->route()?->getName();
+        if (in_array($route, ['admin.events.pos', 'admin.tickets.pos'], true)) {
+            return $next($request);
+        }
+
         // If not authorized, redirect to their home role dashboard
         $redirectRoute = match ($activeRole) {
             'Admin' => 'admin.dashboard',

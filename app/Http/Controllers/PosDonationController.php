@@ -60,13 +60,32 @@ class PosDonationController extends Controller
         }
         $eventId = $event->event_id;
 
+        // The session's active role is pinned to wherever the last login landed (a PIN login
+        // to the ticket counter sets it to Ticket Controller). If that role can't use this
+        // counter but another role this account really holds can (its primary role, or its
+        // coordinator assignment for this event), switch to it rather than refusing.
+        if (!$this->canUsePos($user, $activeRole, $eventId)) {
+            $candidates = array_unique(array_filter([
+                $user->role,
+                EventCoordinatorLevel::of((int) $eventId, $user->id) ? 'Event Coordinator' : null,
+            ]));
+            $switched = null;
+            foreach ($candidates as $role) {
+                if ($role !== $activeRole && $this->canUsePos($user, $role, $eventId)) {
+                    $switched = $role;
+                    break;
+                }
+            }
+            if (!$switched) {
+                abort(403, 'Unauthorized access.');
+            }
+            session(['active_role' => $switched]);
+            $activeRole = $switched;
+        }
+
         $coordinatorLevel = $activeRole === 'Event Coordinator'
             ? EventCoordinatorLevel::of((int) $eventId, $user->id)
             : null;
-
-        if (!$this->canUsePos($user, $activeRole, $eventId)) {
-            abort(403, 'Unauthorized access.');
-        }
 
         $options = $event->donationOptions;
         $eventOptionsForJs = $options->map(fn ($o) => [

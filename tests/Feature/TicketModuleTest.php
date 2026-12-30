@@ -62,7 +62,9 @@ class TicketModuleTest extends TestCase
 
         $response = $this->actingAs($user)->get('/admin/tickets/pos');
 
-        $response->assertStatus(403);
+        // Refused: signed out and sent to the counter PIN login, not a dead-end 403 page.
+        $response->assertRedirect(route('pos.login'));
+        $this->assertGuest();
     }
 
     // Cash order: creates the order, one item per ticket line, and one stub per unit of
