@@ -2681,6 +2681,15 @@ class DonationController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
         }
 
+        // Counter staff (pos level) only reach pledges from the event's last N days.
+        if ($activeRole === 'Event Coordinator' && $donation->event_id
+            && \App\Services\EventCoordinatorLevel::of((int) $donation->event_id, $user->id) === 'pos') {
+            $event = \App\Models\Event::find($donation->event_id);
+            if ($event && \Illuminate\Support\Carbon::parse($donation->created_at)->lt($event->posHistoryStart())) {
+                return response()->json(['success' => false, 'message' => 'This pledge is older than ' . $event->posHistoryDays() . ' days. Please ask a coordinator to take this payment.'], 403);
+            }
+        }
+
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
             'payment_method' => ['required', 'string', \App\Services\PaymentMethods::rule(['Cash', 'Bank', 'EFT Terminal', 'EFT Manual', 'Stripe'])],

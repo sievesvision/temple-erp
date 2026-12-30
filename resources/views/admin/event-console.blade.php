@@ -2094,6 +2094,14 @@
                                                     <span><strong>Navy and blue</strong><small>Same as the tickets counter</small></span>
                                                 </label>
                                             </div>
+                                            <div class="mt-4" style="max-width: 420px;">
+                                                <label class="form-label" for="settingsPosHistoryDays">Counter staff see transactions from the last</label>
+                                                <div class="input-group">
+                                                    <input type="number" name="pos_history_days" id="settingsPosHistoryDays" class="form-control" min="1" max="365" step="1" required value="{{ $event->posHistoryDays() }}">
+                                                    <span class="input-group-text">days</span>
+                                                </div>
+                                                <p class="text-muted small mt-1 mb-0">Applies to counter-level users (e.g. the shared counter login): their Pending list only shows pledges from this period. Coordinators and admins always see everything. Only coordinators and admins can settle the till.</p>
+                                            </div>
                                         </div>
                                     </div>
 

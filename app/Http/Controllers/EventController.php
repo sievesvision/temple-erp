@@ -173,6 +173,11 @@ class EventController extends Controller
             $posTheme = $request->input('pos_theme');
             $validated['pos_theme'] = in_array($posTheme, \App\Models\Event::POS_THEMES, true) && $posTheme !== 'maroon' ? $posTheme : null;
         }
+        // How far back counter staff can see transactions — also only on the portal's form.
+        if ($request->has('pos_history_days')) {
+            $request->validate(['pos_history_days' => 'required|integer|min:1|max:365']);
+            $validated['pos_history_days'] = (int) $request->input('pos_history_days');
+        }
 
         // Theme colour overrides (and the theme_enabled switch) — same "absent means leave
         // untouched" rule as the payment-method override below: the older Manage Events

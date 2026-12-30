@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * The till-count settlement model: pos/entry/admin can all settle, but a pos-level event
- * coordinator never sees past settlements/bankings (CashSettlementService::canSettle()/
- * canViewHistory()) — they count what's in front of them and settle, nothing more. Covers
+ * The till-count settlement model: entry/admin coordinators (and admins) settle; pos-level
+ * counter staff never do (Dec 2026) — they get a read-only list of the last N days instead
+ * (CashSettlementService::canSettle()/canViewHistory()). Covers
  * the carry-forward math (closing_balance = till_count - amount_banked becomes the next
  * opening_balance), the required variance note on a mismatch, and that only the latest
  * settlement's figures (never an older one's) can be edited.
@@ -41,7 +41,7 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         return $user;
     }
 
-    public function test_pos_level_coordinator_can_settle_but_the_pos_page_shows_no_history(): void
+    public function test_pos_level_coordinator_cannot_settle_and_sees_transactions_instead(): void
     {
         $eventId = $this->makeEvent();
         $pos = $this->coordinator($eventId, 'pos');
@@ -49,7 +49,8 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         $response = $this->actingAs($pos)->get(route('admin.events.pos', $eventId));
 
         $response->assertOk();
-        $response->assertSee('Settle Till');
+        $response->assertDontSee('id="posSettleTillMenuBtn"', false);
+        $response->assertSee('id="posTransactionsBtn"', false);
         $response->assertDontSee('Settlement History');
         $response->assertDontSee('Banking History');
     }
@@ -61,9 +62,9 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
     public function test_a_settler_sees_settle_till_in_the_account_menu_not_the_summary_card(): void
     {
         $eventId = $this->makeEvent();
-        $pos = $this->coordinator($eventId, 'pos');
+        $entry = $this->coordinator($eventId, 'entry');
 
-        $response = $this->actingAs($pos)->get(route('admin.events.pos', $eventId));
+        $response = $this->actingAs($entry)->get(route('admin.events.pos', $eventId));
 
         $response->assertOk();
         $response->assertDontSee('id="settleTillModal"', false);
@@ -114,7 +115,7 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         $response = $this->actingAs($pos)->get(route('admin.events.pos', $eventId));
         $response->assertOk();
         $response->assertSee('Walk-up Donor');
-        $response->assertSee('Current Period Transactions');
+        $response->assertSee('id="posRecentBody"', false);
 
         $editResponse = $this->actingAs($pos)->post(route('admin.donations.updateGuest', $donationId), [
             'donor_name' => 'Corrected Donor Name', 'amount' => 80, 'purpose' => 'General',
@@ -195,14 +196,25 @@ class CashSettlementPermissionsAndTillCountTest extends TestCase
         $response->assertSee('Settlement History');
     }
 
-    public function test_a_pos_level_coordinator_can_actually_run_a_settlement(): void
+    public function test_a_pos_level_coordinator_cannot_run_a_settlement(): void
     {
         $eventId = $this->makeEvent();
         $pos = $this->coordinator($eventId, 'pos');
 
+        $this->actingAs($pos)->post(route('admin.cash-settlement.run'), [
+            'scope' => 'event', 'event_id' => $eventId, 'till_count' => 0, 'amount_banked' => 0,
+        ])->assertStatus(403);
+        $this->assertDatabaseMissing('cash_settlements', ['event_id' => $eventId]);
+    }
+
+    public function test_an_entry_level_coordinator_can_actually_run_a_settlement(): void
+    {
+        $eventId = $this->makeEvent();
+        $entry = $this->coordinator($eventId, 'entry');
+
         // Nothing's been received yet for this fresh event, so expected is 0 — till_count=0
         // matches it exactly and needs no variance note.
-        $response = $this->actingAs($pos)->post(route('admin.cash-settlement.run'), [
+        $response = $this->actingAs($entry)->post(route('admin.cash-settlement.run'), [
             'scope' => 'event', 'event_id' => $eventId,
             'till_count' => 0, 'amount_banked' => 0,
         ]);

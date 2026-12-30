@@ -32,6 +32,7 @@ class Event extends Model
         'theme_body_color',
         'theme_enabled',
         'pos_theme',
+        'pos_history_days',
         'gallery_images',
         'enabled_payment_methods',
         'show_donation_summary',
@@ -186,6 +187,21 @@ class Event extends Model
      * This event's own payment-method override, or null to inherit whatever is configured
      * globally (Settings::get('enabled_payment_methods') + the global Stripe toggle).
      */
+    /** Counter staff (pos level) see this event's transactions from the last N days. */
+    public const POS_HISTORY_DAYS_DEFAULT = 7;
+
+    public function posHistoryDays(): int
+    {
+        $days = (int) ($this->pos_history_days ?? self::POS_HISTORY_DAYS_DEFAULT);
+        return max(1, min(365, $days ?: self::POS_HISTORY_DAYS_DEFAULT));
+    }
+
+    /** The earliest moment counter staff can see: the start of the day N days ago. */
+    public function posHistoryStart(): \Illuminate\Support\Carbon
+    {
+        return now()->subDays($this->posHistoryDays())->startOfDay();
+    }
+
     public function paymentMethodsOverride(): ?array
     {
         if ($this->enabled_payment_methods === null || $this->enabled_payment_methods === '') {

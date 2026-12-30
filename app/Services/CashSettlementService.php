@@ -25,9 +25,9 @@ class CashSettlementService
 {
     /**
      * Who can count the till and run a settlement — the resource's own 'edit' tier, plus
-     * the 'entry' tier of either hierarchy (event_coordinators' pos/entry both rank here;
-     * ticket_controllers has no separate pos tier, so its entry-level — the one actually
-     * working the counter — lands here too). Deliberately the SAME bar both the controller
+     * the 'entry' tier of either hierarchy (for events: entry/admin coordinators only, never
+     * pos-level counter staff; ticket_controllers has no separate pos tier, so its
+     * entry-level — the one actually working the counter — lands here too). Deliberately the SAME bar both the controller
      * uses to accept a POST and the page controllers use to decide whether to render the
      * settlement widget at all, so the two can never drift apart.
      */
@@ -45,7 +45,9 @@ class CashSettlementService
                 return true;
             }
             $level = $activeRole === 'Event Coordinator' && $eventId ? EventCoordinatorLevel::of($eventId, $user->id) : null;
-            return EventCoordinatorLevel::atLeast($level, 'entry');
+            // Counter staff (pos level) take donations but never settle the till: that is
+            // a coordinator's job (entry or admin level).
+            return $level !== 'pos' && EventCoordinatorLevel::atLeast($level, 'entry');
         }
 
         if (RolePermission::can($activeRole, 'tickets', 'edit')) {
