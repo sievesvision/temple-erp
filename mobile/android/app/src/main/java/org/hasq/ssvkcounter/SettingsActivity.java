@@ -191,6 +191,7 @@ public class SettingsActivity extends Activity {
             {"Sound", Settings.ACTION_SOUND_SETTINGS},
             {"Date & time", Settings.ACTION_DATE_SETTINGS},
             {"All settings", Settings.ACTION_SETTINGS},
+            {"Tablet apps", "ssvk.TABLET_APPS"},
         };
         LinearLayout row = null;
         for (int i = 0; i < tabletSettings.length; i++) {
@@ -383,11 +384,30 @@ public class SettingsActivity extends Activity {
      *  lock is lifted first; the counter pins itself again when it's back in view. */
     private void openTabletSetting(String action) {
         try { stopLockTask(); } catch (RuntimeException ignored) { }
+        if ("ssvk.TABLET_APPS".equals(action)) {
+            openTabletHome();
+            return;
+        }
         try {
             startActivity(new Intent(action));
         } catch (RuntimeException e) {
             try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (RuntimeException ignored) { toast("This setting isn't available on this tablet."); }
         }
+    }
+
+    /** The tablet's normal home screen (its app drawer), for Chrome and the other apps — even when
+     *  this counter app has been made the Home screen. */
+    private void openTabletHome() {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        for (android.content.pm.ResolveInfo ri : getPackageManager().queryIntentActivities(home, 0)) {
+            if (ri.activityInfo != null && !getPackageName().equals(ri.activityInfo.packageName)) {
+                Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { startActivity(i); return; } catch (RuntimeException ignored) { }
+            }
+        }
+        toast("No other home screen on this tablet.");
     }
 
     @Override
