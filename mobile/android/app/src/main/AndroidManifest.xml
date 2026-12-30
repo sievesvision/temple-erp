@@ -38,7 +38,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Can be chosen as the tablet's Home screen, so Home always returns to the counter. -->
+        </activity>
+
+        <!-- Can be chosen as the tablet's Home screen, so Home always returns to the counter.
+             A pass-through: the counter itself runs in its own task so screen pinning works. -->
+        <activity
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />

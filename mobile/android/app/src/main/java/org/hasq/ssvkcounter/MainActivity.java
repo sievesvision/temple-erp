@@ -99,6 +99,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Back from somewhere else (the tablet home, another app): pin again if the lock is on.
+        if (!isPinned()) { pinAsked = false; }
         applyDisplayPrefs();
         // Server changed in settings → start again on the new server.
         if (AppPrefs.isConfigured(this) && !AppPrefs.baseUrl(this).equals(loadedFor)) {
@@ -161,17 +163,19 @@ public class MainActivity extends Activity {
     }
 
     private void showMenu() {
-        // While the tablet is pinned to the app, "Close app" is left out (unpin from App settings).
-        String[] items = isPinned()
-            ? new String[]{"App settings (server & printer)", "Reload page", "Go to start page"}
-            : new String[]{"App settings (server & printer)", "Reload page", "Go to start page", "Close app"};
+        // "Exit to tablet home" always works: it lifts the lock and opens the tablet's normal
+        // home screen, even when this app is the Home screen (where closing would just reopen it).
+        String[] items = {"App settings (server & printer)", "Reload page", "Go to start page", "Exit to tablet home"};
         new AlertDialog.Builder(this)
             .setTitle(getString(R.string.app_name) + " · " + Uri.parse(AppPrefs.baseUrl(this)).getHost())
             .setItems(items, (d, which) -> {
                 if (which == 0) { openSettings(); }
                 else if (which == 1) { web.reload(); }
                 else if (which == 2) { loadStart(); }
-                else { finish(); }
+                else {
+                    pinAsked = false; // lock again when the counter is back in view
+                    TabletHome.open(this);
+                }
             })
             .show();
     }
