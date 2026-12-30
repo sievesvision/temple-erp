@@ -2831,6 +2831,15 @@
         let selections = [];
         let purposeValue = 'Event Donation';
 
+        // Total pledged — for every event, with or without donation options. (It used to be
+        // wired up only for events without options, so on an options event the typed total
+        // was silently replaced by today's amount the next time the form changed.)
+        bindDecimalSanitizer(pledgeAmountInput);
+        pledgeAmountInput.addEventListener('input', function () {
+            pledgeAmountTouched = pledgeAmountInput.value.trim() !== '';
+            updatePledgeSummary();
+        });
+
         if (EVENT_OPTIONS.length) {
             const singleOption = EVENT_OPTIONS.length === 1;
             tiersWrap.style.display = 'block';
@@ -2983,11 +2992,6 @@
                 if (!pledgeAmountTouched) { pledgeAmountInput.value = amountInput.value; }
                 window.posSyncCustomAmount();
                 updatePosSummary();
-            });
-            bindDecimalSanitizer(pledgeAmountInput);
-            pledgeAmountInput.addEventListener('input', function () {
-                pledgeAmountTouched = pledgeAmountInput.value.trim() !== '';
-                updatePledgeSummary();
             });
             purposeValue = 'Event Donation';
             window.posResetTiers = function () {
