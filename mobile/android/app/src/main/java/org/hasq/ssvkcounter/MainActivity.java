@@ -173,8 +173,12 @@ public class MainActivity extends Activity {
                 else if (which == 1) { web.reload(); }
                 else if (which == 2) { loadStart(); }
                 else {
-                    pinAsked = false; // lock again when the counter is back in view
+                    // Leave properly: open the tablet's home and close the counter, so it isn't
+                    // left in Recent apps. Home starts it again (still signed in).
+                    pinAsked = false;
+                    CookieManager.getInstance().flush();
                     TabletHome.open(this);
+                    finishAndRemoveTask();
                 }
             })
             .show();
