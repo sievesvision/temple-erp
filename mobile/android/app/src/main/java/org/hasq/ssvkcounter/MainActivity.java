@@ -308,9 +308,12 @@ public class MainActivity extends Activity {
                 // Back must never step into another server's pages, or (after logging out)
                 // into the signed-in pages: forget the history when starting on a server
                 // and whenever a sign-in page is showing.
+                // The counter itself is a starting point too: after signing in, Back must open
+                // the app menu, not step back onto the sign-in page.
                 String path = Uri.parse(url).getPath();
                 boolean signInPage = path != null && (path.equals("/login") || path.startsWith("/pos/login"));
-                if (clearHistoryOnNextLoad || signInPage) {
+                boolean counterPage = path != null && (path.endsWith("/pos") || path.equals("/pos/select"));
+                if (clearHistoryOnNextLoad || signInPage || counterPage) {
                     clearHistoryOnNextLoad = false;
                     view.clearHistory();
                 }
