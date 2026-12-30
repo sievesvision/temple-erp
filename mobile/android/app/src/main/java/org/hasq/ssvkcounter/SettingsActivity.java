@@ -42,6 +42,7 @@ public class SettingsActivity extends Activity {
     private RadioGroup serverGroup;
     private RadioButton rTest, rProd, rCustom;
     private EditText customUrl, startPath;
+    private long loadedSavedAt;
     private RadioGroup printerGroup;
     private RadioButton pNone, pNetwork, pBluetooth;
     private LinearLayout networkBox, bluetoothBox, foundList, pairedList;
@@ -56,6 +57,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        loadedSavedAt = AppPrefs.savedAt(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(getColor(R.color.page));
         scroll.setFillViewport(true);
@@ -100,7 +102,7 @@ public class SettingsActivity extends Activity {
         server.addView(serverGroup);
         customUrl = field(server, "Other address (https://…)", AppPrefs.customUrl(this), InputType.TYPE_TEXT_VARIATION_URI);
         startPath = field(server, "Start page", AppPrefs.startPath(this), InputType.TYPE_TEXT_VARIATION_URI);
-        startPath.setHint("/admin/tickets/pos");
+        startPath.setHint("/pos/select  (or e.g. /admin/events/kumbabishekam-2027/pos)");
         String s = AppPrefs.server(this);
         (AppPrefs.SERVER_PROD.equals(s) ? rProd : AppPrefs.SERVER_CUSTOM.equals(s) ? rCustom : rTest).setChecked(true);
         serverGroup.setOnCheckedChangeListener((g, id) -> refreshVisibility());
@@ -353,6 +355,12 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Settings were saved since this screen was built (e.g. it was left open underneath):
+        // reload the current values, so saving it can't put old ones back.
+        if (AppPrefs.savedAt(this) != loadedSavedAt) {
+            recreate();
+            return;
+        }
         if (pBluetooth != null && pBluetooth.isChecked() && ReceiptPrinter.hasBluetoothPermission(this)) {
             loadPaired(); // back from Android's Bluetooth settings after pairing
         }

@@ -51,10 +51,12 @@ class PosOpenBySlugTest extends TestCase
         $this->actingAs($this->unassignedCoordinator())->get('/admin/events/no-such-event/pos')->assertNotFound();
     }
 
-    public function test_a_real_event_is_still_forbidden_for_a_user_without_access(): void
+    public function test_a_real_event_sends_a_user_without_access_to_the_pin_login(): void
     {
         $this->event();
 
-        $this->actingAs($this->unassignedCoordinator())->get('/admin/events/slug-event-2027/pos')->assertForbidden();
+        // Refused: signed out and sent to the counter PIN login (not a dead-end 403 page).
+        $this->actingAs($this->unassignedCoordinator())->get('/admin/events/slug-event-2027/pos')->assertRedirect(route('pos.login'));
+        $this->assertGuest();
     }
 }
