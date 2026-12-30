@@ -145,7 +145,8 @@ public class MainActivity extends Activity {
     }
 
     private void openSettings() {
-        startActivityForResult(new Intent(this, SettingsActivity.class), REQ_SETTINGS);
+        Intent i = new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivityForResult(i, REQ_SETTINGS);
     }
 
     @SuppressWarnings("deprecation")

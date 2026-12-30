@@ -16,7 +16,9 @@ public final class AppPrefs {
 
     public static final String TEST_URL = "https://test.hasq.org";
     public static final String PROD_URL = "https://hasq.org";
-    public static final String DEFAULT_START_PATH = "/admin/tickets/pos";
+    // The counter chooser: signed out it goes to the PIN login, and once signed in it opens
+    // the one counter the account uses (or lets it pick, when it has more than one).
+    public static final String DEFAULT_START_PATH = "/pos/select";
 
     public static final String SERVER_TEST = "test";
     public static final String SERVER_PROD = "prod";
@@ -36,6 +38,9 @@ public final class AppPrefs {
 
     public static String server(Context c) { return p(c).getString("server", SERVER_TEST); }
     public static String customUrl(Context c) { return p(c).getString("custom_url", ""); }
+    /** When the settings were last saved (0 if never) — lets an old settings screen notice it is stale. */
+    public static long savedAt(Context c) { return p(c).getLong("saved_at", 0L); }
+
     public static String startPath(Context c) { return p(c).getString("start_path", DEFAULT_START_PATH); }
     public static boolean keepAwake(Context c) { return p(c).getBoolean("keep_awake", true); }
     public static boolean fullscreen(Context c) { return p(c).getBoolean("fullscreen", false); }
@@ -117,6 +122,7 @@ public final class AppPrefs {
                             boolean keepAwake, boolean fullscreen) {
         p(c).edit()
             .putBoolean("configured", true)
+            .putLong("saved_at", System.currentTimeMillis())
             .putString("server", server)
             .putString("custom_url", customUrl == null ? "" : customUrl.trim())
             .putString("start_path", startPath == null || startPath.trim().isEmpty() ? DEFAULT_START_PATH : startPath.trim())
