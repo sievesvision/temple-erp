@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Counter staff (pos-level coordinators) see only the event's last N days (Event settings,
- * 7 by default): the Pending list, their Transactions page, and taking payment for a pledge.
- * Coordinators and admins see everything.
+ * Counter staff (pos-level coordinators) see counter/portal-recorded pledges from the event's
+ * last N days only (Event settings, 7 by default), but every public-page pledge: the Pending
+ * list, opening a pledge, and taking payment. Coordinators and admins see everything.
  */
 class PosStaffHistoryWindowTest extends TestCase
 {
@@ -28,10 +28,11 @@ class PosStaffHistoryWindowTest extends TestCase
         return $user;
     }
 
-    private function pledge(int $eventId, string $name, int $daysAgo): int
+    private function pledge(int $eventId, string $name, int $daysAgo, string $channel = 'pos'): int
     {
         $t = now()->subDays($daysAgo);
         return DB::table('donations_without_logins')->insertGetId([
+            'source_channel' => $channel,
             'event_id' => $eventId, 'donor_name' => $name, 'amount' => 501, 'email' => strtolower($name) . '@example.com',
             'payment_method' => null, 'payment_status' => 'Pledge', 'donation_status' => 'Pending', 'purpose' => 'General',
             'donation_date' => $t->toDateString(), 'created_at' => $t, 'updated_at' => $t,
@@ -71,7 +72,7 @@ class PosStaffHistoryWindowTest extends TestCase
         $pos = $this->coordinator($eventId, 'pos');
 
         $page = $this->actingAs($pos)->withSession(['active_role' => 'Event Coordinator'])->get(route('admin.events.pos', $eventId));
-        $page->assertOk()->assertSee('Showing pledges from the last 7 days.')->assertSee('Last 7 days');
+        $page->assertOk()->assertSee('counter pledges from the last 7 days.')->assertSee('Last 7 days');
 
         $html = $this->get(route('admin.events.pos.recent-transactions', $eventId))->assertOk()->getContent();
         $this->assertStringContainsString('Recent', $html);
@@ -92,6 +93,24 @@ class PosStaffHistoryWindowTest extends TestCase
             'amount' => 501, 'payment_method' => 'Cash', 'payment_status' => 'Completed',
         ])->assertStatus(403);
         $this->assertDatabaseMissing('donation_payments', ['donation_type' => 'guest', 'donation_id' => $old]);
+    }
+
+    public function test_public_page_pledges_stay_reachable_however_old(): void
+    {
+        $eventId = $this->event();
+        $public = $this->pledge($eventId, 'Webdonor', 40, 'public');
+        $this->pledge($eventId, 'Counterold', 40, 'pos');
+        $pos = $this->coordinator($eventId, 'pos');
+
+        $this->assertSame(['Webdonor'], $this->pendingNames($pos, $eventId));
+
+        $this->get(route('admin.events.pos', ['event' => $eventId, 'edit_id' => $public]))
+            ->assertOk()->assertSee('Completing a pending transaction');
+
+        $this->postJson(route('admin.donations.completeGuestPayment', $public), [
+            'amount' => 501, 'payment_method' => 'Cash', 'payment_status' => 'Completed',
+        ])->assertOk()->assertJson(['success' => true]);
+        $this->assertDatabaseHas('donation_payments', ['donation_type' => 'guest', 'donation_id' => $public, 'payment_status' => 'Completed']);
     }
 
     public function test_an_event_admin_sets_the_window_in_settings(): void

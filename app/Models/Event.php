@@ -202,6 +202,17 @@ class Event extends Model
         return now()->subDays($this->posHistoryDays())->startOfDay();
     }
 
+    /**
+     * Can counter staff (pos level) reach this donation? Pledges the donor made on the
+     * public page always (they come to the counter to pay, however long ago); anything
+     * recorded at the counter or in the portal only within the last N days.
+     */
+    public function posStaffCanSee(object $donation): bool
+    {
+        return ($donation->source_channel ?? null) === \App\Services\TransactionChannel::PUBLIC
+            || \Illuminate\Support\Carbon::parse($donation->created_at)->gte($this->posHistoryStart());
+    }
+
     public function paymentMethodsOverride(): ?array
     {
         if ($this->enabled_payment_methods === null || $this->enabled_payment_methods === '') {

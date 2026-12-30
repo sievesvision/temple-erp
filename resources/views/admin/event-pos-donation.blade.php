@@ -2153,7 +2153,7 @@
                 <div class="pos-panel-head">
                     <div class="pos-pending-title">
                         <h2>Pending payments</h2>
-                        <p>Tap a donor to take their payment.@if($posHistoryDays) <span class="pos-pending-window">Showing pledges from the last {{ $posHistoryDays }} {{ $posHistoryDays === 1 ? 'day' : 'days' }}.</span>@endif</p>
+                        <p>Tap a donor to take their payment.@if($posHistoryDays) <span class="pos-pending-window">Showing all public-page pledges, and counter pledges from the last {{ $posHistoryDays }} {{ $posHistoryDays === 1 ? 'day' : 'days' }}.</span>@endif</p>
                     </div>
                     <div class="pos-pending-stats" id="posPendingStats" hidden>
                         <div><span>Waiting</span><strong id="posPendingStatCount">0</strong></div>

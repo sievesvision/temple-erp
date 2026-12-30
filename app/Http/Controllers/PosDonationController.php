@@ -230,8 +230,10 @@ class PosDonationController extends Controller
                 ->where('id', (int) $request->input('edit_id'))
                 ->where('event_id', $event->event_id)
                 ->whereIn('donation_status', ['Pending', 'Partially Paid'])
-                ->when($posHistoryDays, fn ($q) => $q->where('created_at', '>=', $event->posHistoryStart()))
                 ->first();
+            if ($editDonation && $posHistoryDays && !$event->posStaffCanSee($editDonation)) {
+                $editDonation = null;
+            }
             if ($editDonation) {
                 $editDonation->total_paid = \App\Services\DonationPaymentService::totalPaid('guest', $editDonation->id);
                 $editDonation->outstanding_balance = \App\Services\DonationPaymentService::outstandingBalance('guest', $editDonation->id);
@@ -392,10 +394,10 @@ class PosDonationController extends Controller
         $pending = \App\Services\EventDonationBreakdown::forEvent((int) $event->event_id)['rows']
             ->filter(fn ($r) => $r->donation_type === 'guest' && in_array($r->donation_status, ['Pending', 'Partially Paid'], true));
 
-        // Counter staff (pos level) only see pledges from the event's last N days.
+        // Counter staff (pos level): every public-page pledge, but counter/portal ones only
+        // from the event's last N days.
         if ($coordinatorLevel === 'pos') {
-            $since = $event->posHistoryStart();
-            $pending = $pending->filter(fn ($r) => \Illuminate\Support\Carbon::parse($r->created_at)->gte($since));
+            $pending = $pending->filter(fn ($r) => $event->posStaffCanSee($r));
         }
 
         $q = trim((string) $request->query('q', ''));

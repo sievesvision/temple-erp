@@ -2100,7 +2100,7 @@
                                                     <input type="number" name="pos_history_days" id="settingsPosHistoryDays" class="form-control" min="1" max="365" step="1" required value="{{ $event->posHistoryDays() }}">
                                                     <span class="input-group-text">days</span>
                                                 </div>
-                                                <p class="text-muted small mt-1 mb-0">Applies to counter-level users (e.g. the shared counter login): their Pending list only shows pledges from this period. Coordinators and admins always see everything. Only coordinators and admins can settle the till.</p>
+                                                <p class="text-muted small mt-1 mb-0">Applies to counter-level users (e.g. the shared counter login): pledges recorded at the counter or in the portal show in their Pending list for this period only. Pledges donors made on the public page always show. Coordinators and admins always see everything. Only coordinators and admins can settle the till.</p>
                                             </div>
                                         </div>
                                     </div>
