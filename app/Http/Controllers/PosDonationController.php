@@ -99,7 +99,13 @@ class PosDonationController extends Controller
         // event's own list can only narrow it — a method switched off globally is gone here too.
         $enabledPaymentMethods = \App\Services\PaymentMethods::offline();
         $globalPaymentMethods = \App\Services\PaymentMethods::enabled();
-        $effectivePaymentMethods = \App\Services\PaymentMethods::within($event->paymentMethodsOverride());
+        // No Bank Transfer at the counter: a donor who will transfer later is recorded as a
+        // Pledge (pay later), and the transfer is confirmed in the portal when it arrives. The
+        // portal and the public site keep their own payment methods.
+        $effectivePaymentMethods = array_values(array_filter(
+            \App\Services\PaymentMethods::within($event->paymentMethodsOverride()),
+            fn ($m) => $m !== 'Bank Transfer'
+        ));
 
         // A "Switch Event" list for a coordinator assigned to more than one event — Admin/
         // Committee see every event, matching the console's own topbar dropdown.

@@ -26,4 +26,22 @@ class PosDonorFieldsTest extends TestCase
         $this->assertStringContainsString('>Email *</span>', $html);
         $this->assertStringContainsString('>Mobile (optional)</span>', $html);
     }
+
+    public function test_the_counter_offers_no_bank_transfer_but_the_portal_still_does(): void
+    {
+        \App\Models\Setting::set('enabled_payment_methods', json_encode(['Bank Transfer', 'Cash']));
+        $eventId = DB::table('events')->insertGetId([
+            'event_name' => 'Methods Event', 'event_date' => now()->toDateString(), 'status' => 'Upcoming', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $admin = User::factory()->create(['role' => 'Admin', 'mobile' => fake()->unique()->numerify('04########')]);
+
+        $counter = $this->actingAs($admin)->get("/admin/events/{$eventId}/pos")->assertOk()->getContent();
+        preg_match('/const ENABLED_PAYMENT_METHODS = (\[[^\]]*\]);/', $counter, $m);
+        $this->assertNotEmpty($m);
+        $this->assertNotContains('Bank Transfer', json_decode($m[1], true));
+        $this->assertContains('Cash', json_decode($m[1], true));
+
+        $portal = $this->actingAs($admin)->get("/admin/events/{$eventId}/portal")->assertOk()->getContent();
+        $this->assertStringContainsString('Bank Transfer', $portal);
+    }
 }
