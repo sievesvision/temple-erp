@@ -102,7 +102,7 @@ public class SettingsActivity extends Activity {
         server.addView(serverGroup);
         customUrl = field(server, "Other address (https://…)", AppPrefs.customUrl(this), InputType.TYPE_TEXT_VARIATION_URI);
         startPath = field(server, "Start page", AppPrefs.startPath(this), InputType.TYPE_TEXT_VARIATION_URI);
-        startPath.setHint("/pos/select  (or e.g. /admin/events/kumbabishekam-2027/pos)");
+        startPath.setHint("/admin/events/kumbabishekam-2027/pos  (tickets: /admin/tickets/pos)");
         String s = AppPrefs.server(this);
         (AppPrefs.SERVER_PROD.equals(s) ? rProd : AppPrefs.SERVER_CUSTOM.equals(s) ? rCustom : rTest).setChecked(true);
         serverGroup.setOnCheckedChangeListener((g, id) -> refreshVisibility());
