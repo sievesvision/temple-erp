@@ -51,7 +51,7 @@ public class SettingsActivity extends Activity {
     private Button scanBtn;
     private RadioGroup widthGroup;
     private RadioButton w80, w58;
-    private CheckBox keepAwake, fullscreen;
+    private CheckBox keepAwake, fullscreen, pinApp;
     private String btAddress = "", btName = "";
 
     @Override
@@ -102,7 +102,7 @@ public class SettingsActivity extends Activity {
         server.addView(serverGroup);
         customUrl = field(server, "Other address (https://…)", AppPrefs.customUrl(this), InputType.TYPE_TEXT_VARIATION_URI);
         startPath = field(server, "Start page", AppPrefs.startPath(this), InputType.TYPE_TEXT_VARIATION_URI);
-        startPath.setHint("/pos/select  (or e.g. /admin/events/kumbabishekam-2027/pos)");
+        startPath.setHint("/admin/events/kumbabishekam-2027/pos  (tickets: /admin/tickets/pos)");
         String s = AppPrefs.server(this);
         (AppPrefs.SERVER_PROD.equals(s) ? rProd : AppPrefs.SERVER_CUSTOM.equals(s) ? rCustom : rTest).setChecked(true);
         serverGroup.setOnCheckedChangeListener((g, id) -> refreshVisibility());
@@ -145,7 +145,7 @@ public class SettingsActivity extends Activity {
         bluetoothBox.addView(pairedList);
         LinearLayout btRow = new LinearLayout(this);
         Button pair = button(btRow, "Pair a new printer", false);
-        pair.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+        pair.setOnClickListener(v -> openTabletSetting(Settings.ACTION_BLUETOOTH_SETTINGS));
         Button refresh = button(btRow, "Refresh list", false);
         ((LinearLayout.LayoutParams) refresh.getLayoutParams()).leftMargin = dp(10);
         refresh.setOnClickListener(v -> loadPaired());
@@ -177,6 +177,34 @@ public class SettingsActivity extends Activity {
         LinearLayout disp = card(page, "Display", null);
         keepAwake = check(disp, "Keep the screen on while the app is open", AppPrefs.keepAwake(this));
         fullscreen = check(disp, "Full screen (hide the status and navigation bars — swipe from the edge to show them)", AppPrefs.fullscreen(this));
+        pinApp = check(disp, "Lock this tablet to the counter (screen pinning). Android asks to confirm the first time. To leave: untick this here, or hold Back and Overview together.", AppPrefs.pinApp(this));
+
+        // ── Tablet settings ──
+        // The tablet's own settings, reachable without leaving the counter: the lock (screen
+        // pinning) is lifted while one is open and comes back when the counter is shown again.
+        LinearLayout tab = card(page, "Tablet settings", "Wi-Fi, keyboard and other settings of this tablet.");
+        String[][] tabletSettings = {
+            {"Wi-Fi", Settings.ACTION_WIFI_SETTINGS},
+            {"Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS},
+            {"Keyboard", Settings.ACTION_INPUT_METHOD_SETTINGS},
+            {"Display & brightness", Settings.ACTION_DISPLAY_SETTINGS},
+            {"Sound", Settings.ACTION_SOUND_SETTINGS},
+            {"Date & time", Settings.ACTION_DATE_SETTINGS},
+            {"All settings", Settings.ACTION_SETTINGS},
+            {"Tablet apps", "ssvk.TABLET_APPS"},
+        };
+        LinearLayout row = null;
+        for (int i = 0; i < tabletSettings.length; i++) {
+            if (i % 3 == 0) {
+                row = new LinearLayout(this);
+                row.setPadding(0, dp(6), 0, 0);
+                tab.addView(row);
+            }
+            final String action = tabletSettings[i][1];
+            Button b = button(row, tabletSettings[i][0], false);
+            if (i % 3 != 0) { ((LinearLayout.LayoutParams) b.getLayoutParams()).leftMargin = dp(10); }
+            b.setOnClickListener(v -> openTabletSetting(action));
+        }
 
         // ── Actions ──
         LinearLayout actions = new LinearLayout(this);
@@ -230,7 +258,7 @@ public class SettingsActivity extends Activity {
         }
         Runnable doSave = () -> {
             AppPrefs.save(this, server, customUrl.getText().toString(), startPath.getText().toString(), printer,
-                keepAwake.isChecked(), fullscreen.isChecked());
+                keepAwake.isChecked(), fullscreen.isChecked(), pinApp.isChecked());
             setResult(RESULT_OK);
             finish();
         };
@@ -349,6 +377,21 @@ public class SettingsActivity extends Activity {
                 pairedList.removeAllViews();
                 pairedList.addView(text("Bluetooth permission is needed to use a Bluetooth printer.", 13, false, R.color.muted));
             }
+        }
+    }
+
+    /** Opens one of the tablet's own settings screens. Screen pinning blocks other apps, so the
+     *  lock is lifted first; the counter pins itself again when it's back in view. */
+    private void openTabletSetting(String action) {
+        try { stopLockTask(); } catch (RuntimeException ignored) { }
+        if ("ssvk.TABLET_APPS".equals(action)) {
+            TabletHome.open(this);
+            return;
+        }
+        try {
+            startActivity(new Intent(action));
+        } catch (RuntimeException e) {
+            try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (RuntimeException ignored) { toast("This setting isn't available on this tablet."); }
         }
     }
 

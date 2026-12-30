@@ -16,9 +16,8 @@ public final class AppPrefs {
 
     public static final String TEST_URL = "https://test.hasq.org";
     public static final String PROD_URL = "https://hasq.org";
-    // The counter chooser: signed out it goes to the PIN login, and once signed in it opens
-    // the one counter the account uses (or lets it pick, when it has more than one).
-    public static final String DEFAULT_START_PATH = "/pos/select";
+    // The Kumbabishekam donation counter (signed out, it goes to the counter PIN login).
+    public static final String DEFAULT_START_PATH = "/admin/events/kumbabishekam-2027/pos";
 
     public static final String SERVER_TEST = "test";
     public static final String SERVER_PROD = "prod";
@@ -44,6 +43,8 @@ public final class AppPrefs {
     public static String startPath(Context c) { return p(c).getString("start_path", DEFAULT_START_PATH); }
     public static boolean keepAwake(Context c) { return p(c).getBoolean("keep_awake", true); }
     public static boolean fullscreen(Context c) { return p(c).getBoolean("fullscreen", false); }
+    /** Screen pinning: keep the tablet in this app (Android's app pinning). */
+    public static boolean pinApp(Context c) { return p(c).getBoolean("pin_app", false); }
 
     /** Base address of the chosen server, without a trailing slash. */
     public static String baseUrl(Context c) {
@@ -119,7 +120,7 @@ public final class AppPrefs {
     }
 
     public static void save(Context c, String server, String customUrl, String startPath, PrinterConfig printer,
-                            boolean keepAwake, boolean fullscreen) {
+                            boolean keepAwake, boolean fullscreen, boolean pinApp) {
         p(c).edit()
             .putBoolean("configured", true)
             .putLong("saved_at", System.currentTimeMillis())
@@ -134,6 +135,7 @@ public final class AppPrefs {
             .putInt("printer_width", printer.width == 32 ? 32 : 48)
             .putBoolean("keep_awake", keepAwake)
             .putBoolean("fullscreen", fullscreen)
+            .putBoolean("pin_app", pinApp)
             .apply();
     }
 
