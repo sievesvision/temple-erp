@@ -291,8 +291,14 @@ class DonationReceiptService
                 } else {
                     Mail::to($coordinatorEmails)->send($mailable);
                 }
-            } catch (\Exception $e) {
-                // Ignore mail errors — a failed donation email must never block a donation.
+            } catch (\Throwable $e) {
+                // A failed donation email must never block a donation — but it is logged, so
+                // "the donor didn't get their receipt" can be checked instead of guessed.
+                \Illuminate\Support\Facades\Log::warning('Donation email failed: ' . $e->getMessage(), [
+                    'mail' => get_class($mailable),
+                    'to_donor' => (bool) $donorEmail,
+                    'cc_count' => count($coordinatorEmails),
+                ]);
             }
         })->afterResponse();
     }
