@@ -44,6 +44,8 @@ public final class AppPrefs {
     public static String startPath(Context c) { return p(c).getString("start_path", DEFAULT_START_PATH); }
     public static boolean keepAwake(Context c) { return p(c).getBoolean("keep_awake", true); }
     public static boolean fullscreen(Context c) { return p(c).getBoolean("fullscreen", false); }
+    /** Screen pinning: keep the tablet in this app (Android's app pinning). */
+    public static boolean pinApp(Context c) { return p(c).getBoolean("pin_app", false); }
 
     /** Base address of the chosen server, without a trailing slash. */
     public static String baseUrl(Context c) {
@@ -119,7 +121,7 @@ public final class AppPrefs {
     }
 
     public static void save(Context c, String server, String customUrl, String startPath, PrinterConfig printer,
-                            boolean keepAwake, boolean fullscreen) {
+                            boolean keepAwake, boolean fullscreen, boolean pinApp) {
         p(c).edit()
             .putBoolean("configured", true)
             .putLong("saved_at", System.currentTimeMillis())
@@ -134,6 +136,7 @@ public final class AppPrefs {
             .putInt("printer_width", printer.width == 32 ? 32 : 48)
             .putBoolean("keep_awake", keepAwake)
             .putBoolean("fullscreen", fullscreen)
+            .putBoolean("pin_app", pinApp)
             .apply();
     }
 

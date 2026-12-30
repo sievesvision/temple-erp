@@ -145,6 +145,7 @@ public class MainActivity extends Activity {
     }
 
     private void openSettings() {
+        pinAsked = false; // ask again after the settings change
         Intent i = new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivityForResult(i, REQ_SETTINGS);
     }
@@ -160,7 +161,10 @@ public class MainActivity extends Activity {
     }
 
     private void showMenu() {
-        String[] items = {"App settings (server & printer)", "Reload page", "Go to start page", "Close app"};
+        // While the tablet is pinned to the app, "Close app" is left out (unpin from App settings).
+        String[] items = isPinned()
+            ? new String[]{"App settings (server & printer)", "Reload page", "Go to start page"}
+            : new String[]{"App settings (server & printer)", "Reload page", "Go to start page", "Close app"};
         new AlertDialog.Builder(this)
             .setTitle(getString(R.string.app_name) + " · " + Uri.parse(AppPrefs.baseUrl(this)).getHost())
             .setItems(items, (d, which) -> {
@@ -192,6 +196,33 @@ public class MainActivity extends Activity {
             }
         }
         root.requestApplyInsets();
+        applyPinning();
+    }
+
+    // ── Screen pinning ──────────────────────────────────────────────────────────────────
+
+    private boolean pinAsked = false;
+
+    private boolean isPinned() {
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        return am != null && am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE;
+    }
+
+    /** Pins the app when "Lock this tablet to the counter" is on (asking once per launch or
+     *  settings change, so a declined prompt doesn't keep reappearing); unpins when it's off. */
+    private void applyPinning() {
+        try {
+            if (AppPrefs.pinApp(this)) {
+                if (!isPinned() && !pinAsked) {
+                    pinAsked = true;
+                    startLockTask();
+                }
+            } else if (isPinned()) {
+                stopLockTask();
+            }
+        } catch (RuntimeException e) {
+            // Pinning unavailable on this device: carry on unpinned.
+        }
     }
 
     /** Keeps the page clear of the status bar, navigation bar and on-screen keyboard. */

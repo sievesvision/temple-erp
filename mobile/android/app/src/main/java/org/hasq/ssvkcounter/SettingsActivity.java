@@ -51,7 +51,7 @@ public class SettingsActivity extends Activity {
     private Button scanBtn;
     private RadioGroup widthGroup;
     private RadioButton w80, w58;
-    private CheckBox keepAwake, fullscreen;
+    private CheckBox keepAwake, fullscreen, pinApp;
     private String btAddress = "", btName = "";
 
     @Override
@@ -177,6 +177,7 @@ public class SettingsActivity extends Activity {
         LinearLayout disp = card(page, "Display", null);
         keepAwake = check(disp, "Keep the screen on while the app is open", AppPrefs.keepAwake(this));
         fullscreen = check(disp, "Full screen (hide the status and navigation bars — swipe from the edge to show them)", AppPrefs.fullscreen(this));
+        pinApp = check(disp, "Lock this tablet to the counter (screen pinning). Android asks to confirm the first time. To leave: untick this here, or hold Back and Overview together.", AppPrefs.pinApp(this));
 
         // ── Actions ──
         LinearLayout actions = new LinearLayout(this);
@@ -230,7 +231,7 @@ public class SettingsActivity extends Activity {
         }
         Runnable doSave = () -> {
             AppPrefs.save(this, server, customUrl.getText().toString(), startPath.getText().toString(), printer,
-                keepAwake.isChecked(), fullscreen.isChecked());
+                keepAwake.isChecked(), fullscreen.isChecked(), pinApp.isChecked());
             setResult(RESULT_OK);
             finish();
         };
