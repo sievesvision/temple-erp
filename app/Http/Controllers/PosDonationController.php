@@ -220,6 +220,10 @@ class PosDonationController extends Controller
         // Partial Pledge Payments (a guest donation only — the POS page has no devotee
         // lookup at all, see this controller's own docblock, so a devotee donation's
         // edit_id is just ignored).
+        // Counter staff (pos level) only see the event's last N days (an event setting),
+        // as a read-only Transactions page in place of the Till.
+        $posHistoryDays = $coordinatorLevel === 'pos' ? $event->posHistoryDays() : null;
+        $recentTransactions = $posHistoryDays ? $this->recentTransactionRows($event) : collect();
         $editDonation = null;
         if ($canEditCurrentTransactions && $request->filled('edit_id')) {
             $editDonation = DB::table('donations_without_logins')
@@ -227,6 +231,9 @@ class PosDonationController extends Controller
                 ->where('event_id', $event->event_id)
                 ->whereIn('donation_status', ['Pending', 'Partially Paid'])
                 ->first();
+            if ($editDonation && $posHistoryDays && !$event->posStaffCanSee($editDonation)) {
+                $editDonation = null;
+            }
             if ($editDonation) {
                 $editDonation->total_paid = \App\Services\DonationPaymentService::totalPaid('guest', $editDonation->id);
                 $editDonation->outstanding_balance = \App\Services\DonationPaymentService::outstandingBalance('guest', $editDonation->id);
@@ -245,6 +252,8 @@ class PosDonationController extends Controller
             'eftTerminalsForJs',
             'canSettleCash',
             'canViewCashHistory',
+            'posHistoryDays',
+            'recentTransactions',
             'cashPreview',
             'cashBankings',
             'cashSettlements',
@@ -385,6 +394,12 @@ class PosDonationController extends Controller
         $pending = \App\Services\EventDonationBreakdown::forEvent((int) $event->event_id)['rows']
             ->filter(fn ($r) => $r->donation_type === 'guest' && in_array($r->donation_status, ['Pending', 'Partially Paid'], true));
 
+        // Counter staff (pos level): every public-page pledge, but counter/portal ones only
+        // from the event's last N days.
+        if ($coordinatorLevel === 'pos') {
+            $pending = $pending->filter(fn ($r) => $event->posStaffCanSee($r));
+        }
+
         $q = trim((string) $request->query('q', ''));
         if ($q !== '') {
             $needle = mb_strtolower($q);
@@ -418,6 +433,39 @@ class PosDonationController extends Controller
         ])->values();
 
         return response()->json(['results' => $results]);
+    }
+
+    /**
+     * The event's donations from the last N days (Event settings), newest first, for the
+     * counter staff's read-only Transactions page.
+     */
+    private function recentTransactionRows(Event $event): \Illuminate\Support\Collection
+    {
+        $since = $event->posHistoryStart();
+        return \App\Services\EventDonationBreakdown::forEvent((int) $event->event_id)['rows']
+            ->filter(fn ($r) => !in_array($r->payment_status, ['Cancelled', 'Failed', 'Refunded'], true))
+            ->filter(fn ($r) => \Illuminate\Support\Carbon::parse($r->created_at)->gte($since))
+            ->sortByDesc('created_at')
+            ->values();
+    }
+
+    /** Re-fetched each time counter staff open their Transactions page. */
+    public function recentTransactions($eventId)
+    {
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+        if (!$this->canUsePos($user, $activeRole, $eventId)) {
+            abort(403, 'Unauthorized access.');
+        }
+        $event = Event::findOrFail($eventId);
+        $temple = \App\Models\Setting::templeBranding();
+
+        return view('admin.partials.pos-recent-transactions', [
+            'rows' => $this->recentTransactionRows($event),
+            'days' => $event->posHistoryDays(),
+            'currency' => $temple['currency'] ?? 'AUD',
+            'editBase' => route('admin.events.pos', $event->event_id),
+        ])->render();
     }
 
     /**

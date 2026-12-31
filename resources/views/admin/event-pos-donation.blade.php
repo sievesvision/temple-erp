@@ -1070,6 +1070,18 @@
         .pos-chip.active i { color: #fff; }
         .pos-chip.active b { background: rgba(255,255,255,0.2); color: #fff; }
 
+        /* Counter staff's read-only Transactions page (last N days). */
+        .pos-recent-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+        .pos-recent-table th { text-align: left; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--summary-label); padding: 10px 12px; border-bottom: 1px solid var(--border); }
+        .pos-recent-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        .pos-recent-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .pos-recent-scroll { overflow-x: auto; }
+        .pos-recent-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+        .pos-recent-badge.paid { background: #E7F4EC; color: #1F6B3A; }
+        .pos-recent-badge.owed { background: #FDF1DC; color: #8A5A0B; }
+        .pos-recent-pay { font-weight: 700; color: var(--maroon); text-decoration: none; }
+        .pos-recent-empty { padding: 40px 12px; text-align: center; color: var(--text-secondary, #6b6b73); }
+
         .pp-list { display: flex; flex-direction: column; gap: 10px; container-type: inline-size; }
         .pp-row {
             display: grid; grid-template-columns: 48px minmax(0, 1.4fr) minmax(0, 1fr) minmax(150px, auto) auto;
@@ -1873,6 +1885,8 @@
                     {{-- Phones: the rail is a two-tab strip there, so Till and Terminal live here. --}}
                     @if($canSettleCash)
                     <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="till"><i class="bi bi-cash-stack"></i>Settle till</a></li>
+                    @elseif($posHistoryDays)
+                    <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="till"><i class="bi bi-receipt"></i>Transactions</a></li>
                     @endif
                     <li class="pos-phone-only"><a class="dropdown-item" href="#" data-view="terminal" id="posEftSettingsMenuItem"><i class="bi bi-credit-card-2-front"></i>Terminal settings</a></li>
                     <li class="pos-phone-only"><hr class="dropdown-divider"></li>
@@ -1914,6 +1928,11 @@
             @if($canSettleCash)
             <button type="button" class="pos-rail-btn" data-view="till" id="posSettleTillMenuBtn" title="Settle Till">
                 <i class="bi bi-cash-stack"></i><span>Till</span>
+            </button>
+            @elseif($posHistoryDays)
+            {{-- Counter staff never settle the till: they get a read-only list of the last N days instead. --}}
+            <button type="button" class="pos-rail-btn" data-view="till" id="posTransactionsBtn" title="Transactions">
+                <i class="bi bi-receipt"></i><span>Recent</span>
             </button>
             @endif
             <button type="button" class="pos-rail-btn pos-rail-terminal" data-view="terminal" id="posEftSettingsTopbarBtn" title="EFT Terminal Settings">
@@ -2134,7 +2153,7 @@
                 <div class="pos-panel-head">
                     <div class="pos-pending-title">
                         <h2>Pending payments</h2>
-                        <p>Tap a donor to take their payment.</p>
+                        <p>Tap a donor to take their payment.@if($posHistoryDays) <span class="pos-pending-window">Showing all public-page pledges, and counter pledges from the last {{ $posHistoryDays }} {{ $posHistoryDays === 1 ? 'day' : 'days' }}.</span>@endif</p>
                     </div>
                     <div class="pos-pending-stats" id="posPendingStats" hidden>
                         <div><span>Waiting</span><strong id="posPendingStatCount">0</strong></div>
@@ -2145,7 +2164,7 @@
                     <div class="pos-pending-chips" id="posPendingChips" role="tablist" aria-label="Show pending payments from">
                         <button type="button" class="pos-chip" data-kind="this-week">This week <b></b></button>
                         <button type="button" class="pos-chip" data-kind="last-week">Last week <b></b></button>
-                        <button type="button" class="pos-chip active" data-kind="all">All <b></b></button>
+                        <button type="button" class="pos-chip active" data-kind="all">{{ $posHistoryDays ? 'Last ' . $posHistoryDays . ($posHistoryDays === 1 ? ' day' : ' days') : 'All' }} <b></b></button>
                     </div>
                     <div class="pos-panel-tools">
                         <div class="pos-search">
@@ -2172,6 +2191,12 @@
             </div>
             <div id="posSettleTillBody">
                 @include('admin.partials.cash-settlement-pane', ['context' => 'pos', 'scope' => 'event', 'eventId' => $event->event_id, 'cashPreview' => $cashPreview, 'cashBankings' => $cashBankings, 'cashSettlements' => $cashSettlements, 'canViewCashHistory' => $canViewCashHistory, 'currentTransactions' => $currentTransactions, 'lastSettlementDate' => $lastSettlementDate, 'canEditCurrentTransactions' => $canEditCurrentTransactions, 'temple' => $temple])
+            </div>
+        </div>
+        @elseif($posHistoryDays)
+        <div class="pos-settle-view pos-recent-view" id="posSettleTillView">
+            <div id="posRecentBody">
+                @include('admin.partials.pos-recent-transactions', ['rows' => $recentTransactions, 'days' => $posHistoryDays, 'currency' => $temple['currency'] ?? 'AUD', 'editBase' => route('admin.events.pos', $event->event_id)])
             </div>
         </div>
         @endif
@@ -4090,6 +4115,21 @@
         })();
     </script>
 
+    @if(!$canSettleCash && $posHistoryDays)
+    <script>
+        // Counter staff's Transactions page: fetched fresh each time it's opened, so it
+        // includes what was recorded since the page loaded.
+        window.posOnTillOpen = function () {
+            const bodyEl = document.getElementById('posRecentBody');
+            if (!bodyEl) { return; }
+            bodyEl.style.opacity = '0.5';
+            fetch(@json(route('admin.events.pos.recent-transactions', $event->event_id)), { headers: { 'Accept': 'text/html' } })
+                .then(function (res) { return res.ok ? res.text() : Promise.reject(); })
+                .then(function (html) { bodyEl.innerHTML = html; bodyEl.style.opacity = '1'; })
+                .catch(function () { bodyEl.style.opacity = '1'; });
+        };
+    </script>
+    @endif
     @if($canSettleCash)
     @php
         // Built as a plain variable rather than inline inside @json() below — an array
