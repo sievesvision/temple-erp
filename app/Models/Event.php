@@ -36,6 +36,7 @@ class Event extends Model
         'gallery_images',
         'enabled_payment_methods',
         'show_donation_summary',
+        'public_page_mode',
         'require_donor_email',
         'require_donor_mobile',
         'coordinator_emails',
@@ -46,6 +47,14 @@ class Event extends Model
         'donation_contact_email',
         'contacts',
     ];
+
+    public const PUBLIC_PAGE_MODES = ['donate', 'details'];
+
+    /** The public page shows only the event details (no donation form) — see public_page_mode. */
+    public function isDetailsOnly(): bool
+    {
+        return $this->public_page_mode === 'details';
+    }
 
     protected $casts = [
         'show_donation_summary' => 'boolean',

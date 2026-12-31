@@ -435,6 +435,14 @@
                                         <input type="text" name="qr_code_image" class="form-control rounded-3" placeholder="images/events/my-event-qr.png" value="{{ $e->qr_code_image }}">
                                         <div class="form-text">Shown next to the bank transfer details on the event's public donation page.</div>
                                     </div>
+                                    <div class="mb-3">
+                                        <label class="form-label fw-semibold" for="public_page_mode_{{ $e->event_id }}">Public event page shows</label>
+                                        <select name="public_page_mode" id="public_page_mode_{{ $e->event_id }}" class="form-select rounded-3">
+                                            <option value="donate" {{ $e->public_page_mode !== 'details' ? 'selected' : '' }}>Donation page (event details + donation form)</option>
+                                            <option value="details" {{ $e->public_page_mode === 'details' ? 'selected' : '' }}>Details only — "more details coming soon" (no donation form)</option>
+                                        </select>
+                                        <div class="form-text">Use "Details only" to announce an event before donations or tickets open.</div>
+                                    </div>
                                     <div class="mb-3 form-check">
                                         <input type="checkbox" name="show_donation_summary" id="show_donation_summary_{{ $e->event_id }}" class="form-check-input" value="1" {{ $e->show_donation_summary ? 'checked' : '' }}>
                                         <label class="form-check-label fw-semibold" for="show_donation_summary_{{ $e->event_id }}">Show "amount raised so far" on the public event page</label>
@@ -548,6 +556,14 @@
                         <label class="form-label fw-semibold">QR Code Image Path (optional)</label>
                         <input type="text" name="qr_code_image" class="form-control rounded-3" placeholder="images/events/my-event-qr.png">
                         <div class="form-text">Shown next to the bank transfer details on the event's public donation page.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="public_page_mode_new">Public event page shows</label>
+                                        <select name="public_page_mode" id="public_page_mode_new" class="form-select rounded-3">
+                                            <option value="donate" {{ 'donate' !== 'details' ? 'selected' : '' }}>Donation page (event details + donation form)</option>
+                                            <option value="details" {{ 'donate' === 'details' ? 'selected' : '' }}>Details only — "more details coming soon" (no donation form)</option>
+                                        </select>
+                                        <div class="form-text">Use "Details only" to announce an event before donations or tickets open.</div>
                     </div>
                     <div class="mb-3 form-check">
                         <input type="checkbox" name="show_donation_summary" id="show_donation_summary_new" class="form-check-input" value="1" checked>

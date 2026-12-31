@@ -111,6 +111,8 @@ class EventController extends Controller
         $validated['require_donor_mobile'] = $request->boolean('require_donor_mobile');
         $validated['date_tbc'] = $request->boolean('date_tbc');
         $validated['theme_enabled'] = $request->boolean('theme_enabled');
+        $request->validate(['public_page_mode' => 'nullable|in:' . implode(',', Event::PUBLIC_PAGE_MODES)]);
+        $validated['public_page_mode'] = $request->input('public_page_mode') ?: 'donate';
         $validated['slug'] = Event::resolveSlug($validated['slug'] ?? null, $validated['event_name'], $validated['event_date']);
 
         try {
@@ -166,6 +168,12 @@ class EventController extends Controller
         $validated['require_donor_email'] = $request->boolean('require_donor_email');
         $validated['require_donor_mobile'] = $request->boolean('require_donor_mobile');
         $validated['date_tbc'] = $request->boolean('date_tbc');
+
+        // Public page: donation page or details only. Left as it is when a form doesn't send it.
+        if ($request->has('public_page_mode')) {
+            $request->validate(['public_page_mode' => 'required|in:' . implode(',', Event::PUBLIC_PAGE_MODES)]);
+            $validated['public_page_mode'] = $request->input('public_page_mode');
+        }
 
         // Donation counter colour scheme — only the portal's Settings form sends it, so a
         // save from anywhere else leaves it as it is. 'maroon' (the default) is stored as null.
