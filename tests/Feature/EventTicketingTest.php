@@ -447,6 +447,19 @@ class EventTicketingTest extends TestCase
         $this->actingAs($door)->get(route('admin.events.tickets.doorList', $this->event->slug))->assertOk()->assertDontSee('Meal pack');
     }
 
+    public function test_details_only_event_page_offers_tickets_once_they_are_on_sale(): void
+    {
+        DB::table('events')->where('event_id', $this->event->event_id)->update(['public_page_mode' => 'details']);
+
+        $this->get(route('events.show', $this->event->slug))->assertOk()
+            ->assertSee('Tickets are on sale now')->assertSee(route('event-tickets.show', $this->event->slug), false)
+            ->assertDontSee('More details and tickets coming soon')->assertDontSee('Tickets coming soon');
+
+        EventTicketSetting::where('event_id', $this->event->event_id)->update(['online_sales' => false]);
+        $this->get(route('events.show', $this->event->slug))->assertOk()
+            ->assertSee('More details and tickets coming soon')->assertDontSee('Tickets are on sale now');
+    }
+
     public function test_ticket_card_payments_ignore_the_donation_stripe_switch(): void
     {
         \App\Models\Setting::set('stripe_enabled', '0');

@@ -202,7 +202,7 @@
 <body>
     <div class="event-hero">
         <div class="container">
-            @php $detailsOnly = $event->isDetailsOnly(); @endphp
+            @php $detailsOnly = $event->isDetailsOnly(); $ticketsOnSale = \App\Services\EventTicketAccess::sellingOnline($event); @endphp
             <div class="kicker">{{ $detailsOnly ? 'Event' : 'Event Donation' }}</div>
             <h1>{{ $event->event_name }}</h1>
             <div class="event-meta">
@@ -219,14 +219,14 @@
                     <div class="raised-pill"><i class="bi bi-heart-fill" style="color:var(--accent)"></i> {{ $temple['currency'] }} {{ number_format($raised, 2) }} raised so far</div>
                 @endif
             </div>
-            @if($detailsOnly)
+            @if($detailsOnly && !$ticketsOnSale)
                 <a href="#coming-soon" class="btn-donate-hero" style="background:var(--accent); color:var(--dark);"><i class="bi bi-stars"></i> Tickets coming soon</a>
             @elseif($isClosed)
                 <span class="closed-badge"><i class="bi bi-lock-fill"></i> Donations Closed</span>
             @else
                 <a href="#donate-now" class="btn-donate-hero"><i class="bi bi-hand-thumbs-up-fill"></i> Donate Now</a>
             @endif
-            @if(\App\Services\EventTicketAccess::sellingOnline($event))
+            @if($ticketsOnSale)
                 <a href="{{ route('event-tickets.show', $event->slug) }}" class="btn-donate-hero" style="background:#fff; color:#1f2937;"><i class="bi bi-ticket-perforated-fill"></i> Buy Tickets</a>
             @endif
         </div>
@@ -341,8 +341,14 @@
             <div id="coming-soon" class="donate-section-anchor coming-soon-card">
                 <div class="donate-anchor-body text-center">
                     <div class="coming-soon-icon"><i class="bi bi-ticket-perforated-fill"></i></div>
+                    @if($ticketsOnSale)
+                    <h2 class="coming-soon-title">Tickets are on sale now</h2>
+                    <p style="color:var(--muted);">More details coming soon.@if($event->contactList()) For enquiries, please call the contacts above.@endif</p>
+                    <a href="{{ route('event-tickets.show', $event->slug) }}" class="btn-donate-hero" style="margin-top:.25rem;"><i class="bi bi-ticket-perforated-fill"></i> Buy Tickets</a>
+                    @else
                     <h2 class="coming-soon-title">More details and tickets coming soon</h2>
                     <p class="mb-0" style="color:var(--muted);">Check back here for tickets, sponsorship and donations.@if($event->contactList()) For enquiries, please call the contacts above.@endif</p>
+                    @endif
                 </div>
             </div>
             @else
