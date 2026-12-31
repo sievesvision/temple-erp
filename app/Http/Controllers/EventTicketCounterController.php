@@ -63,7 +63,17 @@ class EventTicketCounterController extends Controller
         $recent = EventTicketOrder::where('event_id', $event->event_id)->whereIn('channel', ['counter'])
             ->where('sold_by', Auth::id())->with('items')->orderByDesc('id')->limit(15)->get();
 
-        return view('event-tickets.counter', compact('event', 'settings', 'sessions', 'offers', 'selling', 'temple', 'methods', 'eftTerminals', 'canManage', 'canCoordinate', 'recent'));
+        // Same counter menu as the donation POS: where this person can go from here.
+        $user = Auth::user();
+        $activeRole = session('active_role', $user->role ?? null);
+        $level = $activeRole === 'Event Coordinator' ? \App\Services\EventCoordinatorLevel::of((int) $event->event_id, $user->id) : null;
+        $canReturnToConsole = !($activeRole === 'Event Coordinator' && $level === 'pos');
+        $canUseDonationPos = app(PosDonationController::class)->canUsePos($user, $activeRole, $event->event_id);
+        $canCheckIn = EventTicketAccess::canSell($event, $user);
+        $canManagePosPin = (bool) app(AuthController::class)->possiblePosDestinations($user);
+
+        return view('event-tickets.counter', compact('event', 'settings', 'sessions', 'offers', 'selling', 'temple', 'methods', 'eftTerminals', 'canManage', 'canCoordinate', 'recent',
+            'canReturnToConsole', 'canUseDonationPos', 'canCheckIn', 'canManagePosPin'));
     }
 
     public function quote(Request $request, $event)

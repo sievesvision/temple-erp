@@ -1,5 +1,6 @@
 {{-- Card payment window: a copy of the ticket counter's (admin/ticket-pos) markup and
      styles, so card payments look and behave the same. Driven by the counter's own script. --}}
+@if($withStyles ?? true)
 <style>
     .et-eft { --white:#fff; --cream:#F1F5F9; --border:#E2E8F0; --text-primary:#0F172A; --text-secondary:#64748B; --gold:#2563EB; --gold-hover:#1D4ED8; --radius-sm:10px; --radius-md:12px; --radius-lg:16px; }
         .eft-modal-overlay { position: fixed; inset: 0; background: rgba(31,42,55,0.55); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 20px; }
@@ -117,7 +118,8 @@
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-title-default, .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-header-icon-default { display: inline-block; }
         .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-status-box, .eft-modal:has(.eft-modal-override:not([hidden])) .eft-modal-decline-hint { display: none; }
 </style>
-    <div class="eft-modal-overlay et-eft" id="eftModalOverlay">
+@endif
+    <div class="eft-modal-overlay{{ ($withStyles ?? true) ? ' et-eft' : '' }}" id="eftModalOverlay">
         <div class="eft-modal" role="dialog" aria-modal="true" aria-labelledby="eftModalHeaderTitle">
             <div class="eft-modal-header" id="eftModalHeaderTitle">
                 <i class="bi bi-credit-card-2-front-fill me-2 eft-modal-header-icon-default"></i>

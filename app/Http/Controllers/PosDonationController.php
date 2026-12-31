@@ -32,7 +32,7 @@ class PosDonationController extends Controller
      * Same bar as the POS page itself — shared so the search endpoint can never end up
      * reachable by someone who couldn't open the page it's embedded in.
      */
-    private function canUsePos(\App\Models\User $user, ?string $activeRole, $eventId): bool
+    public function canUsePos(\App\Models\User $user, ?string $activeRole, $eventId): bool
     {
         $coordinatorLevel = $activeRole === 'Event Coordinator'
             ? EventCoordinatorLevel::of((int) $eventId, $user->id)
