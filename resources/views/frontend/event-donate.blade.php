@@ -193,12 +193,17 @@
         @media (max-width:360px) {
             .g-recaptcha { transform:scale(0.86); transform-origin:0 0; margin-bottom:-14px !important; }
         }
+        .coming-soon-card .donate-anchor-body { padding:2.5rem 1.5rem; }
+        .coming-soon-icon { width:58px; height:58px; border-radius:16px; background:var(--primary); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:1.6rem; margin-bottom:1rem; }
+        .coming-soon-title { font-weight:800; font-size:1.9rem; color:var(--dark); margin-bottom:.6rem; }
+        @media (max-width:576px) { .coming-soon-title { font-size:1.4rem; } }
     </style>
 </head>
 <body>
     <div class="event-hero">
         <div class="container">
-            <div class="kicker">Event Donation</div>
+            @php $detailsOnly = $event->isDetailsOnly(); @endphp
+            <div class="kicker">{{ $detailsOnly ? 'Event' : 'Event Donation' }}</div>
             <h1>{{ $event->event_name }}</h1>
             <div class="event-meta">
                 @if($event->date_tbc)
@@ -214,7 +219,9 @@
                     <div class="raised-pill"><i class="bi bi-heart-fill" style="color:var(--accent)"></i> {{ $temple['currency'] }} {{ number_format($raised, 2) }} raised so far</div>
                 @endif
             </div>
-            @if($isClosed)
+            @if($detailsOnly)
+                <a href="#coming-soon" class="btn-donate-hero"><i class="bi bi-stars"></i> Tickets coming soon</a>
+            @elseif($isClosed)
                 <span class="closed-badge"><i class="bi bi-lock-fill"></i> Donations Closed</span>
             @else
                 <a href="#donate-now" class="btn-donate-hero"><i class="bi bi-hand-thumbs-up-fill"></i> Donate Now</a>
@@ -247,7 +254,9 @@
                     </div>
                     <div class="story-callout">
                         <p>&ldquo;{{ end($storyParagraphs) }}&rdquo;</p>
+                        @unless($detailsOnly)
                         <a href="#donate-now" class="btn-donate-hero" style="box-shadow:none; padding:.7rem 1.5rem; font-size:.95rem;"><i class="bi bi-hand-thumbs-up-fill"></i> Donate Now</a>
+                        @endunless
                     </div>
                 </div>
             @elseif($event->description)
@@ -275,9 +284,20 @@
                 </div>
             @endif
 
-            @if($event->qr_code_image || $temple['address'])
+            @php
+                // A details-only page is for an event that may be away from the temple, so
+                // its location card shows the event's own venue.
+                $locationText = $detailsOnly ? ($event->location ?: $temple['address']) : $temple['address'];
+            @endphp
+            @if($detailsOnly && $event->flyer_image)
+                <div class="event-flyer mb-4 text-center">
+                    <img src="{{ asset($event->flyer_image) }}" class="img-fluid" alt="{{ $event->event_name }} flyer">
+                </div>
+            @endif
+
+            @if((!$detailsOnly && $event->qr_code_image) || $locationText)
                 <div class="row g-3 mb-4">
-                    @if($event->qr_code_image)
+                    @if(!$detailsOnly && $event->qr_code_image)
                     <div class="col-md-4">
                         <div class="donation-bank-card text-center h-100 d-flex flex-column justify-content-center">
                             <img src="{{ asset($event->qr_code_image) }}" alt="Scan to donate" class="img-fluid mb-2" style="max-width:160px; margin:0 auto;">
@@ -285,11 +305,11 @@
                         </div>
                     </div>
                     @endif
-                    @if($temple['address'])
-                    <div class="col-md-{{ $event->qr_code_image ? 8 : 12 }}">
+                    @if($locationText)
+                    <div class="col-md-{{ !$detailsOnly && $event->qr_code_image ? 8 : 12 }}">
                         <div class="donation-bank-card h-100">
                             <span class="bank-label">Location</span>
-                            <span class="bank-value mb-0" style="display:block;">{{ $temple['address'] }}</span>
+                            <span class="bank-value mb-0" style="display:block;">{{ $locationText }}</span>
                         </div>
                     </div>
                     @endif
@@ -317,6 +337,15 @@
                 </div>
             @endif
 
+            @if($detailsOnly)
+            <div id="coming-soon" class="donate-section-anchor coming-soon-card">
+                <div class="donate-anchor-body text-center">
+                    <div class="coming-soon-icon"><i class="bi bi-ticket-perforated-fill"></i></div>
+                    <h2 class="coming-soon-title">More details and tickets coming soon</h2>
+                    <p class="mb-0" style="color:var(--muted);">Check back here for tickets, sponsorship and donations.@if($event->contactList()) For enquiries, please call the contacts above.@endif</p>
+                </div>
+            </div>
+            @else
             <div id="donate-now" class="donate-section-anchor">
                 <div class="donate-anchor-body">
                 @if($isClosed)
@@ -334,8 +363,9 @@
                 @endif
                 </div>
             </div>
+            @endif
 
-            @if($event->flyer_image)
+            @if(!$detailsOnly && $event->flyer_image)
                 <div class="event-flyer mt-5 text-center">
                     <img src="{{ asset($event->flyer_image) }}" class="img-fluid" alt="{{ $event->event_name }} flyer">
                 </div>

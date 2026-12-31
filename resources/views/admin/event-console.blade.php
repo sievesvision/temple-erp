@@ -1959,6 +1959,14 @@
                                     <div class="settings-panel" data-panel-content="public-page">
                                         <div class="settings-section">
                                             <h5><i class="bi bi-window"></i>Donor Requirements</h5>
+                                            <div class="mb-3">
+                                        <label class="form-label fw-semibold" for="settingsPublicPageMode">Public event page shows</label>
+                                        <select name="public_page_mode" id="settingsPublicPageMode" class="form-select rounded-3">
+                                            <option value="donate" {{ $event->public_page_mode !== 'details' ? 'selected' : '' }}>Donation page (event details + donation form)</option>
+                                            <option value="details" {{ $event->public_page_mode === 'details' ? 'selected' : '' }}>Details only — "more details coming soon" (no donation form)</option>
+                                        </select>
+                                        <div class="form-text">Use "Details only" to announce an event before donations or tickets open.</div>
+                                            </div>
                                             <div class="form-check mb-2">
                                                 <input type="checkbox" name="show_donation_summary" class="form-check-input" id="settingsShowSummary" value="1" {{ $event->show_donation_summary ? 'checked' : '' }}>
                                                 <label class="form-check-label" for="settingsShowSummary">Show "amount raised so far" on the public event page</label>
