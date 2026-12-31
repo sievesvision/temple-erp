@@ -42,4 +42,48 @@ class StripeConfigService
             ? config('services.stripe.live_webhook_secret')
             : config('services.stripe.test_webhook_secret');
     }
+
+    // ---------------------------------------------------------------- named accounts
+    // "main" is the account above (donations, devotee payments, etc.). Others come from
+    // config('services.stripe_accounts') and are only used by event ticket sales.
+
+    public const MAIN = 'main';
+
+    /** Account key => label, main first. */
+    public static function accounts(): array
+    {
+        $list = [self::MAIN => 'Main temple account'];
+        foreach ((array) config('services.stripe_accounts', []) as $key => $cfg) {
+            if (is_string($key) && preg_match('/^[a-z0-9_-]{1,30}$/', $key) && $key !== self::MAIN) {
+                $list[$key] = (string) ($cfg['label'] ?? ucfirst($key));
+            }
+        }
+
+        return $list;
+    }
+
+    public static function normalizeAccount(?string $account): string
+    {
+        return ($account && $account !== self::MAIN && array_key_exists($account, self::accounts())) ? $account : self::MAIN;
+    }
+
+    public static function secretFor(?string $account): ?string
+    {
+        $account = self::normalizeAccount($account);
+        if ($account === self::MAIN) {
+            return self::secret();
+        }
+
+        return config('services.stripe_accounts.' . $account . '.' . self::mode() . '_secret') ?: null;
+    }
+
+    public static function webhookSecretFor(?string $account): ?string
+    {
+        $account = self::normalizeAccount($account);
+        if ($account === self::MAIN) {
+            return self::webhookSecret();
+        }
+
+        return config('services.stripe_accounts.' . $account . '.' . self::mode() . '_webhook_secret') ?: null;
+    }
 }

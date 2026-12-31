@@ -19,6 +19,7 @@ use App\Services\AuditLogService;
 use App\Services\EventTicketAccess;
 use App\Services\EventTicketService;
 use App\Services\EventTicketStripe;
+use App\Services\StripeConfigService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +104,7 @@ class EventTicketManageController extends Controller
         $canSell = EventTicketAccess::canSell($event, $user);
         $tab = $request->query('tab', 'dashboard');
         $publicUrl = route('event-tickets.show', $event->slug);
-        $stripeReady = EventTicketStripe::available();
+        $stripeReady = EventTicketStripe::available($settings);
 
         return view('event-tickets.manage', compact(
             'event', 'settings', 'summary', 'types', 'sessions', 'promos', 'questions', 'orders', 'books', 'waitlist',
@@ -145,6 +146,7 @@ class EventTicketManageController extends Controller
             'counter_payment_methods' => 'nullable|array',
             'counter_payment_methods.*' => Rule::in(EventTicketSetting::COUNTER_METHODS),
             'reference_prefix' => 'nullable|alpha_num|max:8',
+            'stripe_account' => ['nullable', 'string', Rule::in(array_keys(StripeConfigService::accounts()))],
         ]);
 
         foreach (['enabled', 'online_sales', 'counter_sales', 'require_mobile', 'donation_addon'] as $flag) {
@@ -152,6 +154,11 @@ class EventTicketManageController extends Controller
         }
         $v['counter_payment_methods'] = array_values($v['counter_payment_methods'] ?? []) ?: null;
         $v['reference_prefix'] = isset($v['reference_prefix']) ? strtoupper($v['reference_prefix']) : null;
+        if ($request->has('stripe_account')) {
+            $v['stripe_account'] = ($v['stripe_account'] ?? null) === StripeConfigService::MAIN ? null : $v['stripe_account'];
+        } else {
+            unset($v['stripe_account']);
+        }
 
         EventTicketSetting::updateOrCreate(['event_id' => $event->event_id], $v);
         AuditLogService::log('Updated ticket settings for event #' . $event->event_id, null, $event->event_id);

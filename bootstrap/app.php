@@ -43,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', \App\Http\Middleware\NoStoreForSignedInPages::class);
         $middleware->validateCsrfTokens(except: [
             'stripe/webhook',
+            'stripe/webhook/*',
             'admin/eft/webhook/*',
         ]);
         $middleware->alias([

@@ -48,6 +48,20 @@ return [
         'live_webhook_secret' => env('STRIPE_LIVE_WEBHOOK_SECRET'),
     ],
 
+    // Extra Stripe accounts that event ticket sales can be paid into (for example a
+    // fundraiser whose money goes to a different bank account). Chosen per event in
+    // Ticket settings; "main" is always the account above. Keys stay in .env only.
+    // Each account gets its own webhook address: /stripe/webhook/{account}.
+    'stripe_accounts' => [
+        'fundraiser' => [
+            'label' => env('STRIPE_FUNDRAISER_LABEL', 'Fundraiser'),
+            'test_secret' => env('STRIPE_FUNDRAISER_TEST_SECRET'),
+            'test_webhook_secret' => env('STRIPE_FUNDRAISER_TEST_WEBHOOK_SECRET'),
+            'live_secret' => env('STRIPE_FUNDRAISER_LIVE_SECRET'),
+            'live_webhook_secret' => env('STRIPE_FUNDRAISER_LIVE_WEBHOOK_SECRET'),
+        ],
+    ],
+
     // Sandbox and Live credential pairs both live here side by side; which one is
     // actually used is decided at runtime by the "linkly_mode" Setting, resolved via
     // App\Services\LinklyConfigService — see that class rather than reading

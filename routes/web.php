@@ -54,6 +54,9 @@ Route::post('/book-a-pooja', [BookingController::class, 'storePublicBooking'])->
 Route::get('/donate/stripe/success', [\App\Http\Controllers\DonationController::class, 'stripeSuccess'])->name('donate.stripe.success');
 Route::get('/donate/stripe/cancel', [\App\Http\Controllers\DonationController::class, 'stripeCancel'])->name('donate.stripe.cancel');
 Route::post('/stripe/webhook', [\App\Http\Controllers\DonationController::class, 'stripeWebhook'])->name('stripe.webhook');
+// Extra Stripe accounts used only for event ticket sales (see config services.stripe_accounts).
+Route::post('/stripe/webhook/{account}', [\App\Http\Controllers\EventTicketPublicController::class, 'stripeAccountWebhook'])
+    ->where('account', '[a-z0-9_-]{1,30}')->name('stripe.webhook.account');
 // Linkly's own servers call this directly (not a logged-in browser) — authenticated by the
 // per-session bearer token startEftCharge() generates, not the usual admin auth/CSRF.
 Route::post('/admin/eft/webhook/{type}', [\App\Http\Controllers\DonationController::class, 'linklyWebhook'])->name('admin.eft.webhook');

@@ -11,6 +11,7 @@ use App\Models\EventTicketWaitlist;
 use App\Models\Setting;
 use App\Services\EventTicketService;
 use App\Services\EventTicketStripe;
+use App\Services\StripeConfigService;
 use App\Services\RecaptchaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -64,7 +65,7 @@ class EventTicketPublicController extends Controller
         }
         $soldOut = collect($offers)->every(fn ($list) => $list->isNotEmpty() && $list->every(fn ($o) => $o['remaining'] === 0));
         $questions = EventTicketQuestion::where('event_id', $event->event_id)->active()->orderBy('sort_order')->get();
-        $stripeReady = EventTicketStripe::available();
+        $stripeReady = EventTicketStripe::available($settings);
 
         return view('event-tickets.public', compact('event', 'settings', 'temple', 'eventTheme', 'sessions', 'selling', 'offers', 'soldOut', 'questions', 'stripeReady', 'promo'));
     }
@@ -162,7 +163,7 @@ class EventTicketPublicController extends Controller
             return back()->with('error', implode(' ', array_slice($errors, 0, 3)))->withInput();
         }
 
-        if ($quote['total'] > 0 && !EventTicketStripe::available()) {
+        if ($quote['total'] > 0 && !EventTicketStripe::available($settings)) {
             return back()->with('error', 'Online payment is not available right now. Please buy at the counter.')->withInput();
         }
 
@@ -210,6 +211,40 @@ class EventTicketPublicController extends Controller
             : 'We are confirming your payment. This page will show your tickets once it is confirmed.';
 
         return redirect()->route('event-tickets.view', ['reference' => $order->reference, 'token' => $order->access_token])->with('success', $message);
+    }
+
+    /**
+     * Webhook for an extra Stripe account (not the main one, which uses /stripe/webhook).
+     * Signed with that account's own webhook secret. Without a secret the payload is never
+     * trusted: the ticket module asks Stripe for the session instead.
+     */
+    public function stripeAccountWebhook(Request $request, string $account)
+    {
+        if ($account === StripeConfigService::MAIN || StripeConfigService::normalizeAccount($account) !== $account) {
+            abort(404);
+        }
+        if (!StripeConfigService::secretFor($account)) {
+            return response('Account not configured', 503);
+        }
+        $payload = $request->getContent();
+        $secret = StripeConfigService::webhookSecretFor($account);
+        try {
+            $event = $secret
+                ? \Stripe\Webhook::constructEvent($payload, (string) $request->header('Stripe-Signature'), $secret)
+                : json_decode($payload);
+        } catch (\Stripe\Exception\SignatureVerificationException|\UnexpectedValueException $e) {
+            Log::warning("Stripe webhook ({$account}) signature verification failed: " . $e->getMessage());
+
+            return response('Invalid signature', 400);
+        }
+        $object = $event->data->object ?? null;
+        $metadata = is_object($object) ? ($object->metadata ?? null) : null;
+        $flow = is_object($metadata) ? ($metadata->flow ?? null) : (is_array($metadata) ? ($metadata['flow'] ?? null) : null);
+        if ($flow === EventTicketStripe::FLOW && !empty($object->id)) {
+            EventTicketStripe::handleWebhook((string) ($event->type ?? ''), $object, $account);
+        }
+
+        return response('OK', 200);
     }
 
     public function stripeCancel(string $reference, string $token)

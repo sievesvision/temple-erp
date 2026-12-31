@@ -81,7 +81,7 @@
             @endif
             <div class="et-card"><div class="hd"><h2>Links</h2></div><div class="bd">
                 <div class="mb-2"><span class="muted">Public ticket page</span><br><a href="{{ $publicUrl }}" target="_blank" class="mono" style="word-break:break-all;">{{ $publicUrl }}</a></div>
-                @if(!$stripeReady)<div class="alert alert-warning py-2 mb-0">Stripe is not configured, so paid online tickets can't be sold yet.</div>@endif
+                @if(!$stripeReady)<div class="alert alert-warning py-2 mb-0">The Stripe account chosen for this event isn't set up on this server, so paid online tickets can't be sold yet.</div>@endif
             </div></div>
         </div>
     </div>
@@ -481,6 +481,18 @@
                     <div class="col-md-6"><label class="form-label">When sold out</label><select class="form-select" name="sold_out_action"><option value="closed" @selected($settings->sold_out_action === 'closed')>Show "Sold out"</option><option value="waitlist" @selected($settings->sold_out_action === 'waitlist')>Let people join a waitlist</option></select></div>
                     <div class="col-md-6"><label class="form-label">Most tickets per online booking</label><input class="form-control" type="number" min="1" max="500" name="max_per_order" value="{{ $settings->max_per_order }}" required></div>
                     <div class="col-md-6"><label class="form-label">Hold seats while paying (minutes)</label><input class="form-control" type="number" min="30" max="1440" name="hold_minutes" value="{{ $settings->hold_minutes }}" required><div class="help">At least 30 (Stripe's minimum).</div></div>
+                </div></div>
+                @php($stripeAccounts = \App\Services\StripeConfigService::accounts())
+                @php($stripeChosen = \App\Services\EventTicketStripe::accountFor($settings))
+                <div class="et-card"><div class="hd"><h2>Online payments</h2></div><div class="bd">
+                    <label class="form-label">Stripe account for online ticket sales</label>
+                    <select class="form-select" name="stripe_account">
+                        @foreach($stripeAccounts as $key => $label)
+                            @php($ready = (bool) \App\Services\StripeConfigService::secretFor($key))
+                            <option value="{{ $key }}" @selected($stripeChosen === $key)>{{ $label }}{{ $ready ? '' : ' (not set up on this server)' }}</option>
+                        @endforeach
+                    </select>
+                    <div class="help">Card payments for this event's tickets are paid into this account (and so into its bank account). Bookings already paid stay with the account they were paid on, so refunds go back through it. Donations always use the main account. Stripe mode: {{ \App\Services\StripeConfigService::isLive() ? 'Live' : 'Test' }}.</div>
                 </div></div>
                 <div class="et-card"><div class="hd"><h2>Card fee (online)</h2></div><div class="bd row g-3">
                     <div class="col-12"><select class="form-select" name="fee_mode"><option value="buyer" @selected($settings->fee_mode !== 'absorb')>Buyer pays the card fee</option><option value="absorb" @selected($settings->fee_mode === 'absorb')>Temple absorbs the card fee</option></select></div>

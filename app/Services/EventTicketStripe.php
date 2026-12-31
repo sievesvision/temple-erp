@@ -3,13 +3,14 @@
 namespace App\Services;
 
 use App\Models\EventTicketOrder;
+use App\Models\EventTicketSetting;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Log;
 use Stripe\StripeClient;
 
 /**
- * Online ticket payments through the same Stripe account and Checkout flow the event's
- * online donations use. Ticket sessions carry metadata flow=event_ticket so the shared
+ * Online ticket payments through Stripe Checkout, on the main account (the one donations
+ * use) or on another account chosen in the event's ticket settings. Ticket sessions carry metadata flow=event_ticket so the shared
  * webhook hands them here before its donation handling runs.
  */
 class EventTicketStripe
@@ -21,14 +22,26 @@ class EventTicketStripe
      * "Stripe" switch, which controls card payments on the donation pages: each event's
      * ticket settings have their own "online sales" switch.
      */
-    public static function available(): bool
+    public static function available(?EventTicketSetting $settings = null): bool
     {
-        return (bool) StripeConfigService::secret();
+        return (bool) StripeConfigService::secretFor(self::accountFor($settings));
     }
 
-    private static function client(): StripeClient
+    /** The Stripe account this event's online sales are paid into ("main" unless chosen). */
+    public static function accountFor(?EventTicketSetting $settings): string
     {
-        return new StripeClient(StripeConfigService::secret());
+        return StripeConfigService::normalizeAccount($settings?->stripe_account);
+    }
+
+    /** The account an existing order was charged on (orders from before this option = main). */
+    public static function accountOf(EventTicketOrder $order): string
+    {
+        return $order->stripe_account ?: StripeConfigService::MAIN;
+    }
+
+    private static function client(string $account): StripeClient
+    {
+        return new StripeClient(StripeConfigService::secretFor($account));
     }
 
     /** Creates the Checkout Session for a Held order and returns its URL. */
@@ -41,7 +54,8 @@ class EventTicketStripe
             $summary .= ' + donation';
         }
 
-        $session = self::client()->checkout->sessions->create([
+        $account = self::accountFor($order->event ? EventTicketSetting::forEvent($order->event) : null);
+        $session = self::client($account)->checkout->sessions->create([
             'mode' => 'payment',
             'payment_method_types' => ['card'],
             'customer_email' => $order->email ?: null,
@@ -65,6 +79,7 @@ class EventTicketStripe
         ]);
 
         $order->stripe_session_id = $session->id;
+        $order->stripe_account = $account === StripeConfigService::MAIN ? null : $account;
         $order->save();
 
         return $session->url;
@@ -81,7 +96,7 @@ class EventTicketStripe
             return null;
         }
         try {
-            $session = self::client()->checkout->sessions->retrieve($sessionId);
+            $session = self::client(self::accountOf($order))->checkout->sessions->retrieve($sessionId);
         } catch (\Throwable $e) {
             Log::warning("Stripe ticket session {$sessionId} could not be checked: " . $e->getMessage());
 
@@ -116,11 +131,15 @@ class EventTicketStripe
         return $order;
     }
 
-    /** Called from the shared Stripe webhook for flow=event_ticket sessions. */
-    public static function handleWebhook(string $type, object $session): void
+    /**
+     * Called from a Stripe webhook for flow=event_ticket sessions. $account is the account
+     * whose webhook address received it: the shared /stripe/webhook is "main", and
+     * /stripe/webhook/{account} is that account. Orders charged on another account are ignored.
+     */
+    public static function handleWebhook(string $type, object $session, string $account = StripeConfigService::MAIN): void
     {
         $order = EventTicketOrder::where('stripe_session_id', $session->id ?? '')->first();
-        if (!$order) {
+        if (!$order || self::accountOf($order) !== $account) {
             return;
         }
         if (!in_array($type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.expired'], true)) {
@@ -128,7 +147,7 @@ class EventTicketStripe
         }
         // Without a webhook secret the payload's signature was never checked, so never
         // trust it: ask Stripe for the session instead.
-        if (!StripeConfigService::webhookSecret()) {
+        if (!StripeConfigService::webhookSecretFor($account)) {
             self::reconcile($order->stripe_session_id);
 
             return;
@@ -143,7 +162,7 @@ class EventTicketStripe
             return [false, 'No Stripe payment is linked to this order.'];
         }
         try {
-            self::client()->refunds->create([
+            self::client(self::accountOf($order))->refunds->create([
                 'payment_intent' => $order->transaction_id,
                 'amount' => (int) round($amount * 100),
                 'metadata' => ['reference' => $order->reference],

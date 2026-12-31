@@ -16,7 +16,7 @@ class EventTicketSetting extends Model
         'event_id', 'enabled', 'online_sales', 'counter_sales', 'sales_open_at', 'sales_close_at',
         'capacity', 'sold_out_action', 'max_per_order', 'hold_minutes', 'fee_mode', 'fee_percent',
         'fee_fixed', 'fee_label', 'attendee_names', 'require_mobile', 'donation_addon',
-        'donation_addon_label', 'donation_link', 'refund_policy', 'terms', 'confirmation_message', 'ticket_note',
+        'donation_addon_label', 'donation_link', 'stripe_account', 'refund_policy', 'terms', 'confirmation_message', 'ticket_note',
         'ticket_color', 'counter_payment_methods', 'seating_mode', 'reference_prefix',
     ];
 

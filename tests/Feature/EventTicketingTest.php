@@ -523,4 +523,141 @@ class EventTicketingTest extends TestCase
         $this->assertSame('absorb', $s->fee_mode);
         $this->assertSame(['Cash'], $s->counterMethods());
     }
+
+    // ------------------------------------------------------------------ per-event Stripe account
+
+    private function fundraiserKeys(?string $webhookSecret = 'whsec_fund'): void
+    {
+        config([
+            'services.stripe.test_secret' => 'sk_test_main', 'services.stripe.test_webhook_secret' => 'whsec_main',
+            'services.stripe_accounts.fundraiser.label' => 'Fundraiser',
+            'services.stripe_accounts.fundraiser.test_secret' => 'sk_test_fund',
+            'services.stripe_accounts.fundraiser.test_webhook_secret' => $webhookSecret,
+        ]);
+    }
+
+    private function signedPost(string $url, array $payload, string $secret)
+    {
+        $body = json_encode($payload);
+        $ts = time();
+        $sig = 't=' . $ts . ',v1=' . hash_hmac('sha256', $ts . '.' . $body, $secret);
+
+        return $this->call('POST', $url, [], [], [], ['HTTP_STRIPE_SIGNATURE' => $sig, 'CONTENT_TYPE' => 'application/json'], $body);
+    }
+
+    private function heldOnlineOrder(string $session, ?string $account): EventTicketOrder
+    {
+        $order = EventTicketService::createOrder($this->event, ['channel' => 'online', 'status' => 'Held', 'cart' => [$this->adult->id => 1]]);
+        $order->update(['stripe_session_id' => $session, 'stripe_account' => $account]);
+
+        return $order->fresh();
+    }
+
+    private function completedEvent(EventTicketOrder $order): array
+    {
+        return [
+            'type' => 'checkout.session.completed',
+            'data' => ['object' => [
+                'id' => $order->stripe_session_id, 'payment_status' => 'paid', 'status' => 'complete',
+                'amount_total' => (int) round((float) $order->total_amount * 100), 'payment_intent' => 'pi_' . $order->id,
+                'metadata' => ['flow' => 'event_ticket'],
+            ]],
+        ];
+    }
+
+    public function test_main_account_is_the_default_and_a_chosen_account_needs_its_own_keys(): void
+    {
+        config(['services.stripe.test_secret' => 'sk_test_main', 'services.stripe_accounts.fundraiser.test_secret' => null]);
+        $settings = EventTicketSetting::forEvent($this->event);
+        $this->assertSame('main', EventTicketStripe::accountFor($settings));
+        $this->assertTrue(EventTicketStripe::available($settings));
+
+        $settings->update(['stripe_account' => 'fundraiser']);
+        $this->assertSame('fundraiser', EventTicketStripe::accountFor($settings->fresh()));
+        $this->assertFalse(EventTicketStripe::available($settings->fresh()));
+
+        config(['services.stripe_accounts.fundraiser.test_secret' => 'sk_test_fund']);
+        $this->assertTrue(EventTicketStripe::available($settings->fresh()));
+        $this->assertSame('sk_test_fund', \App\Services\StripeConfigService::secretFor('fundraiser'));
+        $this->assertSame('sk_test_main', \App\Services\StripeConfigService::secretFor('main'));
+
+        // An account that isn't in the config falls back to main rather than failing open.
+        $settings->update(['stripe_account' => 'nosuch']);
+        $this->assertSame('main', EventTicketStripe::accountFor($settings->fresh()));
+    }
+
+    public function test_settings_save_the_stripe_account_and_reject_unknown_ones(): void
+    {
+        $base = [
+            'enabled' => 1, 'online_sales' => 1, 'counter_sales' => 1, 'sold_out_action' => 'closed',
+            'max_per_order' => 10, 'hold_minutes' => 30, 'fee_mode' => 'buyer', 'fee_percent' => 1.75,
+            'fee_fixed' => 0.30, 'fee_label' => 'Card fee', 'attendee_names' => 'booking',
+        ];
+        $admin = $this->user();
+        $url = route('admin.events.tickets.settings', $this->event->slug);
+        $this->actingAs($admin)->post($url, $base + ['stripe_account' => 'fundraiser'])->assertRedirect();
+        $this->assertSame('fundraiser', EventTicketSetting::where('event_id', $this->event->event_id)->value('stripe_account'));
+
+        $this->actingAs($admin)->post($url, $base + ['stripe_account' => 'nosuch'])->assertSessionHasErrors('stripe_account');
+        $this->assertSame('fundraiser', EventTicketSetting::where('event_id', $this->event->event_id)->value('stripe_account'));
+
+        $this->actingAs($admin)->post($url, $base + ['stripe_account' => 'main'])->assertRedirect();
+        $this->assertNull(EventTicketSetting::where('event_id', $this->event->event_id)->value('stripe_account'));
+
+        $this->actingAs($admin)->get(route('admin.events.tickets', ['event' => $this->event->slug, 'tab' => 'settings']))
+            ->assertOk()->assertSee('Stripe account for online ticket sales');
+    }
+
+    public function test_account_webhook_pays_its_own_orders_only_and_checks_the_signature(): void
+    {
+        $this->fundraiserKeys();
+        $before = $this->donationCounts();
+        $fund = $this->heldOnlineOrder('cs_fund', 'fundraiser');
+        $main = $this->heldOnlineOrder('cs_main', null);
+        $url = route('stripe.webhook.account', 'fundraiser');
+
+        // Wrong signature: refused.
+        $this->signedPost($url, $this->completedEvent($fund), 'whsec_wrong')->assertStatus(400);
+        $this->assertSame('Held', $fund->fresh()->status);
+
+        // A main-account order arriving on the fundraiser address is ignored.
+        $this->signedPost($url, $this->completedEvent($main), 'whsec_fund')->assertOk();
+        $this->assertSame('Held', $main->fresh()->status);
+
+        $this->signedPost($url, $this->completedEvent($fund), 'whsec_fund')->assertOk();
+        $this->assertSame('Paid', $fund->fresh()->status);
+        $this->assertSame($before, $this->donationCounts());
+
+        // The shared main webhook ignores fundraiser orders, even correctly signed for main.
+        $fund2 = $this->heldOnlineOrder('cs_fund2', 'fundraiser');
+        $this->signedPost(route('stripe.webhook'), $this->completedEvent($fund2), 'whsec_main')->assertOk();
+        $this->assertSame('Held', $fund2->fresh()->status);
+
+        // ...while main orders still settle there exactly as before.
+        $this->signedPost(route('stripe.webhook'), $this->completedEvent($main), 'whsec_main')->assertOk();
+        $this->assertSame('Paid', $main->fresh()->status);
+
+        // Unknown accounts and "main" have no address of their own.
+        $this->signedPost(route('stripe.webhook.account', 'nosuch'), $this->completedEvent($fund2), 'whsec_fund')->assertNotFound();
+        $this->signedPost(route('stripe.webhook.account', 'main'), $this->completedEvent($fund2), 'whsec_main')->assertNotFound();
+    }
+
+    public function test_unsigned_account_webhook_is_not_trusted(): void
+    {
+        $this->fundraiserKeys(null);
+        $fund = $this->heldOnlineOrder('cs_fund_unsigned', 'fundraiser');
+        $this->postJson(route('stripe.webhook.account', 'fundraiser'), $this->completedEvent($fund))->assertOk();
+        // It asked Stripe (which fails here with a fake key) instead of trusting the payload.
+        $this->assertSame('Held', $fund->fresh()->status);
+    }
+
+    public function test_refunds_without_a_stripe_payment_are_refused_whatever_the_account(): void
+    {
+        $this->fundraiserKeys();
+        $order = $this->heldOnlineOrder('cs_r', 'fundraiser');
+        $this->assertSame('fundraiser', EventTicketStripe::accountOf($order));
+        $this->assertSame('main', EventTicketStripe::accountOf($this->heldOnlineOrder('cs_r2', null)));
+        [$ok] = EventTicketStripe::refund($order, 10);
+        $this->assertFalse($ok);
+    }
 }
