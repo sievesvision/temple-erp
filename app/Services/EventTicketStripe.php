@@ -48,34 +48,27 @@ class EventTicketStripe
     public static function startCheckout(EventTicketOrder $order): string
     {
         $order->loadMissing(['items', 'event']);
-        $currency = strtolower(Setting::get('currency_code', 'AUD'));
-        $summary = $order->items->map(fn ($i) => $i->quantity . ' × ' . $i->ticket_name)->implode(', ');
-        if ((float) $order->donation_amount > 0) {
-            $summary .= ' + donation';
-        }
+        $settings = $order->event ? EventTicketSetting::forEvent($order->event) : null;
+        $account = self::accountFor($settings);
+        $eventName = $order->event->event_name ?? 'Event';
 
-        $account = self::accountFor($order->event ? EventTicketSetting::forEvent($order->event) : null);
         $session = self::client($account)->checkout->sessions->create([
             'mode' => 'payment',
-            'payment_method_types' => ['card'],
+            // No payment_method_types: Stripe shows whatever methods are switched on in this
+            // account's dashboard (cards, Apple Pay, Google Pay, Link, PayPal, Afterpay...).
             'customer_email' => $order->email ?: null,
-            'line_items' => [[
-                'price_data' => [
-                    'currency' => $currency,
-                    'unit_amount' => (int) round((float) $order->total_amount * 100),
-                    'product_data' => [
-                        'name' => 'Tickets — ' . ($order->event->event_name ?? 'Event'),
-                        'description' => $summary . ' · Booking ' . $order->reference,
-                    ],
-                ],
-                'quantity' => 1,
-            ]],
+            'line_items' => self::lineItems($order, $settings, $eventName),
+            'submit_type' => 'book',
+            'custom_text' => ['submit' => ['message' => 'Your e-tickets will be emailed straight after payment. Booking reference ' . $order->reference . '.']],
             // Matches the seat hold, so an abandoned checkout releases its seats.
             'expires_at' => max(now()->addMinutes(30)->timestamp + 5, $order->hold_expires_at?->timestamp ?? 0),
             'success_url' => route('event-tickets.stripe.success') . '?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => route('event-tickets.stripe.cancel', ['reference' => $order->reference, 'token' => $order->access_token]),
             'metadata' => ['flow' => self::FLOW, 'ticket_order_id' => (string) $order->id, 'reference' => $order->reference],
-            'payment_intent_data' => ['metadata' => ['flow' => self::FLOW, 'reference' => $order->reference]],
+            'payment_intent_data' => [
+                'description' => 'Tickets ' . $order->reference . ' — ' . $eventName,
+                'metadata' => ['flow' => self::FLOW, 'reference' => $order->reference],
+            ],
         ]);
 
         $order->stripe_session_id = $session->id;
@@ -83,6 +76,64 @@ class EventTicketStripe
         $order->save();
 
         return $session->url;
+    }
+
+    /**
+     * One Checkout line per ticket type, plus the card fee and any donation, so the buyer
+     * sees an itemised booking. Falls back to a single line when a promo discount applies
+     * (Stripe lines can't be negative) or the lines wouldn't add up to the order total.
+     */
+    public static function lineItems(EventTicketOrder $order, ?EventTicketSetting $settings, string $eventName): array
+    {
+        $currency = strtolower(Setting::get('currency_code', 'AUD'));
+        $image = null;
+        $path = ($order->event->flyer_image ?? null) ?: ($order->event->header_image ?? null);
+        if ($path) {
+            $url = preg_match('#^https?://#i', $path) ? $path : asset($path);
+            $image = str_starts_with($url, 'https://') ? $url : null;
+        }
+        $line = function (string $name, int $cents, int $qty, ?string $description = null) use ($currency, $image) {
+            $product = ['name' => mb_substr($name, 0, 250)];
+            if ($description) {
+                $product['description'] = mb_substr($description, 0, 500);
+            }
+            if ($image) {
+                $product['images'] = [$image];
+            }
+
+            return ['price_data' => ['currency' => $currency, 'unit_amount' => $cents, 'product_data' => $product], 'quantity' => $qty];
+        };
+        $total = (int) round((float) $order->total_amount * 100);
+
+        $lines = [];
+        $sum = 0;
+        if ((float) $order->discount_amount <= 0) {
+            foreach ($order->items as $item) {
+                $cents = (int) round((float) $item->unit_price * 100);
+                $lines[] = $line($item->ticket_name, $cents, (int) $item->quantity, $eventName);
+                $sum += $cents * (int) $item->quantity;
+            }
+            foreach ([[(float) $order->fee_amount, $settings->fee_label ?? 'Card processing fee'], [(float) $order->donation_amount, 'Donation']] as [$amount, $label]) {
+                if ($amount > 0) {
+                    $cents = (int) round($amount * 100);
+                    $lines[] = $line($label, $cents, 1);
+                    $sum += $cents;
+                }
+            }
+        }
+        if (!$lines || $sum !== $total) {
+            $summary = $order->items->map(fn ($i) => $i->quantity . ' × ' . $i->ticket_name)->implode(', ');
+            if ((float) $order->discount_amount > 0) {
+                $summary .= ' · promo ' . ($order->promo_code ?: 'discount') . ' applied';
+            }
+            if ((float) $order->donation_amount > 0) {
+                $summary .= ' + donation';
+            }
+
+            return [$line('Tickets — ' . $eventName, $total, 1, $summary . ' · Booking ' . $order->reference)];
+        }
+
+        return $lines;
     }
 
     /**
@@ -123,6 +174,17 @@ class EventTicketStripe
 
             return EventTicketService::markPaid($order, 'Stripe', $intent);
         }
+        // A delayed method (e.g. bank debit) finished checkout but is still processing:
+        // keep the seats held until Stripe tells us it succeeded or failed.
+        if (($session->status ?? null) === 'complete' && ($session->payment_status ?? null) === 'unpaid' && $order->status === 'Held') {
+            $until = now()->addDays(7);
+            if (!$order->hold_expires_at || $order->hold_expires_at->lt($until)) {
+                $order->hold_expires_at = $until;
+                $order->save();
+            }
+
+            return $order;
+        }
         if (($session->status ?? null) === 'expired' && $order->status === 'Held') {
             $order->status = 'Expired';
             $order->save();
@@ -142,7 +204,16 @@ class EventTicketStripe
         if (!$order || self::accountOf($order) !== $account) {
             return;
         }
-        if (!in_array($type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.expired'], true)) {
+        if (!in_array($type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired'], true)) {
+            return;
+        }
+        if ($type === 'checkout.session.async_payment_failed') {
+            // Only act on a signature-verified event: the bank payment failed, so release the seats.
+            if (StripeConfigService::webhookSecretFor($account) && $order->status === 'Held') {
+                $order->status = 'Expired';
+                $order->save();
+            }
+
             return;
         }
         // Without a webhook secret the payload's signature was never checked, so never

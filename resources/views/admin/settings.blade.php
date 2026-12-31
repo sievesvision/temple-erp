@@ -432,10 +432,13 @@
                                     <label class="form-check-label" for="stripe_mode_test">Test mode <span class="text-muted">(no real charges)</span></label>
                                 </div>
                                 <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="stripe_mode" value="live" id="stripe_mode_live" {{ $stripeMode === 'live' ? 'checked' : '' }}>
+                                    <input class="form-check-input" type="radio" name="stripe_mode" value="live" id="stripe_mode_live" {{ $stripeMode === 'live' ? 'checked' : '' }} @disabled(!($stripeLiveAllowed ?? true))>
                                     <label class="form-check-label" for="stripe_mode_live">Live mode <span class="text-danger">(real charges will be processed)</span></label>
                                 </div>
                             </div>
+                            @if(!($stripeLiveAllowed ?? true))
+                                <div class="form-text"><i class="bi bi-lock-fill me-1"></i>This is not the production site, so it always uses the Stripe sandbox (test) keys. Live mode can only be switched on at the live site.</div>
+                            @endif
                             <div id="stripe_live_warning" class="alert alert-danger mt-2 py-2 px-3 mb-0" style="{{ $stripeMode === 'live' ? '' : 'display:none;' }}">
                                 <i class="bi bi-exclamation-triangle-fill me-1"></i> Live mode is active — donations will charge real cards using the live Stripe keys.
                             </div>

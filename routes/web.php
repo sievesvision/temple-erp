@@ -207,7 +207,8 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
         $hoursWeekend = \App\Models\Setting::get('hours_weekend', '7:30 am - 1:00 pm');
         $hoursWeekendPooja = \App\Models\Setting::get('hours_weekend_pooja', '9:00 am - 9:30 am');
         $stripeEnabled = (bool) \App\Models\Setting::get('stripe_enabled', true);
-        $stripeMode = \App\Models\Setting::get('stripe_mode', 'test');
+        $stripeMode = \App\Services\StripeConfigService::mode();
+        $stripeLiveAllowed = \App\Services\StripeConfigService::liveAllowed();
         $enabledPaymentMethods = \App\Services\PaymentMethods::offline();
         $systemNotificationEmail = \App\Models\Setting::get('system_notification_email', 'admin@hasq.org');
         $templeOpeningTime = \App\Models\Setting::get('temple_opening_time', '06:00');
@@ -276,7 +277,7 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
             'hoursWeekend',
             'hoursWeekendPooja',
             'stripeEnabled',
-            'stripeMode',
+            'stripeMode', 'stripeLiveAllowed',
             'enabledPaymentMethods',
             'systemNotificationEmail',
             'templeOpeningTime',
@@ -425,7 +426,7 @@ Route::middleware(['auth', 'role.admin'])->group(function () {
         \App\Models\Setting::set('hours_weekend', $request->hours_weekend);
         \App\Models\Setting::set('hours_weekend_pooja', $request->hours_weekend_pooja);
         \App\Models\Setting::set('stripe_enabled', $request->boolean('stripe_enabled') ? '1' : '0');
-        \App\Models\Setting::set('stripe_mode', $request->stripe_mode === 'live' ? 'live' : 'test');
+        \App\Models\Setting::set('stripe_mode', $request->stripe_mode === 'live' && \App\Services\StripeConfigService::liveAllowed() ? 'live' : 'test');
         \App\Models\Setting::set('enabled_payment_methods', json_encode($request->input('enabled_payment_methods', [])));
         // From now on a method switched off here is also refused server-side (PaymentMethods::rule()).
         \App\Models\Setting::set('payment_methods_enforced', '1');

@@ -660,4 +660,59 @@ class EventTicketingTest extends TestCase
         [$ok] = EventTicketStripe::refund($order, 10);
         $this->assertFalse($ok);
     }
+
+    public function test_live_stripe_keys_are_only_used_on_the_production_site(): void
+    {
+        \App\Models\Setting::set('stripe_mode', 'live');
+        config(['services.stripe.test_secret' => 'sk_test_main', 'services.stripe.live_secret' => 'sk_live_main']);
+        $this->assertSame('test', \App\Services\StripeConfigService::mode());
+        $this->assertSame('sk_test_main', \App\Services\StripeConfigService::secret());
+
+        $this->app['env'] = 'production';
+        $this->assertSame('live', \App\Services\StripeConfigService::mode());
+        $this->assertSame('sk_live_main', \App\Services\StripeConfigService::secret());
+        $this->app['env'] = 'testing';
+    }
+
+    public function test_checkout_lines_are_itemised_and_add_up_or_fall_back_to_one_line(): void
+    {
+        $order = EventTicketService::createOrder($this->event, ['channel' => 'online', 'status' => 'Held', 'cart' => [$this->adult->id => 2, $this->family->id => 1]]);
+        $order->load(['items', 'event']);
+        $settings = EventTicketSetting::forEvent($this->event);
+        $lines = EventTicketStripe::lineItems($order, $settings, 'Dinner');
+        $this->assertGreaterThanOrEqual(3, count($lines)); // Adult, Family, card fee
+        $sum = collect($lines)->sum(fn ($l) => $l['price_data']['unit_amount'] * $l['quantity']);
+        $this->assertSame((int) round((float) $order->total_amount * 100), $sum);
+        $this->assertContains('Adult', collect($lines)->pluck('price_data.product_data.name')->all());
+
+        $order->update(['discount_amount' => 10, 'total_amount' => (float) $order->total_amount - 10]);
+        $lines = EventTicketStripe::lineItems($order->fresh(['items', 'event']), $settings, 'Dinner');
+        $this->assertCount(1, $lines);
+        $this->assertSame((int) round(((float) $order->fresh()->total_amount) * 100), $lines[0]['price_data']['unit_amount']);
+    }
+
+    public function test_a_processing_bank_payment_keeps_seats_until_it_succeeds_or_fails(): void
+    {
+        $this->fundraiserKeys();
+        $order = $this->heldOnlineOrder('cs_bank', 'fundraiser');
+        $event = $this->completedEvent($order);
+        $event['data']['object']['payment_status'] = 'unpaid';
+        $url = route('stripe.webhook.account', 'fundraiser');
+
+        $this->signedPost($url, $event, 'whsec_fund')->assertOk();
+        $order->refresh();
+        $this->assertSame('Held', $order->status);
+        $this->assertTrue($order->hold_expires_at->gt(now()->addDays(6)));
+
+        $failed = $event;
+        $failed['type'] = 'checkout.session.async_payment_failed';
+        $this->signedPost($url, $failed, 'whsec_fund')->assertOk();
+        $this->assertSame('Expired', $order->fresh()->status);
+
+        $other = $this->heldOnlineOrder('cs_bank2', 'fundraiser');
+        $ok = $this->completedEvent($other);
+        $ok['type'] = 'checkout.session.async_payment_succeeded';
+        $this->signedPost($url, $ok, 'whsec_fund')->assertOk();
+        $this->assertSame('Paid', $other->fresh()->status);
+    }
 }

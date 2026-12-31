@@ -12,9 +12,18 @@ use App\Models\Setting;
  */
 class StripeConfigService
 {
+    /**
+     * Live keys are only ever used on the production site (APP_ENV=production). Staging,
+     * local and test copies always run on the sandbox keys, whatever the setting says.
+     */
+    public static function liveAllowed(): bool
+    {
+        return app()->environment('production');
+    }
+
     public static function mode(): string
     {
-        return Setting::get('stripe_mode', 'test') === 'live' ? 'live' : 'test';
+        return self::liveAllowed() && Setting::get('stripe_mode', 'test') === 'live' ? 'live' : 'test';
     }
 
     public static function isLive(): bool
