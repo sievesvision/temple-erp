@@ -220,7 +220,7 @@
                 @endif
             </div>
             @if($detailsOnly)
-                <a href="#coming-soon" class="btn-donate-hero"><i class="bi bi-stars"></i> Tickets coming soon</a>
+                <a href="#coming-soon" class="btn-donate-hero" style="background:var(--accent); color:var(--dark);"><i class="bi bi-stars"></i> Tickets coming soon</a>
             @elseif($isClosed)
                 <span class="closed-badge"><i class="bi bi-lock-fill"></i> Donations Closed</span>
             @else
