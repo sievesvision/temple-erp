@@ -4,6 +4,7 @@
 .env.backup
 .env.production
 .env.test-reference
+.env_stripe
 .phpactor.json
 .phpunit.result.cache
  .claude/
