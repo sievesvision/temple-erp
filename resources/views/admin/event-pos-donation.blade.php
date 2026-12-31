@@ -1895,6 +1895,10 @@
                     <li id="posAppSettingsItem" hidden><a class="dropdown-item" href="#" id="posAppSettingsLink"><i class="bi bi-tablet"></i>App settings</a></li>
                     {{-- Reloads the counter if something looks stuck (handy in the app, which has no address bar). --}}
                     <li><a class="dropdown-item" href="#" onclick="event.preventDefault(); window.location.reload();"><i class="bi bi-arrow-clockwise"></i>Reload page</a></li>
+                    @if(\App\Services\EventTicketAccess::enabledFor($event) && \App\Services\EventTicketAccess::canSell($event, auth()->user()))
+                    <li><a class="dropdown-item" href="{{ route('admin.events.tickets.counter', $event->slug ?? $event->event_id) }}"><i class="bi bi-ticket-perforated"></i>Sell tickets</a></li>
+                    <li><a class="dropdown-item" href="{{ route('admin.events.tickets.checkin', $event->slug ?? $event->event_id) }}"><i class="bi bi-qr-code-scan"></i>Ticket check-in</a></li>
+                    @endif
                     @if($canReturnToConsole)
                     <li><a class="dropdown-item" href="{{ route('admin.events.portal', $event->slug ?? $event->event_id) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
                     @endif

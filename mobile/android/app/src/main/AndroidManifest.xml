@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Ticket check-in scans QR codes with the camera (only our own server is granted it). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Bluetooth receipt printers (classic Bluetooth / SPP). Android 12+ asks for
          BLUETOOTH_CONNECT at run time; older versions use the legacy pair below. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />

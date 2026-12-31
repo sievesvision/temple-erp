@@ -219,6 +219,9 @@
             @else
                 <a href="#donate-now" class="btn-donate-hero"><i class="bi bi-hand-thumbs-up-fill"></i> Donate Now</a>
             @endif
+            @if(\App\Services\EventTicketAccess::sellingOnline($event))
+                <a href="{{ route('event-tickets.show', $event->slug) }}" class="btn-donate-hero" style="background:#fff; color:#1f2937;"><i class="bi bi-ticket-perforated-fill"></i> Buy Tickets</a>
+            @endif
         </div>
     </div>
 

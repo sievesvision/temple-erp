@@ -958,9 +958,16 @@ class DonationController extends Controller
         $user = Auth::user();
         $activeRole = session('active_role', $user->role ?? null);
         $recordTypeInput = $request->input('record_type', 'donation');
-        $recordType = in_array($recordTypeInput, ['ticket_order', 'pooja_booking'], true) ? $recordTypeInput : 'donation';
+        $recordType = in_array($recordTypeInput, ['ticket_order', 'pooja_booking', 'event_ticket_order'], true) ? $recordTypeInput : 'donation';
 
-        if ($recordType === 'ticket_order') {
+        if ($recordType === 'event_ticket_order') {
+            // Event tickets (see App\Services\EventTicketService) — counter staff of that
+            // event may sell them; nothing here touches the donation tables.
+            $ticketEvent = \App\Models\Event::find($request->input('event_id'));
+            if (!$ticketEvent || !\App\Services\EventTicketAccess::canSell($ticketEvent, $user, $activeRole)) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
+            }
+        } elseif ($recordType === 'ticket_order') {
             // Tickets are a standalone module (not tied to an Event) — its own permission
             // resource, not canRecordDonation()'s event-scoped check. A Ticket Controller has
             // no RolePermission grid entries at all (mirroring Event Coordinator), so they're
@@ -1038,6 +1045,15 @@ class DonationController extends Controller
             'existing_booking_id' => 'nullable|integer|exists:pooja_bookings,booking_id',
         ]);
 
+        // Event tickets: the amount is always the server's own price for the cart.
+        if ($recordType === 'event_ticket_order') {
+            try {
+                $validated['amount'] = \App\Services\EventTicketCounter::quoteForCharge($ticketEvent, $validated['cart_json'] ?? '');
+            } catch (\RuntimeException $e) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+        }
+
         // The amount for an existing booking is the booking's own total, never the browser's.
         if ($recordType === 'pooja_booking' && !empty($validated['existing_booking_id'])) {
             $existingBooking = \App\Models\Booking::find($validated['existing_booking_id']);
@@ -1106,7 +1122,9 @@ class DonationController extends Controller
         );
 
         if ($result['success']) {
-            if ($recordType === 'ticket_order') {
+            if ($recordType === 'event_ticket_order') {
+                $meta = \App\Services\EventTicketCounter::ledgerMeta($ticketEvent, $validated, $user->id);
+            } elseif ($recordType === 'ticket_order') {
                 $meta = [
                     'record_type' => 'ticket_order',
                     'cart' => json_decode($validated['cart_json'] ?? '[]', true) ?: [],
@@ -1157,7 +1175,9 @@ class DonationController extends Controller
                 'client_ref' => $validated['client_ref'],
                 'linkly_session_id' => $result['session_id'],
                 'txn_type' => 'purchase',
-                'event_id' => $validated['event_id'] ?? null,
+                // Event ticket charges keep event_id off the ledger row (it's in meta) so they
+                // never show up among the event's donation EFT transactions.
+                'event_id' => $recordType === 'event_ticket_order' ? null : ($validated['event_id'] ?? null),
                 'eft_terminal_id' => $terminal->id,
                 'amount' => $validated['amount'],
                 'currency_code' => Setting::get('currency_code', 'AUD'),
@@ -1492,6 +1512,14 @@ class DonationController extends Controller
         $meta = $txn->meta ?? [];
         $transactionRef = $result['rrn'] ?: ($result['auth_code'] ?: $txn->pos_txn_ref);
 
+        if (($meta['record_type'] ?? 'donation') === 'event_ticket_order') {
+            $orderId = \App\Services\EventTicketCounter::createFromLedgerMeta($meta, $transactionRef);
+            if ($orderId) {
+                LinklyTransaction::where('linkly_session_id', $sessionId)->update(['donation_type' => 'event_ticket_order', 'donation_id' => $orderId]);
+            }
+            return $orderId;
+        }
+
         if (($meta['record_type'] ?? 'donation') === 'ticket_order') {
             if (empty($meta['cart'])) {
                 return null;
@@ -1719,6 +1747,11 @@ class DonationController extends Controller
                 \App\Services\DonationPaymentService::cancelPayment($payment, 'Refunded');
                 return;
             }
+        }
+
+        if ($txn->donation_type === 'event_ticket_order') {
+            \App\Services\EventTicketCounter::markRefundedFromTerminal((int) $txn->donation_id, (float) $txn->amount);
+            return;
         }
 
         $table = match ($txn->donation_type) {
@@ -3369,6 +3402,16 @@ class DonationController extends Controller
         }
 
         $sessionId = $event->data->object->id ?? null;
+
+        // Event ticket checkouts carry flow=event_ticket — handled entirely by the ticket
+        // module (its own orders table) and never reach the donation lookup below.
+        $ticketMetadata = $event->data->object->metadata ?? null;
+        $ticketFlow = is_object($ticketMetadata) ? ($ticketMetadata->flow ?? null) : (is_array($ticketMetadata) ? ($ticketMetadata['flow'] ?? null) : null);
+        if ($ticketFlow === \App\Services\EventTicketStripe::FLOW && $sessionId) {
+            \App\Services\EventTicketStripe::handleWebhook((string) ($event->type ?? ''), $event->data->object);
+            return response('OK', 200);
+        }
+
         if (($event->type ?? null) === 'checkout.session.completed' && $sessionId) {
             $metadata = (array) ($event->data->object->metadata ?? []);
             if (($metadata['flow'] ?? null) === 'devotee_payment') {

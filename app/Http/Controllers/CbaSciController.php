@@ -231,9 +231,15 @@ class CbaSciController extends Controller
         $user = Auth::user();
         $activeRole = session('active_role', $user->role ?? null);
         $recordTypeInput = $request->input('record_type', 'donation');
-        $recordType = in_array($recordTypeInput, ['ticket_order', 'pooja_booking'], true) ? $recordTypeInput : 'donation';
+        $recordType = in_array($recordTypeInput, ['ticket_order', 'pooja_booking', 'event_ticket_order'], true) ? $recordTypeInput : 'donation';
 
-        if ($recordType === 'pooja_booking') {
+        if ($recordType === 'event_ticket_order') {
+            // Event tickets — see DonationController::startEftCharge()'s identical branch.
+            $ticketEvent = \App\Models\Event::find($request->input('event_id'));
+            if (!$ticketEvent || !\App\Services\EventTicketAccess::canSell($ticketEvent, $user, $activeRole)) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
+            }
+        } elseif ($recordType === 'pooja_booking') {
             // Same grid resource/action the Linkly path and BookingController::store() both
             // gate on, not canUseEftTerminal() (which is about donations/tickets).
             if (!$user || !(RolePermission::can($activeRole, 'bookings', 'add') || RolePermission::can($activeRole, 'bookings', 'edit'))) {
@@ -282,6 +288,14 @@ class CbaSciController extends Controller
             'existing_booking_id' => 'nullable|integer|exists:pooja_bookings,booking_id',
         ]);
 
+        if ($recordType === 'event_ticket_order') {
+            try {
+                $validated['amount'] = \App\Services\EventTicketCounter::quoteForCharge($ticketEvent, $validated['cart_json'] ?? '');
+            } catch (\RuntimeException $e) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+        }
+
         if ($recordType === 'pooja_booking' && !empty($validated['existing_booking_id'])) {
             $existingBooking = \App\Models\Booking::find($validated['existing_booking_id']);
             if (!$existingBooking || $existingBooking->booking_status !== 'Confirmed' || $existingBooking->payment_status === 'Paid') {
@@ -327,7 +341,9 @@ class CbaSciController extends Controller
         $result = CbaSciService::createPurchase($terminal, (float) $validated['amount']);
 
         if ($result['success']) {
-            if ($recordType === 'ticket_order') {
+            if ($recordType === 'event_ticket_order') {
+                $meta = \App\Services\EventTicketCounter::ledgerMeta($ticketEvent, $validated, $user->id);
+            } elseif ($recordType === 'ticket_order') {
                 $meta = [
                     'record_type' => 'ticket_order',
                     'cart' => json_decode($validated['cart_json'] ?? '[]', true) ?: [],
@@ -377,7 +393,7 @@ class CbaSciController extends Controller
                 'client_ref' => $validated['client_ref'],
                 'sci_transaction_id' => $result['transaction_id'],
                 'sci_version' => $result['version'],
-                'event_id' => $validated['event_id'] ?? null,
+                'event_id' => $recordType === 'event_ticket_order' ? null : ($validated['event_id'] ?? null),
                 'eft_terminal_id' => $terminal->id,
                 'txn_type' => 'purchase',
                 'amount' => $validated['amount'],
@@ -732,6 +748,11 @@ class CbaSciController extends Controller
             }
         }
 
+        if ($txn->donation_type === 'event_ticket_order') {
+            \App\Services\EventTicketCounter::markRefundedFromTerminal((int) $txn->donation_id, (float) $txn->amount);
+            return;
+        }
+
         $table = match ($txn->donation_type) {
             'devotee' => 'donations',
             'ticket_order' => 'ticket_orders',
@@ -761,6 +782,14 @@ class CbaSciController extends Controller
 
         $meta = $txn->meta ?? [];
         $transactionRef = $txn->sci_transaction_id;
+
+        if (($meta['record_type'] ?? 'donation') === 'event_ticket_order') {
+            $orderId = \App\Services\EventTicketCounter::createFromLedgerMeta($meta, $transactionRef);
+            if ($orderId) {
+                $txn->update(['donation_type' => 'event_ticket_order', 'donation_id' => $orderId]);
+            }
+            return $orderId;
+        }
 
         if (($meta['record_type'] ?? 'donation') === 'ticket_order') {
             if (empty($meta['cart'])) {

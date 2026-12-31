@@ -20,6 +20,18 @@ Route::post('/ehundi/offer', [EhundiController::class, 'offer'])->name('ehundi.o
 
 Route::get('/events/{slug}', [\App\Http\Controllers\EventController::class, 'showPublic'])->name('events.show')->where('slug', '[A-Za-z0-9-]+');
 
+// Event tickets — public purchase, Stripe return, the buyer's own ticket page (see
+// EventTicketPublicController). Separate tables from donations and the archana tickets.
+Route::get('/events/{slug}/tickets', [\App\Http\Controllers\EventTicketPublicController::class, 'show'])->name('event-tickets.show')->where('slug', '[A-Za-z0-9-]+');
+Route::post('/events/{slug}/tickets/quote', [\App\Http\Controllers\EventTicketPublicController::class, 'quote'])->middleware('throttle:60,1')->name('event-tickets.quote')->where('slug', '[A-Za-z0-9-]+');
+Route::post('/events/{slug}/tickets/checkout', [\App\Http\Controllers\EventTicketPublicController::class, 'checkout'])->middleware('throttle:15,1')->name('event-tickets.checkout')->where('slug', '[A-Za-z0-9-]+');
+Route::post('/events/{slug}/tickets/waitlist', [\App\Http\Controllers\EventTicketPublicController::class, 'joinWaitlist'])->middleware('throttle:10,1')->name('event-tickets.waitlist')->where('slug', '[A-Za-z0-9-]+');
+Route::match(['get', 'post'], '/events/{slug}/tickets/find', [\App\Http\Controllers\EventTicketPublicController::class, 'find'])->middleware('throttle:10,1')->name('event-tickets.find')->where('slug', '[A-Za-z0-9-]+');
+Route::get('/tickets/stripe/success', [\App\Http\Controllers\EventTicketPublicController::class, 'stripeSuccess'])->name('event-tickets.stripe.success');
+Route::get('/tickets/{reference}/{token}/cancel', [\App\Http\Controllers\EventTicketPublicController::class, 'stripeCancel'])->name('event-tickets.stripe.cancel');
+Route::get('/tickets/{reference}/{token}/pdf', [\App\Http\Controllers\EventTicketPublicController::class, 'pdf'])->name('event-tickets.pdf');
+Route::get('/tickets/{reference}/{token}', [\App\Http\Controllers\EventTicketPublicController::class, 'view'])->name('event-tickets.view');
+
 Route::get('/qr-{slug}', [\App\Http\Controllers\QrLinkController::class, 'redirect'])->name('qr.redirect')->where('slug', '[A-Za-z0-9-]+');
 
 // Linkly Cloud accreditation requirement 1.4: a merchant-facing Cloud pairing guide hosted
@@ -599,6 +611,47 @@ Route::middleware(['auth', 'role:Admin,Committee'])->group(function () {
 // events/donations route's "broader than capability" pattern), but ALSO reachable by an
 // Event Coordinator scoped to just their assigned event; the controller does that finer
 // per-event_id check itself since RoleMiddleware has no concept of a specific record.
+// Event tickets — manager, counter and door check-in. Each action checks the event's own
+// coordinator level (EventTicketAccess); RoleMiddleware only knows roles, not events.
+Route::middleware(['auth', 'role:Admin,Committee,Event Coordinator'])->prefix('/admin/events/{event}/tickets')->group(function () {
+    $m = \App\Http\Controllers\EventTicketManageController::class;
+    $c = \App\Http\Controllers\EventTicketCounterController::class;
+    Route::get('/', [$m, 'show'])->name('admin.events.tickets');
+    Route::post('/settings', [$m, 'saveSettings'])->name('admin.events.tickets.settings');
+    Route::post('/types', [$m, 'storeType'])->name('admin.events.tickets.types.store');
+    Route::post('/types/{type}', [$m, 'updateType'])->name('admin.events.tickets.types.update');
+    Route::post('/types/{type}/delete', [$m, 'deleteType'])->name('admin.events.tickets.types.delete');
+    Route::post('/sessions', [$m, 'storeSession'])->name('admin.events.tickets.sessions.store');
+    Route::post('/sessions/{session}/delete', [$m, 'deleteSession'])->name('admin.events.tickets.sessions.delete');
+    Route::post('/promos', [$m, 'storePromo'])->name('admin.events.tickets.promos.store');
+    Route::post('/promos/{promo}/delete', [$m, 'deletePromo'])->name('admin.events.tickets.promos.delete');
+    Route::post('/questions', [$m, 'storeQuestion'])->name('admin.events.tickets.questions.store');
+    Route::post('/questions/{question}/delete', [$m, 'deleteQuestion'])->name('admin.events.tickets.questions.delete');
+    Route::post('/comp', [$m, 'storeComp'])->name('admin.events.tickets.comp');
+    Route::get('/orders/{order}', [$m, 'showOrder'])->name('admin.events.tickets.order');
+    Route::post('/orders/{order}/resend', [$m, 'resendOrder'])->name('admin.events.tickets.order.resend');
+    Route::post('/orders/{order}/update', [$m, 'updateOrder'])->name('admin.events.tickets.order.update');
+    Route::post('/orders/{order}/cancel', [$m, 'cancelOrder'])->name('admin.events.tickets.order.cancel');
+    Route::post('/orders/{order}/check-stripe', [$m, 'checkStripe'])->name('admin.events.tickets.order.checkStripe');
+    Route::get('/orders/{order}/print', [$c, 'printOrder'])->name('admin.events.tickets.print');
+    Route::post('/books', [$m, 'storeBooks'])->name('admin.events.tickets.books.store');
+    Route::post('/books/{book}/issue', [$m, 'issueBook'])->name('admin.events.tickets.books.issue');
+    Route::post('/books/{book}/return', [$m, 'returnBook'])->name('admin.events.tickets.books.return');
+    Route::get('/books/{book}/print', [$m, 'printBook'])->name('admin.events.tickets.books.print');
+    Route::post('/waitlist/{entry}', [$m, 'waitlistAction'])->name('admin.events.tickets.waitlist');
+    Route::post('/settle', [$m, 'settle'])->name('admin.events.tickets.settle');
+    Route::get('/export', [$m, 'export'])->name('admin.events.tickets.export');
+    Route::get('/counter', [$c, 'show'])->name('admin.events.tickets.counter');
+    Route::post('/counter/quote', [$c, 'quote'])->name('admin.events.tickets.counter.quote');
+    Route::post('/counter/cash', [$c, 'storeCash'])->name('admin.events.tickets.counter.cash');
+    Route::get('/check-in', [$c, 'checkinPage'])->name('admin.events.tickets.checkin');
+    Route::post('/check-in/lookup', [$c, 'lookup'])->name('admin.events.tickets.checkin.lookup');
+    Route::post('/check-in/admit', [$c, 'admit'])->name('admin.events.tickets.checkin.admit');
+    Route::post('/check-in/undo', [$c, 'undo'])->name('admin.events.tickets.checkin.undo');
+    Route::get('/check-in/stats', [$c, 'stats'])->name('admin.events.tickets.checkin.stats');
+    Route::get('/door-list', [$c, 'doorList'])->name('admin.events.tickets.doorList');
+});
+
 Route::middleware(['auth', 'role:Admin,Committee,Event Coordinator'])->group(function () {
     // {event} accepts either the slug (every link generated in-app uses it) or the numeric
     // event_id (old bookmarks, QR codes printed before the slug existed) — see

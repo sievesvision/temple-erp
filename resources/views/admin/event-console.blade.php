@@ -595,6 +595,9 @@
                     <a href="{{ route('admin.events.pos', $event->event_id) }}" class="sidebar-link"><i class="bi bi-lightning-charge-fill"></i><span>POS Mode</span></a>
                     @endif
                     <button type="button" class="sidebar-link" data-pane="pane-table"><i class="bi bi-card-list"></i><span>All Transactions</span></button>
+                    @if(\App\Services\EventTicketAccess::canView($event, auth()->user()) && (\App\Services\EventTicketAccess::canManage($event, auth()->user()) || \App\Services\EventTicketAccess::enabledFor($event)))
+                    <a href="{{ route('admin.events.tickets', $event->slug ?? $event->event_id) }}" class="sidebar-link"><i class="bi bi-ticket-perforated-fill"></i><span>Event Tickets</span></a>
+                    @endif
                     @if($canEditEvent)
                     <button type="button" class="sidebar-link" data-pane="pane-settings"><i class="bi bi-gear-fill"></i><span>Settings</span></button>
                     @endif

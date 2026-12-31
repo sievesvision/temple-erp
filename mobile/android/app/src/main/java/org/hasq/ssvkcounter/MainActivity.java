@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -24,6 +25,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -51,6 +53,9 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
 
     private static final int REQ_SETTINGS = 1;
+    private static final int REQ_CAMERA = 2;
+    /** A page's camera request (ticket check-in scanner) waiting on Android's camera permission. */
+    private PermissionRequest pendingCamera;
 
     private FrameLayout root;
     private WebView web;
@@ -150,6 +155,38 @@ public class MainActivity extends Activity {
         pinAsked = false; // ask again after the settings change
         Intent i = new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivityForResult(i, REQ_SETTINGS);
+    }
+
+    /** Grants a page the camera only (never the microphone), and only on our own server. */
+    private void handleCameraRequest(PermissionRequest request) {
+        boolean wantsVideo = false;
+        for (String r : request.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) { wantsVideo = true; }
+        }
+        if (!wantsVideo || !isAllowed(request.getOrigin())) {
+            request.deny();
+            return;
+        }
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            return;
+        }
+        if (pendingCamera != null) { pendingCamera.deny(); }
+        pendingCamera = request;
+        requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQ_CAMERA);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQ_CAMERA || pendingCamera == null) { return; }
+        PermissionRequest request = pendingCamera;
+        pendingCamera = null;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        } else {
+            request.deny();
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -342,6 +379,11 @@ public class MainActivity extends Activity {
 
     /** Pop-up windows (receipt print view, till report) open over the counter, not instead of it. */
     private class Chrome extends WebChromeClient {
+        @Override
+        public void onPermissionRequest(PermissionRequest request) {
+            runOnUiThread(() -> handleCameraRequest(request));
+        }
+
         @Override
         public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
             WebView child = new WebView(MainActivity.this);
