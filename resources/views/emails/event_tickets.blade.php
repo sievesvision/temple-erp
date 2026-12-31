@@ -43,7 +43,7 @@
         </p>
         <p style="margin:0;color:#716c64;font-size:12px;line-height:1.6;">This is a ticket purchase confirmation from {{ $temple['name'] ?? 'the temple' }}. Ticket purchases are not tax-deductible donations.</p>
         @if($settings->refund_policy)
-            <p style="margin:12px 0 0;color:#716c64;font-size:12px;line-height:1.6;"><strong>Refunds:</strong> {{ $settings->refund_policy }}</p>
+            <p style="margin:12px 0 0;color:#716c64;font-size:12px;line-height:1.6;white-space:pre-line;"><strong>Refunds:</strong> {{ trim($settings->refund_policy) }}</p>
         @endif
     </td></tr>
 </table>

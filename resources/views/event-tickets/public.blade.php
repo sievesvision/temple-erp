@@ -202,7 +202,7 @@
                     @include('partials.recaptcha-widget')
                     <button type="submit" class="btn-pay" id="payBtn" disabled><i class="bi bi-lock-fill me-1"></i> <span id="payLabel">Continue to payment</span></button>
                     <div class="small-muted mt-2 text-center"><i class="bi bi-shield-check"></i> Secure card payment by Stripe. Seats are held for {{ max(30, (int) $settings->hold_minutes) }} minutes while you pay.</div>
-                    @if($settings->refund_policy)<div class="small-muted mt-3"><strong>Refunds:</strong> {{ $settings->refund_policy }}</div>@endif
+                    @if($settings->refund_policy)<div class="small-muted mt-3" style="white-space:pre-line;"><strong>Refunds:</strong> {{ trim($settings->refund_policy) }}</div>@endif
                     <div class="small-muted mt-3">Ticket purchases are not tax-deductible donations.</div>
                     <div class="mt-3 text-center"><a class="small" href="{{ route('event-tickets.find', $event->slug) }}">Already booked? Resend my tickets</a></div>
                 </div>

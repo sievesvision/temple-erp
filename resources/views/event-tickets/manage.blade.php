@@ -502,7 +502,7 @@
                     <div class="col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="donation_addon" value="1" id="sDon" @checked($settings->donation_addon)><label class="form-check-label" for="sDon">Offer "add a donation"</label></div></div>
                     <div class="col-md-6"><label class="form-label">Donation heading</label><input class="form-control" name="donation_addon_label" value="{{ $settings->donation_addon_label }}" maxlength="120" placeholder="Add a donation (optional)"></div>
                     <div class="col-12 help">A donation added to a ticket booking is recorded as a normal donation for this event, with its own donation receipt.</div>
-                    <div class="col-12"><label class="form-label">Refund policy (shown at checkout and on tickets)</label><textarea class="form-control" name="refund_policy" rows="2" maxlength="3000">{{ $settings->refund_policy }}</textarea></div>
+                    <div class="col-12"><label class="form-label">Refund policy (shown at checkout and on tickets)</label><textarea class="form-control" name="refund_policy" rows="5" maxlength="3000">{{ $settings->refund_policy }}</textarea></div>
                     <div class="col-12"><label class="form-label">Terms and conditions (buyer must accept; empty = none)</label><textarea class="form-control" name="terms" rows="4" maxlength="6000">{{ $settings->terms }}</textarea></div>
                 </div></div>
                 <div class="et-card"><div class="hd"><h2>Tickets and email</h2></div><div class="bd row g-3">

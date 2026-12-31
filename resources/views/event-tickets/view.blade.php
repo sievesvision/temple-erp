@@ -74,7 +74,7 @@
         @if($order->fee_amount > 0)<div class="d-flex justify-content-between"><span>{{ $settings->fee_label }}</span><span>{{ $sym }}{{ number_format($order->fee_amount, 2) }}</span></div>@endif
         <div class="d-flex justify-content-between fw-bold border-top mt-2 pt-2"><span>Total</span><span>{{ $sym }}{{ number_format($order->total_amount, 2) }}</span></div>
         <div class="small-muted mt-2">Booked by {{ $order->customer_name }} · {{ $order->email }}</div>
-        @if($settings->refund_policy)<div class="small-muted mt-2"><strong>Refunds:</strong> {{ $settings->refund_policy }}</div>@endif
+        @if($settings->refund_policy)<div class="small-muted mt-2" style="white-space:pre-line;"><strong>Refunds:</strong> {{ trim($settings->refund_policy) }}</div>@endif
     </div>
 </div>
 </body>
