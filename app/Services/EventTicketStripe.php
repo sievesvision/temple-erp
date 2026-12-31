@@ -92,12 +92,12 @@ class EventTicketStripe
             $url = preg_match('#^https?://#i', $path) ? $path : asset($path);
             $image = str_starts_with($url, 'https://') ? $url : null;
         }
-        $line = function (string $name, int $cents, int $qty, ?string $description = null) use ($currency, $image) {
+        $line = function (string $name, int $cents, int $qty, ?string $description = null, bool $withImage = true) use ($currency, $image) {
             $product = ['name' => mb_substr($name, 0, 250)];
             if ($description) {
                 $product['description'] = mb_substr($description, 0, 500);
             }
-            if ($image) {
+            if ($image && $withImage) {
                 $product['images'] = [$image];
             }
 
@@ -116,7 +116,7 @@ class EventTicketStripe
             foreach ([[(float) $order->fee_amount, $settings->fee_label ?? 'Card processing fee'], [(float) $order->donation_amount, 'Donation']] as [$amount, $label]) {
                 if ($amount > 0) {
                     $cents = (int) round($amount * 100);
-                    $lines[] = $line($label, $cents, 1);
+                    $lines[] = $line($label, $cents, 1, null, false);
                     $sum += $cents;
                 }
             }
