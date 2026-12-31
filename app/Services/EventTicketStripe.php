@@ -16,9 +16,14 @@ class EventTicketStripe
 {
     public const FLOW = 'event_ticket';
 
+    /**
+     * Card payments for tickets need only the Stripe keys. They don't follow the site-wide
+     * "Stripe" switch, which controls card payments on the donation pages: each event's
+     * ticket settings have their own "online sales" switch.
+     */
     public static function available(): bool
     {
-        return (bool) Setting::get('stripe_enabled', true) && StripeConfigService::secret();
+        return (bool) StripeConfigService::secret();
     }
 
     private static function client(): StripeClient

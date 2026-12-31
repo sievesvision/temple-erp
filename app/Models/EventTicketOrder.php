@@ -78,7 +78,7 @@ class EventTicketOrder extends Model
 
     public function seatCount(): int
     {
-        return (int) $this->items->sum(fn ($i) => $i->quantity * max(1, $i->seats_per_ticket));
+        return (int) $this->items->sum(fn ($i) => $i->quantity * max(0, (int) $i->seats_per_ticket));
     }
 
     public function channelLabel(): string

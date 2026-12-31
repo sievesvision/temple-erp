@@ -171,6 +171,7 @@ class EventTicketCounterController extends Controller
                 'checked_in_at' => $a->checked_in_at?->format('g:i A'),
                 'checked_in_by' => $a->checked_in_at ? ($a->checker?->name ?? null) : null,
                 'problem' => $problem,
+                'addon' => $a->pass && (int) $a->pass->seats === 0,
             ];
         })->values()->all();
     }
@@ -248,7 +249,7 @@ class EventTicketCounterController extends Controller
 
         return [
             'sold' => (int) EventTicketPass::where('event_id', $event->event_id)->where('status', 'valid')->sum('seats'),
-            'in' => EventTicketAttendee::whereIn('pass_id', $validPassIds)->whereNotNull('checked_in_at')->count(),
+            'in' => EventTicketAttendee::whereIn('pass_id', EventTicketPass::whereIn('id', $validPassIds)->where('seats', '>', 0)->pluck('id'))->whereNotNull('checked_in_at')->count(),
         ];
     }
 
@@ -261,7 +262,7 @@ class EventTicketCounterController extends Controller
     public function doorList($event)
     {
         $event = $this->event($event, 'view');
-        $attendees = EventTicketAttendee::where('event_id', $event->event_id)->whereHas('pass', fn ($q) => $q->where('status', 'valid'))
+        $attendees = EventTicketAttendee::where('event_id', $event->event_id)->whereHas('pass', fn ($q) => $q->where('status', 'valid')->where('seats', '>', 0))
             ->with(['pass.type', 'pass.order', 'pass.session'])->get()
             ->sortBy(fn ($a) => mb_strtolower(($a->pass->order->customer_name ?? '') . ' ' . $a->pass->pass_number . ' ' . $a->seat_no))->values();
         $temple = Setting::templeBranding();

@@ -419,6 +419,44 @@ class EventTicketingTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
     }
 
+    public function test_meal_add_ons_use_no_seats_and_are_collected_not_admitted(): void
+    {
+        $meal = EventTicketType::create(['event_id' => $this->event->event_id, 'name' => 'Meal pack', 'price' => 15, 'seats_per_ticket' => 0, 'quantity_limit' => 50, 'min_per_order' => 1, 'channel' => 'both', 'status' => 'Active']);
+        $settings = EventTicketSetting::forEvent($this->event);
+
+        // Full house (10 seats) still sells meals.
+        $order = $this->paidOrder([$this->family->id => 2, $this->adult->id => 2, $meal->id => 3], [
+            'answers' => ['attendees' => [['name' => 'P1'], ['name' => 'P2'], ['name' => 'P3'], ['name' => 'P4'], ['name' => 'P5'], ['name' => 'P6'], ['name' => 'P7'], ['name' => 'P8'], ['name' => 'P9'], ['name' => 'P10']]],
+        ]);
+        $this->assertSame(0, EventTicketService::seatsRemaining($this->event, $settings));
+        $this->assertSame(47, EventTicketService::offer($this->event, 'counter')->firstWhere(fn ($o) => $o['type']->id === $meal->id)['remaining']);
+        $this->assertSame(10, $order->seatCount());
+
+        $mealPasses = $order->passes->where('ticket_type_id', $meal->id);
+        $this->assertCount(3, $mealPasses);
+        $this->assertSame(1, $mealPasses->first()->attendees->count(), 'One QR per meal');
+        $this->assertSame('P10', $order->passes->where('ticket_type_id', $this->adult->id)->last()->attendees->first()->attendee_name, 'Meals take no names from the list');
+
+        $door = $this->user();
+        $mealQr = $mealPasses->first()->attendees->first();
+        $this->actingAs($door)->postJson(route('admin.events.tickets.checkin.lookup', $this->event->slug), ['code' => $mealQr->token, 'auto' => true])
+            ->assertJsonPath('result', 'admitted')->assertJsonPath('attendees.0.addon', true)->assertJsonPath('stats.in', 0)->assertJsonPath('stats.sold', 10);
+        $this->actingAs($door)->postJson(route('admin.events.tickets.checkin.lookup', $this->event->slug), ['code' => $mealQr->token, 'auto' => true])
+            ->assertJsonPath('result', 'already');
+
+        $this->actingAs($door)->get(route('admin.events.tickets.doorList', $this->event->slug))->assertOk()->assertDontSee('Meal pack');
+    }
+
+    public function test_ticket_card_payments_ignore_the_donation_stripe_switch(): void
+    {
+        \App\Models\Setting::set('stripe_enabled', '0');
+        config(['services.stripe.test_secret' => 'sk_test_x', 'services.stripe.live_secret' => 'sk_live_x']);
+        $this->assertTrue(EventTicketStripe::available());
+
+        config(['services.stripe.test_secret' => null, 'services.stripe.live_secret' => null]);
+        $this->assertFalse(EventTicketStripe::available());
+    }
+
     public function test_public_checkout_rejects_bots_and_paid_orders_without_stripe(): void
     {
         config(['services.stripe.test_secret' => null, 'services.stripe.live_secret' => null]);

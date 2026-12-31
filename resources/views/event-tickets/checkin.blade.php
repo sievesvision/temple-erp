@@ -97,14 +97,15 @@
     function renderList(data) {
         result.className = 'result r-list';
         const list = data.attendees;
-        const open = list.filter(function (a) { return !a.problem && !a.checked_in_at; });
+        // "Check in all" lets people in; add-ons (meals …) are collected one by one.
+        const open = list.filter(function (a) { return !a.problem && !a.checked_in_at && !a.addon; });
         result.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2"><strong>' + list.length + ' ' + (list.length === 1 ? 'person' : 'people') + '</strong>'
             + (open.length ? '<button class="btn btn-success" id="admitAll">Check in ' + (open.length === list.length ? 'all ' : '') + open.length + '</button>' : '') + '</div>'
             + list.map(function (a) {
                 let state;
                 if (a.problem) { state = '<span class="pill p-Refunded">' + esc(a.problem) + '</span>'; }
-                else if (a.checked_in_at) { state = '<span class="pill p-Paid">In ' + esc(a.checked_in_at) + '</span>' + (CAN_UNDO ? ' <button class="btn btn-sm btn-link p-0 undo" data-id="' + a.id + '">undo</button>' : ''); }
-                else { state = '<button class="btn btn-sm btn-success admit1" data-id="' + a.id + '">Check in</button>'; }
+                else if (a.checked_in_at) { state = '<span class="pill p-Paid">' + (a.addon ? 'Collected ' : 'In ') + esc(a.checked_in_at) + '</span>' + (CAN_UNDO ? ' <button class="btn btn-sm btn-link p-0 undo" data-id="' + a.id + '">undo</button>' : ''); }
+                else { state = '<button class="btn btn-sm ' + (a.addon ? 'btn-outline-success' : 'btn-success') + ' admit1" data-id="' + a.id + '">' + (a.addon ? 'Mark collected' : 'Check in') + '</button>'; }
                 return '<div class="seat-row"><div class="nm"><strong>' + esc(a.name) + '</strong><small>' + esc(a.type) + ' · ' + esc(a.seat) + ' · <span class="mono">' + esc(a.pass_number) + '</span></small></div>' + state + '</div>';
             }).join('');
         const all = document.getElementById('admitAll');
@@ -116,7 +117,7 @@
         post(ADMIT, { ids: ids, session_id: sessionId() || null }).then(function (r) {
             setStats(r.stats);
             beep(r.admitted > 0);
-            if (r.admitted > 0) { single('r-ok', '<i class="bi bi-check-circle-fill"></i> ' + r.admitted + (r.admitted === 1 ? ' person' : ' people') + ' checked in', null); }
+            if (r.admitted > 0) { single('r-ok', '<i class="bi bi-check-circle-fill"></i> Done (' + r.admitted + ')', null); }
             setTimeout(function () { lookup(lastCode, false); }, 900);
         });
     }
@@ -130,8 +131,8 @@
             setStats(d.stats);
             const a = d.attendees && d.attendees[0];
             if (d.result === 'not_found') { beep(false); single('r-bad', '<i class="bi bi-x-octagon-fill"></i> Not found', null, '<div class="sub">' + esc(d.message) + '</div>'); return; }
-            if (d.result === 'admitted') { beep(true); single('r-ok', '<i class="bi bi-check-circle-fill"></i> Welcome', a); return; }
-            if (d.result === 'already') { beep(false); single('r-warn', '<i class="bi bi-exclamation-triangle-fill"></i> Already checked in', a, '<div class="sub">at ' + esc(a.checked_in_at) + (a.checked_in_by ? ' by ' + esc(a.checked_in_by) : '') + '</div>'); return; }
+            if (d.result === 'admitted') { beep(true); single('r-ok', '<i class="bi bi-check-circle-fill"></i> ' + (a.addon ? esc(a.type) + ' collected' : 'Welcome'), a); return; }
+            if (d.result === 'already') { beep(false); single('r-warn', '<i class="bi bi-exclamation-triangle-fill"></i> ' + (a.addon ? 'Already collected' : 'Already checked in'), a, '<div class="sub">at ' + esc(a.checked_in_at) + (a.checked_in_by ? ' by ' + esc(a.checked_in_by) : '') + '</div>'); return; }
             if (d.result === 'invalid') { beep(false); single('r-bad', '<i class="bi bi-x-octagon-fill"></i> Not valid', a, '<div class="sub">' + esc(a.problem) + '</div>'); return; }
             renderList(d);
         }).catch(function () { busy = false; single('r-bad', 'No connection', null, '<div class="sub">Check the internet, or use the printed door list.</div>'); });

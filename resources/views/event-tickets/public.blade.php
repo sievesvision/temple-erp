@@ -255,6 +255,7 @@
             let badges = '';
             if (t.early_bird) { badges += '<span class="badge-soft b-early">Early bird' + (t.early_bird_until ? ' until ' + esc(t.early_bird_until) : '') + '</span>'; }
             if (t.seats > 1) { badges += '<span class="badge-soft b-seats">Admits ' + t.seats + '</span>'; }
+            if (t.seats === 0) { badges += '<span class="badge-soft b-seats">Add-on · no seat</span>'; }
             if (t.hidden) { badges += '<span class="badge-soft b-code">Code</span>'; }
             if (!out && t.remaining != null && t.remaining <= 10) { badges += '<span class="badge-soft b-low">Only ' + t.remaining + ' left</span>'; }
             return '<div class="tt-row"><div class="tt-info"><div class="tt-name">' + esc(t.name) + badges + '</div>'

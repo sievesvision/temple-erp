@@ -57,7 +57,7 @@
             <div class="et-card"><div class="hd"><h2>By ticket type</h2></div><div class="bd p-0">
                 <table class="et"><thead><tr><th>Type</th><th class="text-end">Price</th><th class="text-end">Sold</th><th class="text-end">In books</th><th class="text-end">Limit</th><th class="text-end">Income</th></tr></thead><tbody>
                 @forelse($summary['types'] as $row)
-                    <tr><td>{{ $row['type']->name }} @if($row['type']->seats() > 1)<span class="muted">· {{ $row['type']->seats() }} seats</span>@endif @if($row['type']->status !== 'Active')<span class="pill p-off">Off</span>@endif</td>
+                    <tr><td>{{ $row['type']->name }} @if($row['type']->seats() > 1)<span class="muted">· {{ $row['type']->seats() }} seats</span>@elseif($row['type']->isAddon())<span class="muted">· add-on</span>@endif @if($row['type']->status !== 'Active')<span class="pill p-off">Off</span>@endif</td>
                         <td class="text-end">{{ $money($row['type']->currentPrice()) }}</td><td class="text-end">{{ $row['sold'] }}</td><td class="text-end">{{ $row['in_books'] }}</td>
                         <td class="text-end">{{ $row['type']->quantity_limit ?: '—' }}</td><td class="text-end">{{ $money($row['revenue']) }}</td></tr>
                 @empty
@@ -186,7 +186,7 @@
                     <td><strong>{{ $t->name }}</strong>@if($t->hidden) <span class="pill p-offered">Code only</span>@endif @if($t->category)<div class="muted small">{{ $t->category }}</div>@endif</td>
                     <td class="text-end">{{ $money($t->price) }}</td>
                     <td>@if($t->early_bird_price !== null){{ $money($t->early_bird_price) }} <span class="muted small">until {{ $t->early_bird_until?->format('d M Y g:i A') }}</span>@else<span class="muted">—</span>@endif</td>
-                    <td class="text-end">{{ $t->seats() }}@if($t->seats() > 1)<div class="muted small">{{ implode(', ', $t->seatLabelList()) }}</div>@endif</td>
+                    <td class="text-end">{{ $t->isAddon() ? 'Add-on' : $t->seats() }}@if($t->seats() > 1)<div class="muted small">{{ implode(', ', $t->seatLabelList()) }}</div>@endif</td>
                     <td class="text-end">{{ $t->quantity_limit ?: '—' }}</td>
                     <td>{{ ['both' => 'Online + counter', 'online' => 'Online only', 'counter' => 'Counter only'][$t->channel] ?? $t->channel }}</td>
                     <td>{{ $t->session->name ?? 'All' }}</td>
@@ -211,7 +211,7 @@
             <div class="col-md-3"><label class="form-label">Category</label><input class="form-control" name="category" maxlength="100" placeholder="optional"></div>
             <div class="col-12"><label class="form-label">Description (shown to buyers)</label><input class="form-control" name="description" maxlength="1000"></div>
             <div class="col-12 sec-title mb-0">Seats</div>
-            <div class="col-md-3"><label class="form-label">Seats per ticket</label><input class="form-control" type="number" min="1" max="50" name="seats_per_ticket" value="1" required><div class="help">Family of 4 = 4</div></div>
+            <div class="col-md-3"><label class="form-label">Seats per ticket</label><input class="form-control" type="number" min="0" max="50" name="seats_per_ticket" value="1" required><div class="help">Family of 4 = 4. 0 = add-on (meal, parking) — no seat, QR is collected</div></div>
             <div class="col-md-9"><label class="form-label">What each seat is called</label><input class="form-control" name="seat_labels" maxlength="255" placeholder="e.g. Adult, Adult, Child, Child"><div class="help">Comma separated, one per seat. Shown on each person's QR ticket.</div></div>
             <div class="col-md-4"><label class="form-label">Limit for this type (tickets)</label><input class="form-control" type="number" min="1" name="quantity_limit" placeholder="no limit"></div>
             <div class="col-md-4"><label class="form-label">Min per booking</label><input class="form-control" type="number" min="1" max="100" name="min_per_order" value="1" required></div>
@@ -288,18 +288,29 @@
         <div class="col-lg-5"><div class="et-card"><div class="hd"><h2 id="promoFormTitle">Add a promo code</h2></div><div class="bd">
             <form method="POST" action="{{ route('admin.events.tickets.promos.store', $evKey) }}" id="promoForm" class="row g-2">
                 @csrf<input type="hidden" name="promo_id">
-                <div class="col-md-6"><label class="form-label">Code</label><input class="form-control text-uppercase mono" name="code" required maxlength="40" pattern="[A-Za-z0-9_-]+"></div>
+                <div class="col-md-6"><label class="form-label">Code</label><div class="input-group"><input class="form-control text-uppercase mono" name="code" required maxlength="40" pattern="[A-Za-z0-9_-]+"><button type="button" class="btn btn-outline-secondary" id="promoGenerate" title="Make a random code">Generate</button></div></div>
                 <div class="col-md-6"><label class="form-label">Status</label><select class="form-select" name="status"><option>Active</option><option>Inactive</option></select></div>
                 <div class="col-12"><label class="form-label">Description (for your reference)</label><input class="form-control" name="description" maxlength="255" placeholder="Committee members, sponsors…"></div>
                 <div class="col-md-6"><label class="form-label">Discount</label><select class="form-select" name="discount_type"><option value="percent">Percentage off</option><option value="amount">Dollar amount off</option><option value="none">No discount (unlock only)</option></select></div>
                 <div class="col-md-6"><label class="form-label">Value</label><input class="form-control" type="number" step="0.01" min="0" name="discount_value" value="0"></div>
                 <div class="col-12"><label class="form-label">Discount applies to</label><div class="d-flex flex-wrap gap-2">@foreach($types as $t)<label class="form-check-label border rounded px-2 py-1"><input type="checkbox" class="form-check-input me-1" name="applies_to[]" value="{{ $t->id }}">{{ $t->name }}</label>@endforeach</div><div class="help">Tick none for all tickets.</div></div>
                 <div class="col-12"><label class="form-label">Reveals hidden ticket types</label><div class="d-flex flex-wrap gap-2">@forelse($types->where('hidden', true) as $t)<label class="form-check-label border rounded px-2 py-1"><input type="checkbox" class="form-check-input me-1" name="unlocks[]" value="{{ $t->id }}">{{ $t->name }}</label>@empty<span class="help">No hidden ticket types.</span>@endforelse</div></div>
-                <div class="col-md-4"><label class="form-label">Max uses</label><input class="form-control" type="number" min="1" name="max_uses" placeholder="no limit"></div>
+                <div class="col-md-4"><label class="form-label">Max uses</label><input class="form-control" type="number" min="1" name="max_uses" placeholder="no limit"><div class="help">Bookings, not tickets</div></div>
                 <div class="col-md-4"><label class="form-label">Valid from</label><input class="form-control" type="datetime-local" name="valid_from"></div>
                 <div class="col-md-4"><label class="form-label">Valid until</label><input class="form-control" type="datetime-local" name="valid_until"></div>
                 <div class="col-12"><button class="btn btn-maroon">Save code</button> <a href="?tab=promos" class="btn btn-link">Clear</a></div>
             </form>
+            <p class="muted small mt-3 mb-0"><strong>Sponsors:</strong> for a sponsor's seats, either issue complimentary tickets from the Orders tab (emailed straight away), or give them a code worth their seats — e.g. "Dollar amount off" $600 on VIP with max uses 1 covers 6 VIP seats; extra tickets are paid as normal.</p>
+            <script>
+            document.getElementById('promoGenerate').addEventListener('click', function () {
+                const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+                let code = '';
+                const bytes = new Uint8Array(8);
+                crypto.getRandomValues(bytes);
+                bytes.forEach(function (b) { code += chars[b % chars.length]; });
+                document.querySelector('#promoForm [name=code]').value = code.slice(0, 4) + '-' + code.slice(4);
+            });
+            </script>
         </div></div></div>
     </div>
 @endif

@@ -36,7 +36,7 @@
         <div class="ev">{{ $event->event_name }}</div>
         @if($when)<div class="sm">{{ $when }}</div>@endif
         @if($event->location)<div class="sm">{{ $event->location }}</div>@endif
-        <div class="ty">{{ $pass->type->name ?? 'Ticket' }}@if($pass->seats > 1) · {{ $a->seat_label ?: 'Seat ' . $a->seat_no }} ({{ $a->seat_no }}/{{ $pass->seats }})@endif</div>
+        <div class="ty">{{ $pass->type->name ?? 'Ticket' }}@if($pass->seats > 1) · {{ $a->seat_label ?: 'Seat ' . $a->seat_no }} ({{ $a->seat_no }}/{{ $pass->seats }})@endif @if($pass->seats === 0)· add-on, not entry @endif</div>
         @if($a->attendee_name)<div class="nm">{{ $a->attendee_name }}</div>@endif
         <img src="{{ \App\Services\EventTicketQr::dataUri($a->token, 5) }}" alt="">
         <div class="mono">{{ $pass->pass_number }}</div>

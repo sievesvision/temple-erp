@@ -33,7 +33,7 @@
         <table class="body"><tr>
             <td style="width:68%;">
                 <div class="lbl">Ticket</div>
-                <div class="val">{{ $pass->type->name ?? 'Ticket' }}@if($pass->seats > 1) — {{ $attendee->seat_label ?: 'Seat ' . $attendee->seat_no }} ({{ $attendee->seat_no }} of {{ $pass->seats }})@endif</div>
+                <div class="val">{{ $pass->type->name ?? 'Ticket' }}@if($pass->seats > 1) — {{ $attendee->seat_label ?: 'Seat ' . $attendee->seat_no }} ({{ $attendee->seat_no }} of {{ $pass->seats }})@endif @if($pass->seats === 0)— add-on, not an entry ticket @endif</div>
                 <div class="lbl">Name</div>
                 <div class="val">{{ $attendee->attendee_name ?: ($order->customer_name ?: 'Guest') }}</div>
                 <div class="lbl">Ticket number · Booking</div>

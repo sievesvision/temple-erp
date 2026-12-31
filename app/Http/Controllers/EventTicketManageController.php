@@ -169,7 +169,7 @@ class EventTicketManageController extends Controller
             'price' => 'required|numeric|min:0|max:100000',
             'early_bird_price' => 'nullable|numeric|min:0|max:100000',
             'early_bird_until' => 'nullable|date|required_with:early_bird_price',
-            'seats_per_ticket' => 'required|integer|min:1|max:50',
+            'seats_per_ticket' => 'required|integer|min:0|max:50',
             'seat_labels' => 'nullable|string|max:255',
             'quantity_limit' => 'nullable|integer|min:1|max:1000000',
             'min_per_order' => 'required|integer|min:1|max:100',

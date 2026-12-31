@@ -55,6 +55,7 @@
                     <div>
                         <div class="tk-lbl">Name</div><div class="tk-val">{{ $a->attendee_name ?: ($order->customer_name ?: 'Guest') }}</div>
                         @if($pass->seats > 1)<div class="tk-lbl">Person</div><div class="tk-val">{{ $a->seat_no }} of {{ $pass->seats }}</div>@endif
+                        @if($pass->seats === 0)<div class="tk-lbl">Add-on</div><div class="tk-val">Not an entry ticket — show this QR to collect</div>@endif
                         <div class="tk-lbl">Booking</div><div class="tk-val mono">{{ $order->reference }}</div>
                         @if($a->checked_in_at)<div class="tk-val" style="color:#166534;"><i class="bi bi-check-circle-fill"></i> Checked in {{ $a->checked_in_at->format('g:i A') }}</div>@endif
                         @if($settings->ticket_note)<div class="small-muted">{{ $settings->ticket_note }}</div>@endif

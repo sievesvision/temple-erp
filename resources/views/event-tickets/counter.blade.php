@@ -145,7 +145,7 @@
             return '<button type="button" class="tile" data-id="' + t.id + '" style="background:' + (t.color || PALETTE[i % PALETTE.length]) + '"' + (out ? ' disabled' : '') + '>'
                 + (cart[t.id] ? '<span class="cnt">' + cart[t.id] + '</span>' : '')
                 + '<div class="n">' + esc(t.name) + (t.hidden ? ' <i class="bi bi-lock-fill"></i>' : '') + '</div>'
-                + '<div><div class="p">' + (t.price > 0 ? money(t.price) : 'Free') + '</div><div class="r">' + (t.seats > 1 ? 'Admits ' + t.seats + ' · ' : '') + (t.remaining == null ? '' : (t.remaining === 0 ? 'Sold out' : t.remaining + ' left')) + '</div></div></button>';
+                + '<div><div class="p">' + (t.price > 0 ? money(t.price) : 'Free') + '</div><div class="r">' + (t.seats > 1 ? 'Admits ' + t.seats + ' · ' : (t.seats === 0 ? 'Add-on · ' : '')) + (t.remaining == null ? '' : (t.remaining === 0 ? 'Sold out' : t.remaining + ' left')) + '</div></div></button>';
         }).join('');
     }
     function renderCart() {

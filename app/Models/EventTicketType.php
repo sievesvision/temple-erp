@@ -49,9 +49,22 @@ class EventTicketType extends Model
         return $this->isEarlyBird() ? (float) $this->early_bird_price : (float) $this->price;
     }
 
+    /** Seats one ticket uses. 0 = an add-on (e.g. a meal) that doesn't use a seat. */
     public function seats(): int
     {
-        return max(1, (int) $this->seats_per_ticket);
+        return $this->seats_per_ticket === null ? 1 : max(0, (int) $this->seats_per_ticket);
+    }
+
+    /** An add-on (meal, parking …): no seat, not an entry ticket, its QR is marked collected. */
+    public function isAddon(): bool
+    {
+        return $this->seats() === 0;
+    }
+
+    /** QR codes per ticket: one per seat, or one for an add-on. */
+    public function qrCount(): int
+    {
+        return max(1, $this->seats());
     }
 
     /** One label per seat, e.g. ["Adult","Adult","Child","Child"]; blank labels fall back to the type name. */
@@ -59,7 +72,7 @@ class EventTicketType extends Model
     {
         $labels = array_values(array_filter(array_map('trim', explode(',', (string) $this->seat_labels)), fn ($l) => $l !== ''));
         $list = [];
-        for ($i = 0; $i < $this->seats(); $i++) {
+        for ($i = 0; $i < $this->qrCount(); $i++) {
             $list[] = $labels[$i] ?? ($this->seats() > 1 ? $this->name . ' ' . ($i + 1) : $this->name);
         }
 

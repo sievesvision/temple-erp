@@ -112,7 +112,7 @@ class EventTicketService
         if ($type->quantity_limit) {
             $limits[] = $type->quantity_limit - self::typeTaken($type, $type->session_id ? null : $session?->id);
         }
-        if ($seatsRemaining !== null) {
+        if ($seatsRemaining !== null && !$type->isAddon()) {
             $limits[] = intdiv($seatsRemaining, $type->seats());
         }
 
@@ -406,14 +406,18 @@ class EventTicketService
         DB::transaction(function () use ($order, $attendeeInfo, &$seatIndex) {
             foreach ($order->items()->with('type')->get() as $item) {
                 $labels = $item->type ? $item->type->seatLabelList() : array_fill(0, max(1, $item->seats_per_ticket), $item->ticket_name);
+                $isAddon = (int) $item->seats_per_ticket === 0;
                 for ($q = 0; $q < $item->quantity; $q++) {
-                    $pass = self::createPass($order->event_id, $order->session_id, $item->ticket_type_id, max(1, $item->seats_per_ticket), 'valid', [
+                    $pass = self::createPass($order->event_id, $order->session_id, $item->ticket_type_id, max(0, (int) $item->seats_per_ticket), 'valid', [
                         'order_id' => $order->id,
                         'order_item_id' => $item->id,
                     ], $labels);
                     foreach ($pass->attendees as $attendee) {
-                        $info = $attendeeInfo[$seatIndex] ?? null;
-                        $seatIndex++;
+                        // Add-ons (meals …) aren't people: they don't take a name from the list.
+                        $info = $isAddon ? null : ($attendeeInfo[$seatIndex] ?? null);
+                        if (!$isAddon) {
+                            $seatIndex++;
+                        }
                         $name = trim((string) ($info['name'] ?? ''));
                         $attendee->attendee_name = $name !== '' ? $name : $order->customer_name;
                         $attendee->answers = $info['answers'] ?? null;
@@ -448,7 +452,8 @@ class EventTicketService
         $pass->pass_number = $prefix . '-' . str_pad((string) $pass->id, 5, '0', STR_PAD_LEFT);
         $pass->save();
 
-        for ($s = 1; $s <= $seats; $s++) {
+        // One QR per seat; an add-on (0 seats) still gets one QR, marked collected when scanned.
+        for ($s = 1; $s <= max(1, $seats); $s++) {
             EventTicketAttendee::create([
                 'pass_id' => $pass->id,
                 'event_id' => $eventId,
@@ -755,7 +760,7 @@ class EventTicketService
         $validPasses = EventTicketPass::where('event_id', $eventId)->where('status', 'valid');
         $seatsSold = (int) (clone $validPasses)->sum('seats');
         $checkedIn = EventTicketAttendee::where('event_id', $eventId)->whereNotNull('checked_in_at')
-            ->whereIn('pass_id', (clone $validPasses)->pluck('id'))->count();
+            ->whereIn('pass_id', (clone $validPasses)->where('seats', '>', 0)->pluck('id'))->count();
 
         $types = EventTicketType::where('event_id', $eventId)->orderBy('sort_order')->orderBy('id')->get()->map(function ($type) {
             $sold = EventTicketPass::where('ticket_type_id', $type->id)->where('status', 'valid')->count();
