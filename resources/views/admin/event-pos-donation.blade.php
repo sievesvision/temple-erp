@@ -2164,7 +2164,7 @@
                     <div class="pos-pending-chips" id="posPendingChips" role="tablist" aria-label="Show pending payments from">
                         <button type="button" class="pos-chip" data-kind="this-week">This week <b></b></button>
                         <button type="button" class="pos-chip" data-kind="last-week">Last week <b></b></button>
-                        <button type="button" class="pos-chip active" data-kind="all">{{ $posHistoryDays ? 'Last ' . $posHistoryDays . ($posHistoryDays === 1 ? ' day' : ' days') : 'All' }} <b></b></button>
+                        <button type="button" class="pos-chip active" data-kind="all">All <b></b></button>
                     </div>
                     <div class="pos-panel-tools">
                         <div class="pos-search">

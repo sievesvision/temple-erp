@@ -72,7 +72,7 @@ class PosStaffHistoryWindowTest extends TestCase
         $pos = $this->coordinator($eventId, 'pos');
 
         $page = $this->actingAs($pos)->withSession(['active_role' => 'Event Coordinator'])->get(route('admin.events.pos', $eventId));
-        $page->assertOk()->assertSee('counter pledges from the last 7 days.')->assertSee('Last 7 days');
+        $page->assertOk()->assertSee('counter pledges from the last 7 days.')->assertSee('data-kind="all">All', false);
 
         $html = $this->get(route('admin.events.pos.recent-transactions', $eventId))->assertOk()->getContent();
         $this->assertStringContainsString('Recent', $html);
