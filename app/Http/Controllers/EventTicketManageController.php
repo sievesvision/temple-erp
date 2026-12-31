@@ -136,6 +136,7 @@ class EventTicketManageController extends Controller
             'require_mobile' => 'nullable|boolean',
             'donation_addon' => 'nullable|boolean',
             'donation_addon_label' => 'nullable|string|max:120',
+            'donation_link' => ['nullable', 'string', 'max:500', 'regex:#^(/(?!/)\S*|https://\S+)$#i'],
             'refund_policy' => 'nullable|string|max:3000',
             'terms' => 'nullable|string|max:6000',
             'confirmation_message' => 'nullable|string|max:3000',

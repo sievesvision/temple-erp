@@ -460,6 +460,27 @@ class EventTicketingTest extends TestCase
             ->assertSee('More details and tickets coming soon')->assertDontSee('Tickets are on sale now');
     }
 
+    public function test_ticket_page_links_to_a_donation_page_instead_of_the_add_on(): void
+    {
+        EventTicketSetting::where('event_id', $this->event->event_id)->update([
+            'donation_addon' => false, 'donation_link' => '/events/kumbabishekam-2027', 'donation_addon_label' => 'Support the Kumbabishekam',
+        ]);
+        $this->get(route('event-tickets.show', $this->event->slug))->assertOk()
+            ->assertSee('Support the Kumbabishekam')
+            ->assertSee(url('/events/kumbabishekam-2027'), false)
+            ->assertDontSee('id="donationInput"', false)
+            ->assertSee('Booking summary');
+
+        // Only site paths and https links are used.
+        EventTicketSetting::where('event_id', $this->event->event_id)->update(['donation_link' => 'javascript:alert(1)']);
+        $this->assertNull(EventTicketSetting::forEvent($this->event)->donationLinkUrl());
+        $this->actingAs($this->user())->post(route('admin.events.tickets.settings', $this->event->slug), [
+            'sold_out_action' => 'closed', 'max_per_order' => 10, 'hold_minutes' => 30, 'fee_mode' => 'buyer',
+            'fee_percent' => 1.75, 'fee_fixed' => 0.30, 'fee_label' => 'Card fee', 'attendee_names' => 'booking',
+            'donation_link' => 'javascript:alert(1)',
+        ])->assertSessionHasErrors('donation_link');
+    }
+
     public function test_ticket_card_payments_ignore_the_donation_stripe_switch(): void
     {
         \App\Models\Setting::set('stripe_enabled', '0');

@@ -16,7 +16,7 @@ class EventTicketSetting extends Model
         'event_id', 'enabled', 'online_sales', 'counter_sales', 'sales_open_at', 'sales_close_at',
         'capacity', 'sold_out_action', 'max_per_order', 'hold_minutes', 'fee_mode', 'fee_percent',
         'fee_fixed', 'fee_label', 'attendee_names', 'require_mobile', 'donation_addon',
-        'donation_addon_label', 'refund_policy', 'terms', 'confirmation_message', 'ticket_note',
+        'donation_addon_label', 'donation_link', 'refund_policy', 'terms', 'confirmation_message', 'ticket_note',
         'ticket_color', 'counter_payment_methods', 'seating_mode', 'reference_prefix',
     ];
 
@@ -60,6 +60,23 @@ class EventTicketSetting extends Model
         }
 
         return $row;
+    }
+
+    /**
+     * Where the ticket page's "Donate" link goes: an absolute https URL or a site path such
+     * as /events/kumbabishekam-2027. Anything else (javascript:, other schemes) is ignored.
+     */
+    public function donationLinkUrl(): ?string
+    {
+        $link = trim((string) $this->donation_link);
+        if ($link === '') {
+            return null;
+        }
+        if (str_starts_with($link, '/') && !str_starts_with($link, '//')) {
+            return url($link);
+        }
+
+        return preg_match('#^https://[^\s]+$#i', $link) ? $link : null;
     }
 
     public function buyerPaysFee(): bool
