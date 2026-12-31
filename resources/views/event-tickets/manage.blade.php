@@ -4,38 +4,54 @@
     $sym = $cur === 'AUD' ? '$' : $cur . ' ';
     $money = fn ($v) => $sym . number_format((float) $v, 2);
     $dt = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('Y-m-d\TH:i') : '';
-    $tabs = ['dashboard' => 'Dashboard', 'orders' => 'Orders', 'attendees' => 'Attendees', 'types' => 'Ticket types', 'sessions' => 'Sessions', 'promos' => 'Promo codes', 'questions' => 'Questions', 'books' => 'Paper books', 'waitlist' => 'Waitlist', 'cash' => 'Cash hand-over', 'settings' => 'Settings'];
-    if (!isset($tabs[$tab])) { $tab = 'dashboard'; }
-    $title = 'Tickets';
+    $posCan = \App\Services\EventTicketPosNav::can($event, auth()->user());
+    if (!\App\Services\EventTicketPosNav::allowedTab($tab, $posCan)) { $tab = 'dashboard'; }
+    $group = \App\Services\EventTicketPosNav::groupOf($tab);
+    $groupTabs = \App\Services\EventTicketPosNav::tabsFor($group, $posCan);
+    $tabTitle = $groupTabs[$tab] ?? 'Dashboard';
+    $tabHints = [
+        'dashboard' => 'Sales, money taken and check-ins at a glance.',
+        'orders' => 'Every booking: online, counter, complimentary and paper books.',
+        'attendees' => 'Everyone with a ticket, one row per person.',
+        'waitlist' => 'People waiting for tickets when sold out.',
+        'types' => 'What people can buy: Adult, Child, Family, VIP …',
+        'sessions' => 'For events that run more than once.',
+        'promos' => 'Discount and unlock codes.',
+        'questions' => 'Extra questions on the booking form.',
+        'design' => 'How tickets look on phones, in the PDF, on counter prints and in paper books.',
+        'books' => 'Numbered paper tickets for volunteers to sell.',
+        'cash' => 'Hand over cash from ticket sales.',
+        'settings' => 'Sales, payments, booking form and email.',
+    ];
 @endphp
-<!doctype html>
-<html lang="en">
-<head>
-    @include('event-tickets.partials.admin-head')
-    <title>Tickets · {{ $event->event_name }}</title>
-</head>
-<body>
-@include('partials.test-banner')
-@include('event-tickets.partials.admin-top')
-<div class="container-xxl py-3">
-    @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-    @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
+@extends('event-tickets.layouts.pos', ['posActive' => $group, 'posView' => 'manage', 'posCan' => $posCan])
+@section('title', $tabTitle)
 
-    @if(!$settings->exists || !$settings->enabled)
-        <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div><strong>Tickets are switched off for this event.</strong> Set up your ticket types, then switch tickets on under Settings.</div>
-            @if($canManage)<a class="btn btn-sm btn-maroon" href="?tab=settings">Open settings</a>@endif
-        </div>
-    @endif
-
-    <nav class="et-tabs">
-        @foreach($tabs as $key => $label)
-            @if(in_array($key, ['types', 'sessions', 'promos', 'questions', 'settings'], true) && !$canManage) @continue @endif
-            @if(in_array($key, ['books', 'cash', 'waitlist'], true) && !$canCoordinate) @continue @endif
-            <a href="?tab={{ $key }}" class="{{ $tab === $key ? 'active' : '' }}">{{ $label }}</a>
+@section('content')
+<div class="tk-page">
+    <div class="tk-head">
+        <div><h2>{{ $tabTitle }}</h2><div class="tk-head-sub">{{ $tabHints[$tab] ?? '' }}</div></div>
+    </div>
+    @if(count($groupTabs) > 1)
+    <nav class="tk-tabs" aria-label="{{ \App\Services\EventTicketPosNav::GROUPS[$group]['label'] }}">
+        @foreach($groupTabs as $key => $label)
+            <a href="?tab={{ $key }}" class="{{ $tab === $key ? 'active' : '' }}" @if($tab === $key) aria-current="page" @endif>{{ $label }}</a>
         @endforeach
     </nav>
+    @endif
+    @if(session('success'))<div class="tk-alert ok">{{ session('success') }}</div>@endif
+    @if(session('error'))<div class="tk-alert err">{{ session('error') }}</div>@endif
+    @if($errors->any())<div class="tk-alert err">{{ $errors->first() }}</div>@endif
+
+    @if($tab === 'dashboard' && !$stripeReady)
+        <div class="tk-alert warn">The Stripe account chosen for this event isn't set up on this server, so paid online tickets can't be sold yet.</div>
+    @endif
+    @if(!$settings->exists || !$settings->enabled)
+        <div class="tk-alert warn d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div><strong>Tickets are switched off for this event.</strong> Set up your ticket types and design, then switch tickets on under Settings.</div>
+            @if($canManage && $tab !== 'settings')<a class="btn btn-sm btn-maroon" href="?tab=settings">Open settings</a>@endif
+        </div>
+    @endif
 
 {{-- ============================================================ DASHBOARD --}}
 @if($tab === 'dashboard')
@@ -79,10 +95,6 @@
                 </tbody></table>
             </div></div>
             @endif
-            <div class="et-card"><div class="hd"><h2>Links</h2></div><div class="bd">
-                <div class="mb-2"><span class="muted">Public ticket page</span><br><a href="{{ $publicUrl }}" target="_blank" class="mono" style="word-break:break-all;">{{ $publicUrl }}</a></div>
-                @if(!$stripeReady)<div class="alert alert-warning py-2 mb-0">The Stripe account chosen for this event isn't set up on this server, so paid online tickets can't be sold yet.</div>@endif
-            </div></div>
         </div>
     </div>
 @endif
@@ -154,7 +166,6 @@
                 <input type="search" class="form-control form-control-sm" id="attSearch" placeholder="Search name, ticket number, booking…">
                 <select class="form-select form-select-sm" id="attIn"><option value="">Everyone</option><option value="in">Checked in</option><option value="out">Not checked in</option></select>
                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.events.tickets.export', $evKey) }}?kind=attendees"><i class="bi bi-download"></i> CSV</a>
-                <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.events.tickets.doorList', $evKey) }}" target="_blank"><i class="bi bi-printer"></i> Door list</a>
             </div>
         </div>
         <div class="bd p-0 table-responsive">
@@ -465,6 +476,11 @@
     </div>
 @endif
 
+{{-- ============================================================ DESIGN --}}
+@if($tab === 'design' && $canManage)
+    @include('event-tickets.partials.design-tab')
+@endif
+
 {{-- ============================================================ SETTINGS --}}
 @if($tab === 'settings' && $canManage)
     <form method="POST" action="{{ route('admin.events.tickets.settings', $evKey) }}">
@@ -520,8 +536,7 @@
                 </div></div>
                 <div class="et-card"><div class="hd"><h2>Tickets and email</h2></div><div class="bd row g-3">
                     <div class="col-12"><label class="form-label">Message in the confirmation email</label><textarea class="form-control" name="confirmation_message" rows="3" maxlength="3000" placeholder="Parking, dress code, what to bring…">{{ $settings->confirmation_message }}</textarea></div>
-                    <div class="col-12"><label class="form-label">Note printed on each ticket</label><input class="form-control" name="ticket_note" value="{{ $settings->ticket_note }}" maxlength="255" placeholder="Doors open 5:30 PM"></div>
-                    <div class="col-md-6"><label class="form-label">Ticket colour</label><input class="form-control form-control-color" type="color" name="ticket_color" value="{{ $settings->ticket_color ?: ($event->theme_primary_color ?: '#6B0F1A') }}"></div>
+                    <div class="col-md-6"><label class="form-label">Ticket design</label><div><a class="btn btn-outline-secondary btn-sm" href="?tab=design"><i class="bi bi-palette"></i> Open ticket design</a></div><div class="help">Template, colours, logo, background and the note printed on each ticket.</div></div>
                     <div class="col-md-6"><label class="form-label">Booking reference prefix</label><input class="form-control text-uppercase" name="reference_prefix" value="{{ $settings->reference_prefix }}" maxlength="8" placeholder="{{ $settings->prefix() }}"></div>
                     <div class="col-12 help">Seating: general entry, limited by seat counts. A seat/table map can be added later without changing existing bookings.</div>
                 </div></div>
@@ -531,8 +546,9 @@
     </form>
 @endif
 </div>
+@endsection
 
-<script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+@push('scripts')
 <script>
 (function () {
     function tableFilter(searchId, tableId, extra) {
@@ -629,5 +645,4 @@
     });
 })();
 </script>
-</body>
-</html>
+@endpush

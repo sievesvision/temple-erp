@@ -34,9 +34,14 @@ class EventTicketCounterController extends Controller
     {
         $event = $this->event($event);
         $settings = EventTicketSetting::forEvent($event);
-        if (!$settings->exists || !$settings->enabled) {
+        $canManage = EventTicketAccess::canManage($event, Auth::user());
+        $canCoordinate = EventTicketAccess::canCoordinate($event, Auth::user());
+        // While tickets are off, the people setting them up still use the ticket POS (its
+        // menu holds ticket types, design and settings); sellers go back to the donations.
+        if ((!$settings->exists || !$settings->enabled) && !$canCoordinate) {
             return redirect()->route('admin.events.pos', $event->slug ?? $event->event_id)->with('error', 'Tickets are not switched on for this event.');
         }
+        $view = in_array($request->query('view'), ['entry', 'recent', 'checkin'], true) ? $request->query('view') : 'entry';
         EventTicketService::expireHolds($event->event_id);
         $sessions = EventTicketService::sessions($event);
         $offers = [];
@@ -58,22 +63,10 @@ class EventTicketCounterController extends Controller
             ->filter(fn ($t) => $t->isPairedFor($linklyMode))
             ->map(fn ($t) => ['id' => $t->id, 'label' => $t->label, 'provider' => $t->provider, 'is_default' => $t->id === $myDefaultTerminalId, 'paired' => true])
             ->values();
-        $canManage = EventTicketAccess::canManage($event, Auth::user());
-        $canCoordinate = EventTicketAccess::canCoordinate($event, Auth::user());
         $recent = EventTicketOrder::where('event_id', $event->event_id)->whereIn('channel', ['counter'])
             ->where('sold_by', Auth::id())->with('items')->orderByDesc('id')->limit(15)->get();
 
-        // Same counter menu as the donation POS: where this person can go from here.
-        $user = Auth::user();
-        $activeRole = session('active_role', $user->role ?? null);
-        $level = $activeRole === 'Event Coordinator' ? \App\Services\EventCoordinatorLevel::of((int) $event->event_id, $user->id) : null;
-        $canReturnToConsole = !($activeRole === 'Event Coordinator' && $level === 'pos');
-        $canUseDonationPos = app(PosDonationController::class)->canUsePos($user, $activeRole, $event->event_id);
-        $canCheckIn = EventTicketAccess::canSell($event, $user);
-        $canManagePosPin = (bool) app(AuthController::class)->possiblePosDestinations($user);
-
-        return view('event-tickets.counter', compact('event', 'settings', 'sessions', 'offers', 'selling', 'temple', 'methods', 'eftTerminals', 'canManage', 'canCoordinate', 'recent',
-            'canReturnToConsole', 'canUseDonationPos', 'canCheckIn', 'canManagePosPin'));
+        return view('event-tickets.counter', compact('event', 'settings', 'sessions', 'offers', 'selling', 'temple', 'methods', 'eftTerminals', 'canManage', 'canCoordinate', 'recent', 'view'));
     }
 
     public function quote(Request $request, $event)
@@ -155,15 +148,12 @@ class EventTicketCounterController extends Controller
 
     // ------------------------------------------------------------------ door check-in
 
+    /** Check-in is a view of the ticket POS now; old links and bookmarks land there. */
     public function checkinPage($event)
     {
         $event = $this->event($event);
-        $sessions = EventTicketService::sessions($event);
-        $temple = Setting::templeBranding();
-        $settings = EventTicketSetting::forEvent($event);
-        $canSellAtDoor = EventTicketService::isSelling($event, 'counter', $settings);
 
-        return view('event-tickets.checkin', compact('event', 'sessions', 'temple', 'settings', 'canSellAtDoor'));
+        return redirect()->to(route('admin.events.tickets.counter', $event->slug ?? $event->event_id) . '?view=checkin');
     }
 
     private function describe($attendees, ?int $sessionId): array

@@ -363,7 +363,7 @@ class EventTicketingTest extends TestCase
         $as($view)->get(route('admin.events.tickets.counter', $slug))->assertForbidden();
         $as($pos)->get(route('admin.events.tickets', $slug))->assertRedirect(route('admin.events.tickets.counter', $slug));
         $as($pos)->get(route('admin.events.tickets.counter', $slug))->assertOk();
-        $as($pos)->get(route('admin.events.tickets.checkin', $slug))->assertOk();
+        $as($pos)->get(route('admin.events.tickets.checkin', $slug))->assertRedirect(route('admin.events.tickets.counter', $slug) . '?view=checkin');
         $as($entry)->post(route('admin.events.tickets.types.store', $slug), $type)->assertForbidden();
         $as($admin)->post(route('admin.events.tickets.types.store', $slug), $type)->assertRedirect();
         $this->assertDatabaseHas('event_ticket_types', ['event_id' => $this->event->event_id, 'name' => 'VIP']);
@@ -379,7 +379,7 @@ class EventTicketingTest extends TestCase
         $admin = $this->user();
         $slug = $this->event->slug;
 
-        foreach (['dashboard', 'orders', 'attendees', 'types', 'sessions', 'promos', 'questions', 'books', 'waitlist', 'cash', 'settings'] as $tab) {
+        foreach (['dashboard', 'orders', 'attendees', 'types', 'sessions', 'promos', 'questions', 'books', 'waitlist', 'cash', 'design', 'settings'] as $tab) {
             $this->actingAs($admin)->get(route('admin.events.tickets', $slug) . '?tab=' . $tab)->assertOk();
         }
         $this->actingAs($admin)->get(route('admin.events.tickets.order', [$slug, $order->id]))->assertOk()->assertSee($order->reference);
@@ -387,6 +387,125 @@ class EventTicketingTest extends TestCase
         $this->actingAs($admin)->get(route('admin.events.tickets.doorList', $slug))->assertOk()->assertSee('Test Buyer');
         $this->actingAs($admin)->get(route('admin.events.tickets.books.print', [$slug, EventTicketBook::first()->id]))->assertOk();
         $this->actingAs($admin)->get(route('admin.events.tickets.export', $slug))->assertOk();
+    }
+
+    // ------------------------------------------------------------------ ticket POS & design
+
+    public function test_every_ticket_section_opens_inside_the_ticket_pos(): void
+    {
+        $slug = $this->event->slug;
+        $admin = $this->user();
+        $counter = $this->actingAs($admin)->get(route('admin.events.tickets.counter', $slug) . '?view=checkin');
+        $counter->assertOk()->assertSee('data-pos-view="checkin"', false)->assertSee('id="ciResult"', false);
+        foreach (['Sell', 'Recent', 'Check-in', 'Dashboard', 'Orders', 'Ticket types', 'Design', 'Books &amp; cash', 'Settings'] as $entry) {
+            $counter->assertSee('<span>' . $entry . '</span>', false);
+        }
+        // Manager sections use the same layout and menu, with tabs inside each group.
+        $this->actingAs($admin)->get(route('admin.events.tickets', $slug) . '?tab=promos')->assertOk()
+            ->assertSee('pos-rail', false)->assertSee('tk-tabs', false)->assertSee('Promo codes')->assertDontSee('class="crumb"', false);
+    }
+
+    public function test_ticket_pos_menu_follows_the_coordinator_level(): void
+    {
+        $slug = $this->event->slug;
+        $as = fn ($u) => $this->actingAs($u)->withSession(['active_role' => 'Event Coordinator']);
+
+        $pos = $as($this->user('Event Coordinator', 'pos'))->get(route('admin.events.tickets.counter', $slug));
+        $pos->assertOk()->assertSee('<span>Check-in</span>', false)->assertDontSee('<span>Settings</span>', false)->assertDontSee('<span>Dashboard</span>', false);
+
+        $entry = $as($this->user('Event Coordinator', 'entry'))->get(route('admin.events.tickets.counter', $slug));
+        $entry->assertOk()->assertSee('<span>Books &amp; cash</span>', false)->assertDontSee('<span>Design</span>', false)->assertDontSee('<span>Settings</span>', false);
+        $as($this->user('Event Coordinator', 'entry'))->get(route('admin.events.tickets', $slug) . '?tab=design')->assertOk()->assertDontSee('id="designForm"', false);
+
+        $view = $as($this->user('Event Coordinator', 'view'))->get(route('admin.events.tickets', $slug));
+        $view->assertOk()->assertSee('<span>Dashboard</span>', false)->assertDontSee('<span>Sell</span>', false);
+    }
+
+    public function test_coordinators_reach_the_ticket_pos_while_tickets_are_off(): void
+    {
+        EventTicketSetting::where('event_id', $this->event->event_id)->update(['enabled' => false]);
+        $slug = $this->event->slug;
+        $this->actingAs($this->user())->get(route('admin.events.tickets.counter', $slug))->assertOk()->assertSee('Tickets are switched off');
+        $seller = $this->user('Event Coordinator', 'pos');
+        $this->actingAs($seller)->withSession(['active_role' => 'Event Coordinator'])->get(route('admin.events.tickets.counter', $slug))->assertRedirect();
+    }
+
+    public function test_ticket_design_saves_pictures_and_shows_on_every_ticket(): void
+    {
+        $slug = $this->event->slug;
+        $dir = public_path('uploads/event-tickets/' . $this->event->event_id);
+        try {
+            $as = fn ($u) => $this->actingAs($u)->withSession(['active_role' => 'Event Coordinator']);
+            $form = [
+                'template' => 'banner', 'text_tone' => 'auto', 'title' => 'Temple Renovation Fundraiser', 'subtitle' => 'Gala dinner',
+                'logo_mode' => 'temple', 'background_dim' => 40, 'show_date' => 1, 'show_venue' => 1, 'show_price' => 0, 'show_name' => 1,
+                'show_temple' => 1, 'show_reference' => 1, 'fine_print' => 'Keep this ticket', 'ticket_note' => 'Doors open 5:30 PM',
+                'ticket_color' => '#1D4ED8', 'counter_print' => 'ticket',
+            ];
+
+            $admin = $this->user();
+            $this->actingAs($admin)->post(route('admin.events.tickets.design', $slug), $form + [
+                'logo' => \Illuminate\Http\UploadedFile::fake()->image('logo.png', 300, 300),
+                'background' => \Illuminate\Http\UploadedFile::fake()->image('temple.jpg', 2400, 1200),
+            ])->assertRedirect();
+            $settings = EventTicketSetting::forEvent($this->event->fresh());
+            $d = $settings->ticket_design;
+            $this->assertSame('banner', $d['template']);
+            $this->assertSame('custom', $d['logo_mode']);
+            $this->assertFalse($d['show_price']);
+            $this->assertSame('#1D4ED8', $settings->ticket_color);
+            $this->assertSame('Doors open 5:30 PM', $settings->ticket_note);
+            foreach (['logo_path', 'background_path', 'background_render'] as $key) {
+                $this->assertFileExists(public_path($d[$key]));
+            }
+            $this->assertLessThanOrEqual(1600, getimagesize(public_path($d['background_path']))[0]);
+
+            // Previews: page, receipt printer and the PDF renderer; unsaved changes show.
+            $preview = route('admin.events.tickets.design.preview', $slug);
+            $this->actingAs($admin)->get($preview . '?template=minimal&title=Preview+heading')->assertOk()->assertSee('etk-minimal', false)->assertSee('Preview heading');
+            $this->actingAs($admin)->get($preview . '?medium=thermal')->assertOk()->assertSee('Ticket No.');
+            $this->assertStringStartsWith('%PDF', $this->actingAs($admin)->get($preview . '?medium=pdf')->getContent());
+
+            // Real tickets: number and QR on the buyer's page, the PDF and both print formats.
+            $order = $this->paidOrder([$this->adult->id => 1]);
+            $number = $order->passes->first()->pass_number;
+            $this->get(route('event-tickets.view', ['reference' => $order->reference, 'token' => $order->access_token]))
+                ->assertOk()->assertSee('etk-banner', false)->assertSee($number)->assertSee('Temple Renovation Fundraiser')->assertSee('Doors open 5:30 PM');
+            $pdfHtml = view('event-tickets.pdf', \App\Mail\EventTicketsMail::viewData($order->fresh()))->render();
+            $this->assertStringContainsString($number, $pdfHtml);
+            $this->assertStringContainsString('data:image/jpeg;base64', $pdfHtml);
+            $print = route('admin.events.tickets.print', [$slug, $order->id]);
+            $this->actingAs($admin)->get($print)->assertOk()->assertSee('etk-banner', false)->assertSee($number);
+            $this->actingAs($admin)->get($print . '?format=thermal')->assertOk()->assertSee('class="tk"', false)->assertSee($number);
+
+            // Removing the pictures deletes the files.
+            $this->actingAs($admin)->post(route('admin.events.tickets.design', $slug), $form + ['remove_logo' => 1, 'remove_background' => 1])->assertRedirect();
+            $after = EventTicketSetting::forEvent($this->event->fresh())->ticket_design;
+            $this->assertNull($after['logo_path']);
+            $this->assertSame('temple', $after['logo_mode']);
+            $this->assertFileDoesNotExist(public_path($d['background_path']));
+            $as($this->user('Event Coordinator', 'entry'))->post(route('admin.events.tickets.design', $slug), $form)->assertForbidden();
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($dir);
+        }
+    }
+
+    public function test_paper_books_print_in_the_ticket_design(): void
+    {
+        EventTicketService::createBooks($this->event, $this->adult, null, 1, 3, 'Book', null);
+        $book = EventTicketBook::first();
+        $res = $this->actingAs($this->user())->get(route('admin.events.tickets.books.print', [$this->event->slug, $book->id]));
+        $res->assertOk()->assertSee('etk-classic', false);
+        foreach ($book->passes as $pass) {
+            $res->assertSee($pass->pass_number);
+        }
+    }
+
+    public function test_event_portal_has_one_tickets_entry(): void
+    {
+        $html = $this->actingAs($this->user())->get(route('admin.events.portal', $this->event->slug))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, '<span>Event Tickets</span>'));
+        $this->assertStringNotContainsString('Manage Tickets', $html);
     }
 
     public function test_public_page_and_free_checkout(): void

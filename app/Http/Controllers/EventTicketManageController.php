@@ -17,6 +17,7 @@ use App\Models\EventTicketAttendee;
 use App\Models\Setting;
 use App\Services\AuditLogService;
 use App\Services\EventTicketAccess;
+use App\Services\EventTicketDesign;
 use App\Services\EventTicketService;
 use App\Services\EventTicketStripe;
 use App\Services\StripeConfigService;
@@ -164,6 +165,140 @@ class EventTicketManageController extends Controller
         AuditLogService::log('Updated ticket settings for event #' . $event->event_id, null, $event->event_id);
 
         return $this->back($event, 'settings', 'Ticket settings saved.');
+    }
+
+    // ------------------------------------------------------------------ ticket design
+
+    private function designRules(): array
+    {
+        $rules = [
+            'template' => ['required', Rule::in(array_keys(EventTicketDesign::TEMPLATES))],
+            'text_tone' => 'nullable|in:auto,light,dark',
+            'title' => 'nullable|string|max:120',
+            'subtitle' => 'nullable|string|max:160',
+            'logo_mode' => 'nullable|in:temple,custom,none',
+            'background_dim' => 'nullable|integer|min:0|max:85',
+            'fine_print' => 'nullable|string|max:255',
+            'ticket_note' => 'nullable|string|max:255',
+            'ticket_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'counter_print' => ['nullable', Rule::in(array_keys(EventTicketDesign::PRINT_FORMATS))],
+        ];
+        foreach (array_keys(EventTicketDesign::SHOW_FIELDS) as $flag) {
+            $rules[$flag] = 'nullable|boolean';
+        }
+
+        return $rules;
+    }
+
+    /** The design fields from a request, as stored (without pictures). */
+    private function designInput(array $v, Request $request): array
+    {
+        $out = [];
+        foreach (['template', 'text_tone', 'title', 'subtitle', 'logo_mode', 'fine_print', 'counter_print'] as $key) {
+            if (array_key_exists($key, $v)) {
+                $out[$key] = $v[$key] ?? '';
+            }
+        }
+        if (array_key_exists('background_dim', $v)) {
+            $out['background_dim'] = (int) $v['background_dim'];
+        }
+        foreach (array_keys(EventTicketDesign::SHOW_FIELDS) as $flag) {
+            if ($request->has($flag)) {
+                $out[$flag] = $request->boolean($flag);
+            }
+        }
+
+        return $out;
+    }
+
+    public function saveDesign(Request $request, $event)
+    {
+        $event = self::resolveEvent($event);
+        $this->gate($event, 'manage');
+        $v = $request->validate($this->designRules() + [
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,gif,webp|max:4096',
+            'background' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:8192',
+            'remove_logo' => 'nullable|boolean',
+            'remove_background' => 'nullable|boolean',
+        ]);
+        $settings = EventTicketSetting::forEvent($event);
+        $old = is_array($settings->ticket_design) ? $settings->ticket_design : [];
+        $design = array_merge(EventTicketDesign::defaults(), $old, $this->designInput($v, $request));
+        $accent = $v['ticket_color'] ?? $settings->ticket_color ?? '#6B0F1A';
+
+        if ($request->boolean('remove_logo')) {
+            EventTicketDesign::deleteFile($event, $design['logo_path']);
+            $design['logo_path'] = null;
+        }
+        if ($request->hasFile('logo')) {
+            EventTicketDesign::deleteFile($event, $design['logo_path']);
+            $design['logo_path'] = EventTicketDesign::saveLogo($event, $request->file('logo'));
+            $design['logo_mode'] = 'custom';
+        }
+        if ($design['logo_mode'] === 'custom' && !$design['logo_path']) {
+            $design['logo_mode'] = 'temple';
+        }
+
+        $redraw = false;
+        if ($request->boolean('remove_background')) {
+            EventTicketDesign::deleteFile($event, $design['background_path']);
+            EventTicketDesign::deleteFile($event, $design['background_render']);
+            $design['background_path'] = $design['background_render'] = null;
+        }
+        if ($request->hasFile('background')) {
+            EventTicketDesign::deleteFile($event, $design['background_path']);
+            $design['background_path'] = EventTicketDesign::saveBackground($event, $request->file('background'));
+            $redraw = true;
+        }
+        if ($design['background_path']) {
+            $redraw = $redraw || !$design['background_render'] || !is_file(public_path($design['background_render']))
+                || (int) ($old['background_dim'] ?? -1) !== (int) $design['background_dim']
+                || strcasecmp((string) $settings->ticket_color, (string) $accent) !== 0;
+            if ($redraw) {
+                EventTicketDesign::deleteFile($event, $design['background_render']);
+                $design['background_render'] = EventTicketDesign::renderBackground($event, $design['background_path'], $accent, (int) $design['background_dim']);
+            }
+        }
+
+        EventTicketSetting::updateOrCreate(['event_id' => $event->event_id], [
+            'ticket_design' => $design,
+            'ticket_color' => $v['ticket_color'] ?? $settings->ticket_color,
+            'ticket_note' => array_key_exists('ticket_note', $v) ? $v['ticket_note'] : $settings->ticket_note,
+        ]);
+        AuditLogService::log('Updated the ticket design for event #' . $event->event_id, null, $event->event_id);
+
+        return $this->back($event, 'design', 'Ticket design saved.');
+    }
+
+    /** A sample ticket in the design being edited (unsaved changes come in the query). */
+    public function previewDesign(Request $request, $event)
+    {
+        $event = self::resolveEvent($event);
+        $this->gate($event, 'manage');
+        $settings = EventTicketSetting::forEvent($event);
+        $v = validator($request->query(), array_map(fn ($r) => is_array($r) ? array_map(fn ($x) => $x === 'required' ? 'nullable' : $x, $r) : str_replace('required', 'nullable', $r), $this->designRules()))->valid();
+        $overrides = $this->designInput($v, $request);
+        if (isset($v['ticket_color'])) {
+            $overrides['accent'] = $v['ticket_color'];
+        }
+        if (array_key_exists('ticket_note', $v)) {
+            $overrides['note'] = (string) $v['ticket_note'];
+        }
+        $design = EventTicketDesign::for($settings, $event, $overrides);
+        if ($design['background_path'] && ($bg = EventTicketDesign::previewBackground($design))) {
+            $design = EventTicketDesign::for($settings, $event, $overrides + ['background_src' => $bg]);
+        }
+        $temple = Setting::templeBranding();
+        $ticket = EventTicketDesign::sampleTicket($event, $settings);
+        $medium = in_array($request->query('medium'), ['screen', 'thermal', 'pdf'], true) ? $request->query('medium') : 'screen';
+
+        if ($medium === 'pdf') {
+            return \Barryvdh\DomPDF\Facade\Pdf::loadView('event-tickets.design-preview-pdf', [
+                'event' => $event, 'temple' => $temple, 'design' => $design, 'tickets' => [$ticket, array_merge($ticket, ['number' => $settings->prefix() . '-00043', 'name' => 'Second guest'])],
+            ])->setPaper('a4', 'portrait')->stream('ticket-design-sample.pdf');
+        }
+
+        return view('event-tickets.design-preview', compact('event', 'temple', 'design', 'ticket', 'medium'));
     }
 
     // ------------------------------------------------------------------ ticket types

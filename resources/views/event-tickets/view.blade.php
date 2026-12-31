@@ -3,6 +3,8 @@
     $sym = $currency === 'AUD' ? '$' : $currency . ' ';
     $when = $order->session ? $order->session->displayName()
         : (!$event->date_tbc && $event->event_date ? date('l j F Y', strtotime($event->event_date)) . ($event->start_time ? ' · ' . date('g:i A', strtotime($event->start_time)) : '') : null);
+    $design = \App\Services\EventTicketDesign::for($settings, $event);
+    $logo = \App\Services\EventTicketDesign::logoSrc($design, $temple);
 @endphp
 <!doctype html>
 <html lang="en">
@@ -10,16 +12,9 @@
     @include('event-tickets.partials.public-head')
     <title>Booking {{ $order->reference }} · {{ $event->event_name }}</title>
     <style>
-        .tk { border:2px solid var(--primary); border-radius:14px; overflow:hidden; background:#fff; margin-bottom:1rem; }
-        .tk-head { background:var(--primary); color:#fff; padding:.7rem 1rem; display:flex; justify-content:space-between; gap:.5rem; font-weight:700; }
-        .tk-body { display:flex; gap:1rem; padding:1rem; align-items:center; flex-wrap:wrap; }
-        .tk-body img { width:170px; height:170px; }
-        .tk-lbl { font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
-        .tk-val { font-weight:700; margin-bottom:.4rem; }
-        .mono { font-family:ui-monospace,Menlo,Consolas,monospace; }
-        .tk.checked { opacity:.6; }
-        @media print { .no-print { display:none !important; } body { background:#fff; } .tk { page-break-inside:avoid; } }
+        @media print { .no-print { display:none !important; } body { background:#fff; --etk-page:#fff; } }
     </style>
+    @include('event-tickets.partials.ticket-card-styles', ['d' => $design, 'medium' => 'screen'])
 </head>
 <body>
 <div class="hero no-print">
@@ -46,23 +41,8 @@
             <button class="btn-ghost" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
         </div>
         <p class="small-muted no-print">Each person has their own QR code. Show it at the door on your phone or printed.</p>
-        @foreach($order->passes->where('status', 'valid') as $pass)
-            @foreach($pass->attendees as $a)
-            <div class="tk {{ $a->checked_in_at ? 'checked' : '' }}">
-                <div class="tk-head"><span>{{ $pass->type->name ?? 'Ticket' }}@if($pass->seats > 1) · {{ $a->seat_label ?: 'Seat ' . $a->seat_no }}@endif</span><span class="mono">{{ $pass->pass_number }}</span></div>
-                <div class="tk-body">
-                    <img src="{{ \App\Services\EventTicketQr::dataUri($a->token, 6) }}" alt="QR code">
-                    <div>
-                        <div class="tk-lbl">Name</div><div class="tk-val">{{ $a->attendee_name ?: ($order->customer_name ?: 'Guest') }}</div>
-                        @if($pass->seats > 1)<div class="tk-lbl">Person</div><div class="tk-val">{{ $a->seat_no }} of {{ $pass->seats }}</div>@endif
-                        @if($pass->seats === 0)<div class="tk-lbl">Add-on</div><div class="tk-val">Not an entry ticket — show this QR to collect</div>@endif
-                        <div class="tk-lbl">Booking</div><div class="tk-val mono">{{ $order->reference }}</div>
-                        @if($a->checked_in_at)<div class="tk-val" style="color:#166534;"><i class="bi bi-check-circle-fill"></i> Checked in {{ $a->checked_in_at->format('g:i A') }}</div>@endif
-                        @if($settings->ticket_note)<div class="small-muted">{{ $settings->ticket_note }}</div>@endif
-                    </div>
-                </div>
-            </div>
-            @endforeach
+        @foreach(\App\Services\EventTicketDesign::ticketsForOrder($order) as $t)
+            @include('event-tickets.partials.ticket-card', ['d' => $design, 't' => $t, 'logo' => $logo, 'medium' => 'screen'])
         @endforeach
     @endif
 

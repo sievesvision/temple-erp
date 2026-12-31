@@ -6,20 +6,15 @@
     $title = 'Booking ' . $order->reference;
     $bookingAnswers = ($order->answers ?? [])['booking'] ?? [];
 @endphp
-<!doctype html>
-<html lang="en">
-<head>
-    @include('event-tickets.partials.admin-head')
-    <title>{{ $order->reference }} · Tickets</title>
-</head>
-<body>
-@include('partials.test-banner')
-@include('event-tickets.partials.admin-top')
-<div class="container-xxl py-3">
-    <a href="{{ route('admin.events.tickets', $evKey) }}?tab=orders" class="small"><i class="bi bi-arrow-left"></i> All bookings</a>
-    @if(session('success'))<div class="alert alert-success mt-2">{{ session('success') }}</div>@endif
-    @if(session('error'))<div class="alert alert-danger mt-2">{{ session('error') }}</div>@endif
-    @if($errors->any())<div class="alert alert-danger mt-2">{{ $errors->first() }}</div>@endif
+@extends('event-tickets.layouts.pos', ['posActive' => 'orders', 'posView' => 'manage'])
+@section('title', $order->reference)
+
+@section('content')
+<div class="tk-page">
+    <a href="{{ route('admin.events.tickets', $evKey) }}?tab=orders" class="btn btn-sm btn-outline-secondary mb-2"><i class="bi bi-arrow-left"></i> All bookings</a>
+    @if(session('success'))<div class="tk-alert ok mt-2">{{ session('success') }}</div>@endif
+    @if(session('error'))<div class="tk-alert err mt-2">{{ session('error') }}</div>@endif
+    @if($errors->any())<div class="tk-alert err mt-2">{{ $errors->first() }}</div>@endif
 
     <div class="row g-3 mt-1">
         <div class="col-lg-8">
@@ -128,6 +123,4 @@
         </div>
     </div>
 </div>
-<script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
-</body>
-</html>
+@endsection

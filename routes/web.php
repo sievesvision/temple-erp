@@ -622,6 +622,8 @@ Route::middleware(['auth', 'role:Admin,Committee,Event Coordinator'])->prefix('/
     $c = \App\Http\Controllers\EventTicketCounterController::class;
     Route::get('/', [$m, 'show'])->name('admin.events.tickets');
     Route::post('/settings', [$m, 'saveSettings'])->name('admin.events.tickets.settings');
+    Route::post('/design', [$m, 'saveDesign'])->name('admin.events.tickets.design');
+    Route::get('/design/preview', [$m, 'previewDesign'])->name('admin.events.tickets.design.preview');
     Route::post('/types', [$m, 'storeType'])->name('admin.events.tickets.types.store');
     Route::post('/types/{type}', [$m, 'updateType'])->name('admin.events.tickets.types.update');
     Route::post('/types/{type}/delete', [$m, 'deleteType'])->name('admin.events.tickets.types.delete');

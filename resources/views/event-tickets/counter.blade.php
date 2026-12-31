@@ -3,24 +3,12 @@
     $cur = $temple['currency'] ?? 'AUD';
     $sym = $cur === 'AUD' ? '$' : $cur . ' ';
     $hasSessions = $sessions->isNotEmpty();
-    $posTheme = in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon';
-    $initials = collect(preg_split('/\s+/', trim(auth()->user()->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
 @endphp
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Tickets · {{ $event->event_name }} · SievesPOS v{{ config('sievespos.version') }}</title>
-    <link rel="icon" type="image/gif" href="{{ $temple['logo'] ?? '' }}">
-    <link href="{{ asset('vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    {{-- Same look as the event's donation counter, in the event's POS theme. --}}
-    @include('admin.partials.event-pos-styles')
+@extends('event-tickets.layouts.pos', ['posActive' => $view, 'posView' => $view, 'posLocalViews' => true])
+@section('title', 'Tickets')
+
+@push('styles')
     <style>
-        /* Ticket keys: big touch buttons in the counter's own colours. */
         .tk-sessions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
         .tk-session { border: 1.5px solid var(--border); background: var(--white); border-radius: 10px; padding: 10px 16px; font-weight: 600; color: var(--text-primary); }
         .tk-session small { color: var(--text-secondary); font-weight: 500; margin-left: 4px; }
@@ -52,107 +40,40 @@
         .tk-closed { margin: 0 0 14px; padding: 12px 16px; border-radius: 10px; background: var(--banner-bg); border: 1px solid var(--banner-border); color: var(--banner-text); font-weight: 600; }
         .tk-terminal { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.88rem; color: var(--text-secondary); }
         .tk-terminal select { width: auto; flex: 1; }
-        .pos-rail-btn span { white-space: nowrap; }
-        .tk-recent-view { display: none; }
-        body[data-pos-view="recent"] .tk-recent-view { display: block; }
-        body[data-pos-view="recent"] #posEntryView { display: none; }
+        .tk-recent-view, .tk-checkin-view { display: none; }
+        body[data-pos-view="recent"] .tk-recent-view, body[data-pos-view="checkin"] .tk-checkin-view { display: block; }
+        body[data-pos-view="recent"] #posEntryView, body[data-pos-view="checkin"] #posEntryView { display: none; }
         .tk-recent-table { width: 100%; border-collapse: collapse; }
         .tk-recent-table td, .tk-recent-table th { padding: 10px 12px; border-bottom: 1px solid var(--shade); vertical-align: middle; }
         .tk-recent-table th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
         .tk-pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 0.78rem; font-weight: 700; background: var(--shade); }
         .tk-pill.Paid { background: #DCFCE7; color: #166534; }
         .tk-pill.Cancelled, .tk-pill.Refunded { background: #FEE2E2; color: #991B1B; }
-        .toast-x { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 18px; border-radius: 10px; z-index: 2000; display: none; font-weight: 600; max-width: 90vw; }
-        .toast-x.err { background: #b91c1c; }
+
+        /* Check-in */
+        .ci-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+        @media (max-width: 899px) { .ci-grid { grid-template-columns: 1fr; } }
+        .ci-cam { position: relative; background: #0F172A; border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; }
+        .ci-cam video { width: 100%; height: 100%; object-fit: cover; }
+        .ci-cam .frame { position: absolute; inset: 18%; border: 3px solid rgba(255,255,255,.85); border-radius: 14px; pointer-events: none; }
+        .ci-cam .hint { color: #CBD5E1; position: absolute; text-align: center; padding: 20px; }
+        .ci-code { display: flex; gap: 8px; margin-top: 12px; }
+        .ci-code input { flex: 1; min-width: 0; height: 52px; font-size: 1.05rem; border: 1.5px solid var(--border); border-radius: 10px; padding: 0 14px; background: var(--white); }
+        .ci-code input:focus { outline: none; border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .12); }
+        .ci-btn { height: 52px; padding: 0 18px; border-radius: 10px; border: 0; background: var(--maroon); color: #fff; font-weight: 700; }
+        .ci-btn.alt { background: var(--white); color: var(--text-primary); border: 1.5px solid var(--border); }
+        .ci-result { border-radius: 14px; padding: 20px; color: #fff; min-height: 220px; }
+        .ci-result.r-ok { background: #15803D; } .ci-result.r-warn { background: #B45309; } .ci-result.r-bad { background: #B91C1C; } .ci-result.r-idle { background: var(--maroon-dark); }
+        .ci-result.r-list { background: var(--white); color: var(--text-primary); border: 1px solid var(--border); }
+        .ci-result .big { font-size: 1.7rem; font-weight: 800; line-height: 1.2; }
+        .ci-result .sub { font-size: 1rem; opacity: .95; margin-top: 4px; }
+        .ci-seat { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--shade); }
+        .ci-seat .nm { flex: 1; } .ci-seat .nm small { display: block; color: var(--text-secondary); }
+        .ci-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
     </style>
-</head>
-<body class="pos-theme-{{ $posTheme }}" data-pos-view="entry">
-    @include('partials.test-banner')
-    <nav class="pos-nav" aria-label="Counter">
-        <div class="pos-brand">
-            <img src="{{ $temple['admin_logo_icon'] ?? $temple['logo'] ?? '' }}" alt="" class="pos-brand-logo">
-            <div class="pos-brand-text">
-                <h1>{{ $event->event_name }}</h1>
-                <span class="pos-brand-sub">{{ $temple['name'] ?? 'Temple' }}</span>
-            </div>
-        </div>
-        <span class="pos-nav-rule" aria-hidden="true"></span>
-        <div class="pos-nav-tools">
-            <div class="dropdown">
-                <button class="pos-nav-tool pos-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
-                    <span class="pos-avatar" aria-hidden="true">{{ $initials }}</span>
-                    <span class="pos-user-text">
-                        <span class="pos-user-name">{{ auth()->user()->name }}</span>
-                        @if(auth()->user()->role)<span class="pos-user-role">{{ auth()->user()->role }}</span>@endif
-                    </span>
-                    <i class="bi bi-chevron-down pos-user-caret" aria-hidden="true"></i>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    <li><h6 class="dropdown-header">{{ auth()->user()->name }}</h6></li>
-                    <li id="posAppSettingsItem" hidden><a class="dropdown-item" href="#" id="posAppSettingsLink"><i class="bi bi-tablet"></i>App settings</a></li>
-                    <li><a class="dropdown-item" href="#" onclick="event.preventDefault(); window.location.reload();"><i class="bi bi-arrow-clockwise"></i>Reload page</a></li>
-                    @if($canUseDonationPos)
-                    <li><a class="dropdown-item" href="{{ route('admin.events.pos', $event->event_id) }}"><i class="bi bi-heart"></i>Donation counter</a></li>
-                    @endif
-                    @if($canCheckIn)
-                    <li><a class="dropdown-item" href="{{ route('admin.events.tickets.checkin', $evKey) }}"><i class="bi bi-qr-code-scan"></i>Ticket check-in</a></li>
-                    @endif
-                    @if($canReturnToConsole)
-                    @if($canManage || $canCoordinate)
-                    <li><a class="dropdown-item" href="{{ route('admin.events.tickets', $evKey) }}"><i class="bi bi-ticket-perforated"></i>Manage tickets</a></li>
-                    @endif
-                    <li><a class="dropdown-item" href="{{ route('admin.events.portal', $evKey) }}"><i class="bi bi-speedometer2"></i>Event portal</a></li>
-                    @endif
-                    @if($canManagePosPin)
-                    <li><a class="dropdown-item" href="{{ route('pos.pin.edit') }}"><i class="bi bi-grid-3x3-gap-fill"></i>Manage POS PIN</a></li>
-                    @endif
-                    <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item" href="{{ route('logout', ['from' => 'pos']) }}"><i class="bi bi-box-arrow-right"></i>Logout</a></li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+@endpush
 
-    <div class="pos-shell">
-    <nav class="pos-rail" role="tablist" aria-label="Counter views">
-        <div class="pos-rail-logo" aria-hidden="true"><img src="{{ $temple['admin_logo_icon'] ?? $temple['logo'] ?? '' }}" alt=""></div>
-        <button type="button" class="pos-rail-btn active" role="tab" aria-selected="true" data-view="entry" title="Sell tickets"><i class="bi bi-ticket-perforated"></i><span>Sell</span></button>
-        <button type="button" class="pos-rail-btn" role="tab" aria-selected="false" data-view="recent" title="My recent sales"><i class="bi bi-receipt"></i><span>Recent</span></button>
-        @if($canCheckIn)
-        <a class="pos-rail-btn" href="{{ route('admin.events.tickets.checkin', $evKey) }}" title="Ticket check-in"><i class="bi bi-qr-code-scan"></i><span>Check-in</span></a>
-        @endif
-        <div class="pos-rail-tools">
-            @if($canUseDonationPos)
-            <a class="pos-rail-btn" href="{{ route('admin.events.pos', $event->event_id) }}" title="Donation counter"><i class="bi bi-heart"></i><span>Donation</span></a>
-            @endif
-            <button type="button" class="pos-rail-collapse" id="posRailToggle" aria-pressed="false" title="Collapse sidebar"><i class="bi bi-chevron-double-left"></i><span>Collapse</span></button>
-        </div>
-    </nav>
-    <script>
-        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { document.body.classList.add('pos-touch'); }
-        (function () {
-            var item = document.getElementById('posAppSettingsItem'), link = document.getElementById('posAppSettingsLink');
-            if (item && link && window.SsvkNative && typeof window.SsvkNative.openSettings === 'function') {
-                item.hidden = false;
-                link.addEventListener('click', function (e) { e.preventDefault(); window.SsvkNative.openSettings(); });
-            }
-        })();
-        (function () {
-            var KEY = 'posRailCollapsed', btn = document.getElementById('posRailToggle');
-            function apply(on) { document.body.classList.toggle('pos-rail-collapsed', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.title = on ? 'Expand sidebar' : 'Collapse sidebar'; }
-            var saved = false; try { saved = localStorage.getItem(KEY) === '1'; } catch (e) {}
-            apply(saved);
-            btn.addEventListener('click', function () { var on = !document.body.classList.contains('pos-rail-collapsed'); apply(on); try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {} });
-        })();
-        document.querySelectorAll('.pos-rail-btn[data-view]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                document.body.dataset.posView = b.dataset.view;
-                document.querySelectorAll('.pos-rail-btn[data-view]').forEach(function (x) { var on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
-            });
-        });
-    </script>
-
-    <div class="pos-main">
+@section('content')
         <div id="posEntryView">
         <div class="pos-grid">
             <div class="pos-col-left">
@@ -161,7 +82,9 @@
                     <button type="button" class="pos-page-clear" id="clearBtn" title="Clear"><i class="bi bi-arrow-counterclockwise"></i><span>Clear</span></button>
                 </div>
                 @if(session('error'))<div class="tk-closed">{{ session('error') }}</div>@endif
-                @if(!$selling)
+                @if(!$settings->exists || !$settings->enabled)
+                    <div class="tk-closed"><i class="bi bi-lock me-1"></i>Tickets are switched off for this event. Set up your ticket types and design, then switch tickets on in Settings.@if($canManage) <a href="{{ route('admin.events.tickets', $evKey) }}?tab=settings">Open settings</a>@endif</div>
+                @elseif(!$selling)
                     <div class="tk-closed"><i class="bi bi-lock me-1"></i>Counter ticket sales are closed for this event (switched off or outside the sales dates).@if($canManage) <a href="{{ route('admin.events.tickets', $evKey) }}?tab=settings">Settings</a>@endif</div>
                 @endif
                 <div class="pos-card pos-entry-card">
@@ -265,28 +188,40 @@
                 @endif
             </div>
         </div>
-    </div>
-    </div>
 
-    <footer class="pos-footer-bar">
-        <div class="pos-footer">
-            <div class="pos-footer-powered">
-                <div class="pos-footer-powered-top">
-                    <span class="version">Powered by</span>
-                    <img src="{{ asset('images/SievesPos_simple_logo.png') }}" alt="SievesPOS">
-                    <strong>v{{ config('sievespos.version') }}</strong>
+        <div class="tk-checkin-view">
+            <div class="tk-head">
+                <div><h2>Check-in</h2><div class="tk-head-sub">Scan a QR code, or type a ticket number, booking reference or name.</div></div>
+                <div class="d-flex gap-2 flex-wrap align-items-center">
+                    @if($hasSessions)
+                    <select class="form-select" id="ciSession" style="width:auto;"><option value="">Any session</option>@foreach($sessions as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach</select>
+                    @endif
+                    <a class="btn btn-outline-secondary" target="_blank" href="{{ route('admin.events.tickets.doorList', $evKey) }}"><i class="bi bi-printer"></i> Door list</a>
                 </div>
-                <div class="pos-footer-powered-sub">sievesvision.com</div>
             </div>
-            <div class="pos-footer-right"><div class="pos-footer-date" id="posFooterDate"></div><div class="pos-footer-time" id="posFooterTime"></div></div>
+            <div class="ci-stats">
+                <div class="kpi"><div class="l">Checked in</div><div class="v" id="ciIn">—</div><div class="bar"><span id="ciBar" style="width:0%;background:#16a34a;"></span></div></div>
+                <div class="kpi"><div class="l">Tickets sold (people)</div><div class="v" id="ciSold">—</div></div>
+            </div>
+            <div class="ci-grid">
+                <div class="pos-card" style="padding:16px;">
+                    <div class="ci-cam"><div class="hint" id="ciHint"><i class="bi bi-camera" style="font-size:2rem;"></i><br>Tap "Start camera" to scan QR codes</div><video id="ciVideo" playsinline muted hidden></video><div class="frame" id="ciFrame" hidden></div></div>
+                    <button type="button" class="ci-btn w-100 mt-2" id="ciCamBtn"><i class="bi bi-camera-video"></i> Start camera</button>
+                    <form id="ciForm" class="ci-code" autocomplete="off">
+                        <input id="ciCode" placeholder="Ticket number, booking, name or scan…">
+                        <button class="ci-btn alt">Find</button>
+                    </form>
+                    <div class="help mt-2">A USB or Bluetooth barcode scanner works too: scan into this box. A person's QR code checks them in straight away. A paper-book ticket or booking reference shows everyone on it.</div>
+                </div>
+                <div><div class="ci-result r-idle" id="ciResult"><div class="big">Ready</div><div class="sub">Scan a ticket or type a number.</div></div></div>
+            </div>
         </div>
-    </footer>
+@endsection
 
-<div class="toast-x" id="toast"></div>
+@push('scripts')
 @include('event-tickets.partials.eft-modal', ['withStyles' => false])
-
-<script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ asset('js/sci-action-framework.js') }}?v={{ @filemtime(public_path('js/sci-action-framework.js')) }}"></script>
+<script src="{{ asset('vendor/jsqr/jsQR.js') }}"></script>
 <script>
 (function () {
     const OFFERS = @json($offers);
@@ -306,13 +241,6 @@
     const SELLING = @json($selling);
     const PALETTE = ['#6B0F1A', '#1D4ED8', '#047857', '#B45309', '#7C3AED', '#BE185D', '#0E7490', '#4D7C0F'];
     const payLabel = document.getElementById('payLabel');
-    (function clock() {
-        const d = new Date();
-        const de = document.getElementById('posFooterDate'), te = document.getElementById('posFooterTime');
-        if (de) { de.textContent = d.toLocaleDateString('en-AU', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).replace(/,(?= \d{4})/, ''); }
-        if (te) { te.textContent = d.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false }); }
-        setTimeout(clock, 15000);
-    })();
 
     let session = HAS_SESSIONS ? null : '0';
     let cart = {};
@@ -320,9 +248,7 @@
     let lastQuote = null;
     const money = function (v) { return SYM + Number(v).toFixed(2); };
     const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); };
-    const toastEl = document.getElementById('toast');
-    let toastTimer;
-    function toast(msg, err) { toastEl.textContent = msg; toastEl.className = 'toast-x' + (err ? ' err' : ''); toastEl.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.style.display = 'none'; }, 3200); }
+    function toast(msg, err) { window.tkToast(msg, err); }
     function offer() { return session === null ? [] : (OFFERS[session] || []); }
     function find(id) { return offer().find(function (t) { return String(t.id) === String(id); }); }
 
@@ -547,5 +473,5 @@
     changed();
 })();
 </script>
-</body>
-</html>
+@include('event-tickets.partials.checkin-script')
+@endpush

@@ -2,7 +2,10 @@
     $sym = ($temple['currency'] ?? 'AUD') === 'AUD' ? '$' : ($temple['currency'] ?? '') . ' ';
     $when = $book->session ? $book->session->displayName()
         : (!$event->date_tbc && $event->event_date ? date('D j M Y', strtotime($event->event_date)) . ($event->start_time ? ', ' . date('g:i A', strtotime($event->start_time)) : '') : '');
-    $color = $settings->ticket_color ?: ($event->theme_primary_color ?: '#6B0F1A');
+    $design = \App\Services\EventTicketDesign::for($settings, $event);
+    $logo = \App\Services\EventTicketDesign::logoSrc($design, $temple);
+    $color = $design['accent'];
+    $tickets = collect(\App\Services\EventTicketDesign::ticketsForBook($book))->keyBy('number');
 @endphp
 <!doctype html>
 <html lang="en">
@@ -17,17 +20,19 @@
     .cover { border: 2px solid {{ $color }}; border-radius: 8px; padding: 10mm; margin: 6mm 0; page-break-after: always; }
     .cover h1 { margin: 0 0 4mm; color: {{ $color }}; }
     .cover td { padding: 2mm 4mm 2mm 0; }
-    .row { display: flex; border: 1.5px solid {{ $color }}; border-radius: 6px; margin-bottom: 4mm; page-break-inside: avoid; height: 48mm; }
-    .stub { width: 50mm; border-right: 2px dashed #999; padding: 3mm; font-size: 10px; }
+    .row { width: 100%; border-collapse: collapse; margin-bottom: 4mm; page-break-inside: avoid; }
+    .row td { vertical-align: top; }
+    .stub { width: 44mm; border: 1.5px solid #999; border-right: 2px dashed #999; border-radius: 6px 0 0 6px; padding: 3mm; font-size: 10px; }
     .stub .line { border-bottom: 1px solid #bbb; height: 6mm; margin-bottom: 1mm; }
-    .main { flex: 1; display: flex; padding: 3mm 4mm; gap: 4mm; align-items: center; }
-    .main .info { flex: 1; }
-    .ev { font-weight: bold; font-size: 15px; color: {{ $color }}; }
+    .card { padding-left: 2mm; }
+    .card .etk-wrap { max-width: none; margin: 0; }
+    .card .etk-wrap .etk { box-shadow: none; }
     .num { font-family: 'Courier New', monospace; font-weight: bold; font-size: 14px; }
     .sm { font-size: 10px; color: #444; }
-    .main img { width: 38mm; height: 38mm; }
     @media print { .bar { display: none; } }
+    body { --etk-page: #fff; }
 </style>
+@include('event-tickets.partials.ticket-card-styles', ['d' => $design, 'medium' => 'screen'])
 </head>
 <body>
 <div class="bar"><button onclick="window.print()">Print this book</button></div>
@@ -43,29 +48,18 @@
     <p class="sm">Write the buyer's name on each stub. Bring this book back with the cash and any unsold tickets. Unsold tickets are cancelled when the book is returned.</p>
 </div>
 @foreach($book->passes as $pass)
-<div class="row">
-    <div class="stub">
+<table class="row"><tr>
+    <td class="stub">
         <div class="num">{{ $pass->pass_number }}</div>
         <div class="sm">{{ $book->type->name ?? '' }} · {{ $sym }}{{ number_format($book->type->price ?? 0, 2) }}</div>
         <div class="sm" style="margin-top:2mm;">Name</div><div class="line"></div>
         <div class="sm">Phone</div><div class="line"></div>
         <div class="sm">Paid ☐ Cash ☐ Other</div>
-    </div>
-    <div class="main">
-        <div class="info">
-            <div class="sm">{{ $temple['name'] ?? '' }}</div>
-            <div class="ev">{{ $event->event_name }}</div>
-            @if($when)<div class="sm">{{ $when }}</div>@endif
-            @if($event->location)<div class="sm">{{ $event->location }}</div>@endif
-            <div style="margin-top:2mm;font-weight:bold;">{{ $book->type->name ?? 'Ticket' }}@if($pass->seats > 1) — admits {{ $pass->seats }}@endif</div>
-            <div>{{ $sym }}{{ number_format($book->type->price ?? 0, 2) }}</div>
-            <div class="num" style="margin-top:2mm;">{{ $pass->pass_number }}</div>
-            @if($settings->ticket_note)<div class="sm">{{ $settings->ticket_note }}</div>@endif
-            <div class="sm">Present this ticket at the door. Not a tax receipt.</div>
-        </div>
-        <img src="{{ \App\Services\EventTicketQr::dataUri($pass->token, 5) }}" alt="">
-    </div>
-</div>
+    </td>
+    <td class="card">
+        @include('event-tickets.partials.ticket-card', ['d' => $design, 't' => $tickets[$pass->pass_number], 'logo' => $logo, 'medium' => 'screen'])
+    </td>
+</tr></table>
 @endforeach
 </body>
 </html>

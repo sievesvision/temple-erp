@@ -17,7 +17,7 @@ class EventTicketSetting extends Model
         'capacity', 'sold_out_action', 'max_per_order', 'hold_minutes', 'fee_mode', 'fee_percent',
         'fee_fixed', 'fee_label', 'attendee_names', 'require_mobile', 'donation_addon',
         'donation_addon_label', 'donation_link', 'stripe_account', 'refund_policy', 'terms', 'confirmation_message', 'ticket_note',
-        'ticket_color', 'counter_payment_methods', 'seating_mode', 'reference_prefix',
+        'ticket_color', 'ticket_design', 'counter_payment_methods', 'seating_mode', 'reference_prefix',
     ];
 
     protected $casts = [
@@ -34,6 +34,7 @@ class EventTicketSetting extends Model
         'fee_percent' => 'decimal:2',
         'fee_fixed' => 'decimal:2',
         'counter_payment_methods' => 'array',
+        'ticket_design' => 'array',
     ];
 
     public function event()
