@@ -273,7 +273,7 @@ class EventTicketService
                 : min($eligible, round((float) $promo->discount_value, 2));
         }
 
-        $donation = $settings->donation_addon && $channel !== 'comp' ? max(0.0, round($donation, 2)) : 0.0;
+        $donation = $settings->donation_addon && $event->acceptsDonationsSwitch() && $channel !== 'comp' ? max(0.0, round($donation, 2)) : 0.0;
         $beforeFee = round($subtotal - $discount + $donation, 2);
         $fee = 0.0;
         if ($channel === 'online' && $settings->buyerPaysFee() && $beforeFee > 0) {

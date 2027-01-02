@@ -317,7 +317,7 @@
                     </div>
                 </section>
 
-                @if($settings->donation_addon)
+                @if($settings->donation_addon && $event->acceptsDonationsSwitch())
                 <section class="section">
                     <h2><i class="bi bi-heart-fill me-1" style="color:var(--accent)"></i> {{ $settings->donation_addon_label ?: 'Add a donation (optional)' }}</h2>
                     <div class="sub">A donation is separate from your tickets and gets its own donation receipt.</div>

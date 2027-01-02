@@ -37,6 +37,7 @@ class Event extends Model
         'enabled_payment_methods',
         'show_donation_summary',
         'public_page_mode',
+        'donations_enabled',
         'require_donor_email',
         'require_donor_mobile',
         'coordinator_emails',
@@ -53,11 +54,24 @@ class Event extends Model
     /** The public page shows only the event details (no donation form) — see public_page_mode. */
     public function isDetailsOnly(): bool
     {
-        return $this->public_page_mode === 'details';
+        return $this->public_page_mode === 'details' || !$this->acceptsDonationsSwitch();
+    }
+
+    /** The event's "Donations" switch (Settings > Public Page). Off = no new donations at all. */
+    public function acceptsDonationsSwitch(): bool
+    {
+        return $this->donations_enabled === null || (bool) $this->donations_enabled;
+    }
+
+    /** Tickets are switched on for this event (its ticket settings exist and are enabled). */
+    public function ticketsEnabled(): bool
+    {
+        return \App\Models\EventTicketSetting::where('event_id', $this->event_id)->where('enabled', true)->exists();
     }
 
     protected $casts = [
         'show_donation_summary' => 'boolean',
+        'donations_enabled' => 'boolean',
         'require_donor_email' => 'boolean',
         'require_donor_mobile' => 'boolean',
         'date_tbc' => 'boolean',

@@ -672,6 +672,7 @@
                 <div class="console-body">
                 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
                 @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
+                @unless($event->acceptsDonationsSwitch())<div class="alert alert-warning"><i class="bi bi-slash-circle me-1"></i> Donations are switched off for this event, so new donations can't be recorded here or on the donation counter. Turn them on in Settings &gt; Public Page.</div>@endunless
                 {{-- Testing Mode only (real emails aren't actually sent there) — the same
                      "here's the link directly, since there's no inbox to check" fallback used
                      elsewhere for password setup links. --}}
@@ -2090,6 +2091,28 @@
 
                                     <!-- PUBLIC PAGE -->
                                     <div class="settings-panel" data-panel-content="public-page">
+                                        @php $canSwitchTickets = \App\Services\EventTicketAccess::canManage($event, auth()->user()); @endphp
+                                        <div class="settings-section">
+                                            <h5><i class="bi bi-toggles"></i>Donations and tickets</h5>
+                                            <input type="hidden" name="donations_switch_present" value="1">
+                                            <div class="form-check form-switch mb-2">
+                                                <input type="checkbox" name="donations_enabled" class="form-check-input" id="settingsDonationsEnabled" value="1" {{ $event->acceptsDonationsSwitch() ? 'checked' : '' }}>
+                                                <label class="form-check-label fw-semibold" for="settingsDonationsEnabled">Donations</label>
+                                            </div>
+                                            @if($canSwitchTickets)
+                                            <input type="hidden" name="tickets_switch_present" value="1">
+                                            @endif
+                                            <div class="form-check form-switch mb-2">
+                                                <input type="checkbox" name="tickets_enabled" class="form-check-input" id="settingsTicketsEnabled" value="1" {{ $event->ticketsEnabled() ? 'checked' : '' }} {{ $canSwitchTickets ? '' : 'disabled' }}>
+                                                <label class="form-check-label fw-semibold" for="settingsTicketsEnabled">Tickets</label>
+                                            </div>
+                                            <div class="form-text">
+                                                Donations off: no new donations for this event from the public page, this portal, the donation counter or kiosks (donations already recorded stay as they are).
+                                                The event's public page then opens the ticket page when tickets are on, or shows the event details only.
+                                                Tickets on: the ticket page and ticket counter work; online selling still follows the ticket settings (online sales, sales dates).
+                                                @unless($canSwitchTickets) Only ticket managers can switch tickets. @endunless
+                                            </div>
+                                        </div>
                                         <div class="settings-section">
                                             <h5><i class="bi bi-window"></i>Donor Requirements</h5>
                                             <div class="mb-3">

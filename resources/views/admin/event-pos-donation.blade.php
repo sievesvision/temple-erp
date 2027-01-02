@@ -14,6 +14,9 @@
     @include('admin.partials.event-pos-styles')
 </head>
 <body class="pos-theme-{{ in_array($event->pos_theme, \App\Models\Event::POS_THEMES, true) ? $event->pos_theme : 'maroon' }}" data-pos-view="entry">
+@unless($event->acceptsDonationsSwitch())
+<div style="position:sticky;top:0;z-index:2000;background:#b42318;color:#fff;padding:10px 16px;text-align:center;font-weight:600;">Donations are switched off for {{ $event->event_name }}. New donations can't be taken on this counter.</div>
+@endunless
     @include('partials.test-banner')
     <nav class="pos-nav" aria-label="Counter">
         <div class="pos-brand">

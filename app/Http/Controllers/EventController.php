@@ -22,6 +22,12 @@ class EventController extends Controller
         if (!$event) {
             abort(404);
         }
+        // Donations switched off: the event's page is its ticket page when tickets are on
+        // (that page itself says "opening soon" or "closed" when not selling), otherwise
+        // the details-only page (isDetailsOnly() covers that).
+        if (!$event->acceptsDonationsSwitch() && $event->ticketsEnabled()) {
+            return redirect()->route('event-tickets.show', $event->slug);
+        }
 
         $temple = Setting::templeBranding();
         // This event's own payment-method override (if set) replaces the global Stripe
@@ -217,10 +223,23 @@ class EventController extends Controller
             }
         }
 
+        // Donations / tickets on-off switches: only the portal's Settings form sends them
+        // (each with an always-present hidden companion so "unticked" is seen as off).
+        if ($request->has('donations_switch_present')) {
+            $validated['donations_enabled'] = $request->boolean('donations_enabled');
+        }
+
         try {
             $event = Event::findOrFail($id);
             $validated['slug'] = Event::resolveSlug($validated['slug'] ?? null, $validated['event_name'], $validated['event_date'], $event->event_id);
+            $donationsBefore = $event->acceptsDonationsSwitch();
             $event->update($validated);
+            if (array_key_exists('donations_enabled', $validated) && $donationsBefore !== (bool) $validated['donations_enabled']) {
+                \App\Services\AuditLogService::log('Donations ' . ($validated['donations_enabled'] ? 'switched on' : 'switched off') . ' for event #' . $event->event_id, null, $event->event_id);
+            }
+            if ($request->has('tickets_switch_present')) {
+                $this->saveTicketsSwitch($event, $request->boolean('tickets_enabled'));
+            }
             $this->saveDonationOptions($event, $request);
             $this->saveContacts($event, $request);
             $this->saveGalleryImages($event, $request);
@@ -228,6 +247,21 @@ class EventController extends Controller
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Failed to update event: ' . $e->getMessage())->withInput();
         }
+    }
+
+    /** Turns the event's ticketing on or off from the portal Settings (ticket managers only). */
+    private function saveTicketsSwitch(Event $event, bool $on): void
+    {
+        if (!\App\Services\EventTicketAccess::canManage($event, Auth::user())) {
+            return;
+        }
+        $settings = \App\Models\EventTicketSetting::forEvent($event);
+        if ((bool) $settings->enabled === $on && ($settings->exists || !$on)) {
+            return;
+        }
+        $settings->enabled = $on;
+        $settings->save();
+        \App\Services\AuditLogService::log('Tickets ' . ($on ? 'switched on' : 'switched off') . ' for event #' . $event->event_id, null, $event->event_id);
     }
 
     /**

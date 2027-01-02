@@ -824,6 +824,25 @@ class DonationController extends Controller
     /**
      * Store a manually recorded Devotee donation.
      */
+    /**
+     * A new donation for an event whose Donations switch is off is refused everywhere (public
+     * page, portal, POS, kiosk, EFT). Returns the refusal, or null when donations are open.
+     * Editing or completing donations that already exist is not affected.
+     */
+    private function donationsOffResponse(Request $request, bool $json = false)
+    {
+        $event = $request->filled('event_id') ? Event::find($request->input('event_id')) : null;
+        if (!$event || $event->acceptsDonationsSwitch()) {
+            return null;
+        }
+        $message = 'Donations are switched off for ' . $event->event_name . '.';
+        if ($json || $request->wantsJson() || $request->expectsJson()) {
+            return response()->json(['success' => false, 'message' => $message], 422);
+        }
+
+        return redirect()->back()->with('error', $message)->withInput();
+    }
+
     public function storeDevoteeDonation(Request $request)
     {
         $user = Auth::user();
@@ -833,6 +852,9 @@ class DonationController extends Controller
                 return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
             }
             return redirect()->back()->with('error', 'Unauthorized access.');
+        }
+        if ($off = $this->donationsOffResponse($request)) {
+            return $off;
         }
 
         $validated = $request->validate([
@@ -987,6 +1009,9 @@ class DonationController extends Controller
             }
         } elseif (!$user || !$this->canRecordDonation($user, $activeRole, $request->input('event_id'))) {
             return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
+        }
+        if ($recordType === 'donation' && !$request->filled('edit_donation_id') && ($off = $this->donationsOffResponse($request, true))) {
+            return $off;
         }
 
         $validated = $request->validate([
@@ -1937,6 +1962,9 @@ class DonationController extends Controller
                 return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
             }
             return redirect()->back()->with('error', 'Unauthorized access.');
+        }
+        if ($off = $this->donationsOffResponse($request)) {
+            return $off;
         }
 
         // Same per-event email/mobile requirement as the public donation form
@@ -2945,6 +2973,10 @@ class DonationController extends Controller
             return redirect()->route('devotee.dashboard')->with('error', 'Devotee profile not found.');
         }
 
+        if ($off = $this->donationsOffResponse($request)) {
+            return $off;
+        }
+
         $validated = $request->validate([
             'event_id' => 'nullable|exists:events,event_id',
             'amount' => 'required|numeric|min:1',
@@ -3026,6 +3058,9 @@ class DonationController extends Controller
         // direct POST (stale tab, replay) must not be allowed to record a donation either.
         if ($lockedEvent && $lockedEvent->isClosedForDonations()) {
             return redirect()->back()->with('error', 'This event is now closed and is no longer accepting donations.');
+        }
+        if ($off = $this->donationsOffResponse($request)) {
+            return $off;
         }
 
         // A manual check, not a validate() rule — see AuthController::login()'s own comment:

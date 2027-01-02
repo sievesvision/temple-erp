@@ -41,7 +41,7 @@ class KioskOrderController extends Controller
             // Neither storeGuestDonation() nor startEftCharge() enforce this themselves
             // (confirmed by reading both) — this is the one place a donations-module kiosk's
             // own event-closed state is actually checked, without touching either method.
-            if (!$event || $event->isClosedForDonations()) {
+            if (!$event || $event->isClosedForDonations() || !$event->acceptsDonationsSwitch()) {
                 return response()->json(['module' => 'donations', 'closed' => true, 'temple' => $temple]);
             }
 
