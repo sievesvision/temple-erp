@@ -13,6 +13,10 @@
     <title>Booking {{ $order->reference }} · {{ $event->event_name }}</title>
     <style>
         @media print { .no-print { display:none !important; } body { background:#fff; --etk-page:#fff; } }
+        .btn-wallet { display:inline-flex; align-items:center; gap:8px; background:#000; color:#fff; border-radius:10px; padding:5px 14px; text-decoration:none; font-weight:700; line-height:1.1; }
+        .btn-wallet:hover { color:#fff; background:#222; }
+        .btn-wallet i { font-size:1.3rem; }
+        .btn-wallet small { display:block; font-size:.68rem; font-weight:500; opacity:.85; }
     </style>
     @include('event-tickets.partials.ticket-card-styles', ['d' => $design, 'medium' => 'screen'])
 </head>
@@ -27,6 +31,7 @@
 </div>
 <div class="container py-4" style="max-width:860px;">
     @if(session('success'))<div class="notice n-ok no-print"><i class="bi bi-check-circle-fill me-1"></i> {{ session('success') }}</div>@endif
+    @if(session('error'))<div class="notice n-err no-print"><i class="bi bi-exclamation-circle-fill me-1"></i> {{ session('error') }}</div>@endif
     @if($order->status === 'Held')
         <div class="notice n-info"><i class="bi bi-hourglass-split me-1"></i> We are waiting for your payment to be confirmed. Refresh this page in a minute. If you closed the payment page, <a href="{{ route('event-tickets.show', $event->slug) }}">start again</a>.</div>
     @elseif(in_array($order->status, ['Expired', 'Cancelled'], true))
@@ -37,8 +42,13 @@
 
     @if($order->status === 'Paid')
         <div class="d-flex gap-2 flex-wrap mb-3 no-print">
+            @php $links = \App\Mail\EventTicketsMail::viewData($order); @endphp
             <a class="btn-main" href="{{ route('event-tickets.pdf', ['reference' => $order->reference, 'token' => $token]) }}"><i class="bi bi-download"></i> Download PDF</a>
+            @if($links['invoiceUrl'])<a class="btn-ghost" href="{{ $links['invoiceUrl'] }}"><i class="bi bi-receipt"></i> {{ $links['invoice']['title'] }}</a>@endif
+            @if($links['calendar'])<a class="btn-ghost" href="{{ $links['calendar']['apple'] }}"><i class="bi bi-calendar-plus"></i> Add to calendar</a>@endif
             <button class="btn-ghost" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+            @if($links['appleWalletUrl'])<a class="btn-wallet" href="{{ $links['appleWalletUrl'] }}"><i class="bi bi-apple"></i> <span><small>Add to</small>Apple Wallet</span></a>@endif
+            @if($links['googleWalletUrl'])<a class="btn-wallet" href="{{ $links['googleWalletUrl'] }}"><i class="bi bi-google"></i> <span><small>Add to</small>Google Wallet</span></a>@endif
         </div>
         <p class="small-muted no-print">Each person has their own QR code. Show it at the door on your phone or printed.</p>
         @foreach(\App\Services\EventTicketDesign::ticketsForOrder($order) as $t)

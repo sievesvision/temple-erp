@@ -538,6 +538,19 @@
                     <div class="col-12"><label class="form-label">Message in the confirmation email</label><textarea class="form-control" name="confirmation_message" rows="3" maxlength="3000" placeholder="Parking, dress code, what to bring…">{{ $settings->confirmation_message }}</textarea></div>
                     <div class="col-md-6"><label class="form-label">Ticket design</label><div><a class="btn btn-outline-secondary btn-sm" href="?tab=design"><i class="bi bi-palette"></i> Open ticket design</a></div><div class="help">Template, colours, logo, background and the note printed on each ticket.</div></div>
                     <div class="col-md-6"><label class="form-label">Booking reference prefix</label><input class="form-control text-uppercase" name="reference_prefix" value="{{ $settings->reference_prefix }}" maxlength="8" placeholder="{{ $settings->prefix() }}"></div>
+                    @php($isSysAdmin = \App\Services\EventTicketAccess::activeRole(auth()->user()) === 'Admin')
+                    @php($gst = \App\Mail\EventTicketsMail::gstRegistered())
+                    <div class="col-md-6">
+                        <label class="form-label">Invoice</label>
+                        <div class="form-check"><input class="form-check-input" type="checkbox" name="gst_registered" value="1" id="sGst" @checked($gst) @disabled(!$isSysAdmin)><label class="form-check-label" for="sGst">Registered for GST (send a tax invoice)</label></div>
+                        <div class="help">Applies to every event. On: a "Tax invoice" showing the GST in the price. Off: an "Invoice" stating no GST is charged.@unless($isSysAdmin) Only a system admin can change this.@endunless</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Wallet passes</label>
+                        <div class="small">Apple Wallet: <strong class="{{ \App\Services\EventTicketWallet::appleReady() ? 'text-success' : 'text-muted' }}">{{ \App\Services\EventTicketWallet::appleReady() ? 'on' : 'not set up' }}</strong></div>
+                        <div class="small">Google Wallet: <strong class="{{ \App\Services\EventTicketWallet::googleReady() ? 'text-success' : 'text-muted' }}">{{ \App\Services\EventTicketWallet::googleReady() ? 'on' : 'not set up' }}</strong></div>
+                        <div class="help">The "Add to wallet" buttons appear in the email and on the buyer's ticket page once the keys are on the server.</div>
+                    </div>
                     <div class="col-12 help">Seating: general entry, limited by seat counts. A seat/table map can be added later without changing existing bookings.</div>
                 </div></div>
             </div>

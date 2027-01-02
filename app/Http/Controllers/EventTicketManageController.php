@@ -164,6 +164,15 @@ class EventTicketManageController extends Controller
         EventTicketSetting::updateOrCreate(['event_id' => $event->event_id], $v);
         AuditLogService::log('Updated ticket settings for event #' . $event->event_id, null, $event->event_id);
 
+        // GST registration is organisation-wide, so only a system admin changes it.
+        if (EventTicketAccess::activeRole(Auth::user()) === 'Admin') {
+            $gst = $request->boolean('gst_registered');
+            if ($gst !== (bool) \App\Models\Setting::get('gst_registered', false)) {
+                \App\Models\Setting::set('gst_registered', $gst ? '1' : '0');
+                AuditLogService::log('Ticket invoices: GST registered ' . ($gst ? 'on' : 'off'), null, $event->event_id);
+            }
+        }
+
         return $this->back($event, 'settings', 'Ticket settings saved.');
     }
 

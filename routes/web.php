@@ -30,6 +30,10 @@ Route::match(['get', 'post'], '/events/{slug}/tickets/find', [\App\Http\Controll
 Route::get('/tickets/stripe/success', [\App\Http\Controllers\EventTicketPublicController::class, 'stripeSuccess'])->name('event-tickets.stripe.success');
 Route::get('/tickets/{reference}/{token}/cancel', [\App\Http\Controllers\EventTicketPublicController::class, 'stripeCancel'])->name('event-tickets.stripe.cancel');
 Route::get('/tickets/{reference}/{token}/pdf', [\App\Http\Controllers\EventTicketPublicController::class, 'pdf'])->name('event-tickets.pdf');
+Route::get('/tickets/{reference}/{token}/invoice', [\App\Http\Controllers\EventTicketPublicController::class, 'invoice'])->name('event-tickets.invoice');
+Route::get('/tickets/{reference}/{token}/calendar.ics', [\App\Http\Controllers\EventTicketPublicController::class, 'calendar'])->name('event-tickets.calendar');
+Route::get('/tickets/{reference}/{token}/wallet/apple', [\App\Http\Controllers\EventTicketPublicController::class, 'appleWallet'])->middleware('throttle:20,1')->name('event-tickets.wallet.apple');
+Route::get('/tickets/{reference}/{token}/wallet/google', [\App\Http\Controllers\EventTicketPublicController::class, 'googleWallet'])->middleware('throttle:20,1')->name('event-tickets.wallet.google');
 Route::get('/tickets/{reference}/{token}', [\App\Http\Controllers\EventTicketPublicController::class, 'view'])->name('event-tickets.view');
 
 Route::get('/qr-{slug}', [\App\Http\Controllers\QrLinkController::class, 'redirect'])->name('qr.redirect')->where('slug', '[A-Za-z0-9-]+');

@@ -101,4 +101,19 @@ return [
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
     ],
 
+    // "Add to Apple Wallet" / "Add to Google Wallet" on event tickets (App\Services\
+    // EventTicketWallet). Each button only shows once its keys are set here. Certificate and
+    // key files live on the server outside git (e.g. storage/app/wallet/), never in the DB.
+    'apple_wallet' => [
+        'pass_type_id' => env('APPLE_WALLET_PASS_TYPE_ID'),        // pass.org.hasq.tickets
+        'team_id' => env('APPLE_WALLET_TEAM_ID'),                  // 10-character Apple team id
+        'certificate' => env('APPLE_WALLET_CERTIFICATE'),          // path to the pass .p12
+        'certificate_password' => env('APPLE_WALLET_CERTIFICATE_PASSWORD', ''),
+        'wwdr' => env('APPLE_WALLET_WWDR'),                        // path to Apple WWDR G4 .pem
+    ],
+    'google_wallet' => [
+        'issuer_id' => env('GOOGLE_WALLET_ISSUER_ID'),
+        'service_account' => env('GOOGLE_WALLET_SERVICE_ACCOUNT'), // path to the service account .json
+    ],
+
 ];

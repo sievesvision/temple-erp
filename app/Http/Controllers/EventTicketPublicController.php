@@ -294,6 +294,66 @@ class EventTicketPublicController extends Controller
         return \App\Mail\EventTicketsMail::pdf($order)->download('Tickets-' . $order->reference . '.pdf');
     }
 
+    /** The booking's invoice (tax invoice when the temple is registered for GST). */
+    public function invoice(string $reference, string $token)
+    {
+        $order = $this->orderFor($reference, $token);
+        if ($order->status !== 'Paid' || (float) $order->total_amount <= 0) {
+            abort(404);
+        }
+
+        return \App\Mail\EventTicketsMail::invoicePdf($order)->download(\App\Mail\EventTicketsMail::invoiceFilename($order));
+    }
+
+    /** An .ics file so Apple Calendar (or any calendar app) can add the event. */
+    public function calendar(string $reference, string $token)
+    {
+        $order = $this->orderFor($reference, $token);
+        $ics = \App\Services\EventTicketCalendar::ics($order);
+        if ($ics === null) {
+            abort(404);
+        }
+
+        return response($ics, 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $order->reference . '.ics"',
+        ]);
+    }
+
+    public function appleWallet(string $reference, string $token)
+    {
+        $order = $this->orderFor($reference, $token);
+        if (!\App\Services\EventTicketWallet::appleReady() || !\App\Services\EventTicketWallet::eligible($order)) {
+            abort(404);
+        }
+        try {
+            [$bytes, $mime, $name] = \App\Services\EventTicketWallet::applePasses($order);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('event-tickets.view', ['reference' => $reference, 'token' => $token])
+                ->with('error', 'Apple Wallet is not available right now. Please use the PDF or this page at the door.');
+        }
+
+        return response($bytes, 200, ['Content-Type' => $mime, 'Content-Disposition' => 'attachment; filename="' . $name . '"']);
+    }
+
+    public function googleWallet(string $reference, string $token)
+    {
+        $order = $this->orderFor($reference, $token);
+        if (!\App\Services\EventTicketWallet::googleReady() || !\App\Services\EventTicketWallet::eligible($order)) {
+            abort(404);
+        }
+        try {
+            return redirect()->away(\App\Services\EventTicketWallet::googleSaveUrl($order));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('event-tickets.view', ['reference' => $reference, 'token' => $token])
+                ->with('error', 'Google Wallet is not available right now. Please use the PDF or this page at the door.');
+        }
+    }
+
     public function find(Request $request, string $slug)
     {
         $event = $this->event($slug);
