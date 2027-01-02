@@ -161,8 +161,16 @@ class EventTicketManageController extends Controller
             unset($v['stripe_account']);
         }
 
+        // Test mode lets sales run on sandbox keys on the live site, so only a system admin changes it.
+        $existing = EventTicketSetting::where('event_id', $event->event_id)->first();
+        $wasTest = (bool) ($existing?->stripe_test_mode);
+        $v['stripe_test_mode'] = EventTicketAccess::activeRole(Auth::user()) === 'Admin' ? $request->boolean('stripe_test_mode') : $wasTest;
+
         EventTicketSetting::updateOrCreate(['event_id' => $event->event_id], $v);
         AuditLogService::log('Updated ticket settings for event #' . $event->event_id, null, $event->event_id);
+        if ($v['stripe_test_mode'] !== $wasTest) {
+            AuditLogService::log('Ticket payments test mode ' . ($v['stripe_test_mode'] ? 'on' : 'off') . ' for event #' . $event->event_id, null, $event->event_id);
+        }
 
         // GST registration is organisation-wide, so only a system admin changes it.
         if (EventTicketAccess::activeRole(Auth::user()) === 'Admin') {

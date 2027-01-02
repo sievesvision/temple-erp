@@ -76,23 +76,41 @@ class StripeConfigService
         return ($account && $account !== self::MAIN && array_key_exists($account, self::accounts())) ? $account : self::MAIN;
     }
 
-    public static function secretFor(?string $account): ?string
+    /**
+     * A mode asked for by the caller (e.g. an event's ticket sales set to test). "live" is
+     * only honoured on production; anything else, or null, means the site-wide mode.
+     */
+    public static function resolveMode(?string $mode): string
     {
-        $account = self::normalizeAccount($account);
-        if ($account === self::MAIN) {
-            return self::secret();
+        if ($mode === 'test') {
+            return 'test';
+        }
+        if ($mode === 'live') {
+            return self::liveAllowed() ? 'live' : 'test';
         }
 
-        return config('services.stripe_accounts.' . $account . '.' . self::mode() . '_secret') ?: null;
+        return self::mode();
     }
 
-    public static function webhookSecretFor(?string $account): ?string
+    public static function secretFor(?string $account, ?string $mode = null): ?string
     {
         $account = self::normalizeAccount($account);
+        $mode = self::resolveMode($mode);
         if ($account === self::MAIN) {
-            return self::webhookSecret();
+            return config('services.stripe.' . $mode . '_secret') ?: null;
         }
 
-        return config('services.stripe_accounts.' . $account . '.' . self::mode() . '_webhook_secret') ?: null;
+        return config('services.stripe_accounts.' . $account . '.' . $mode . '_secret') ?: null;
+    }
+
+    public static function webhookSecretFor(?string $account, ?string $mode = null): ?string
+    {
+        $account = self::normalizeAccount($account);
+        $mode = self::resolveMode($mode);
+        if ($account === self::MAIN) {
+            return config('services.stripe.' . $mode . '_webhook_secret') ?: null;
+        }
+
+        return config('services.stripe_accounts.' . $account . '.' . $mode . '_webhook_secret') ?: null;
     }
 }

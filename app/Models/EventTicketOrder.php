@@ -14,7 +14,7 @@ class EventTicketOrder extends Model
         'mobile', 'payment_method', 'transaction_id', 'stripe_session_id', 'subtotal', 'discount_amount',
         'fee_amount', 'donation_amount', 'total_amount', 'refunded_amount', 'promo_code_id', 'promo_code',
         'answers', 'notes', 'hold_expires_at', 'paid_at', 'cancelled_at', 'emailed_at', 'sold_by', 'book_id',
-        'donation_record_id', 'settlement_id', 'stripe_account',
+        'donation_record_id', 'settlement_id', 'stripe_account', 'stripe_mode',
     ];
 
     protected $casts = [

@@ -219,15 +219,22 @@
     @if(session('success'))<div class="notice n-ok"><i class="bi bi-check-circle-fill me-1"></i> {{ session('success') }}</div>@endif
     @if($errors->any())<div class="notice n-err"><i class="bi bi-exclamation-circle-fill me-1"></i> {{ $errors->first() }}</div>@endif
 
+    @if($testMode)
+        <div class="notice n-err"><i class="bi bi-cone-striped me-1"></i> <strong>Test mode.</strong> Payments on this page go to the Stripe sandbox and no real money is taken. Pay with the test card 4242 4242 4242 4242, any future expiry date and any CVC.</div>
+    @endif
     @if(!$selling)
         <div class="section text-center py-5">
             <i class="bi bi-ticket-perforated" style="font-size:2.4rem;color:var(--primary)"></i>
-            @if($settings->sales_open_at && now()->lt($settings->sales_open_at))
-                <h2 class="mt-3">Tickets go on sale {{ $settings->sales_open_at->format('l j F, g:i A') }}</h2>
-                <p class="sub mb-0">Please come back then.</p>
+            @if($salesStatus === 'soon')
+                <h2 class="mt-3">Tickets will open soon</h2>
+                @if($settings->enabled && $settings->online_sales && $settings->sales_open_at && now()->lt($settings->sales_open_at))
+                    <p class="sub mb-0">Online booking opens {{ $settings->sales_open_at->format('l j F, g:i A') }}. Please come back then.</p>
+                @else
+                    <p class="sub mb-0">Online booking for this event hasn't opened yet. Please check back soon.</p>
+                @endif
             @else
-                <h2 class="mt-3">Online ticket sales are closed</h2>
-                <p class="sub mb-0">Please contact the temple, or buy at the counter if tickets are still available.</p>
+                <h2 class="mt-3">Ticket sales have closed</h2>
+                <p class="sub mb-0">Tickets for this event have been sold and online booking is now closed. Thank you for your support.</p>
             @endif
         </div>
     @elseif($soldOut)

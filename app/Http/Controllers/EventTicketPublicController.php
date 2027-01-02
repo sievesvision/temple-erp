@@ -34,9 +34,8 @@ class EventTicketPublicController extends Controller
     {
         $event = $this->event($slug);
         $settings = EventTicketSetting::forEvent($event);
-        if (!$settings->exists || !$settings->enabled) {
-            abort(404);
-        }
+        // Never a 404 for a real event: before sales start the page says tickets open soon,
+        // and once sales are over it says they have closed.
         EventTicketService::expireHolds($event->event_id);
 
         $temple = Setting::templeBranding();
@@ -66,8 +65,10 @@ class EventTicketPublicController extends Controller
         $soldOut = collect($offers)->every(fn ($list) => $list->isNotEmpty() && $list->every(fn ($o) => $o['remaining'] === 0));
         $questions = EventTicketQuestion::where('event_id', $event->event_id)->active()->orderBy('sort_order')->get();
         $stripeReady = EventTicketStripe::available($settings);
+        $salesStatus = $selling ? 'open' : EventTicketService::closedStatus($event, $settings);
+        $testMode = $selling && (bool) $settings->stripe_test_mode;
 
-        return view('event-tickets.public', compact('event', 'settings', 'temple', 'eventTheme', 'sessions', 'selling', 'offers', 'soldOut', 'questions', 'stripeReady', 'promo'));
+        return view('event-tickets.public', compact('event', 'settings', 'temple', 'eventTheme', 'sessions', 'selling', 'offers', 'soldOut', 'questions', 'stripeReady', 'promo', 'salesStatus', 'testMode'));
     }
 
     /** Live price check for the buy page (AJAX). */
@@ -223,25 +224,46 @@ class EventTicketPublicController extends Controller
         if ($account === StripeConfigService::MAIN || StripeConfigService::normalizeAccount($account) !== $account) {
             abort(404);
         }
-        if (!StripeConfigService::secretFor($account)) {
+        // One address serves both the live and the test (sandbox) webhook of the account:
+        // the event is trusted in whichever mode's signing secret it verifies against.
+        $modes = array_values(array_unique([StripeConfigService::mode(), 'test', 'live']));
+        $modes = array_values(array_filter($modes, fn ($m) => StripeConfigService::resolveMode($m) === $m && StripeConfigService::secretFor($account, $m)));
+        if (!$modes) {
             return response('Account not configured', 503);
         }
         $payload = $request->getContent();
-        $secret = StripeConfigService::webhookSecretFor($account);
-        try {
-            $event = $secret
-                ? \Stripe\Webhook::constructEvent($payload, (string) $request->header('Stripe-Signature'), $secret)
-                : json_decode($payload);
-        } catch (\Stripe\Exception\SignatureVerificationException|\UnexpectedValueException $e) {
-            Log::warning("Stripe webhook ({$account}) signature verification failed: " . $e->getMessage());
+        $event = null;
+        $mode = null;
+        $error = null;
+        foreach ($modes as $m) {
+            $secret = StripeConfigService::webhookSecretFor($account, $m);
+            if (!$secret) {
+                continue;
+            }
+            try {
+                $event = \Stripe\Webhook::constructEvent($payload, (string) $request->header('Stripe-Signature'), $secret);
+                $mode = $m;
+                break;
+            } catch (\Stripe\Exception\SignatureVerificationException|\UnexpectedValueException $e) {
+                $error = $e->getMessage();
+            }
+        }
+        if (!$event) {
+            if ($error !== null) {
+                Log::warning("Stripe webhook ({$account}) signature verification failed: " . $error);
 
-            return response('Invalid signature', 400);
+                return response('Invalid signature', 400);
+            }
+            // No signing secret set for any mode: the payload is never trusted as-is (the
+            // ticket module asks Stripe for the session instead).
+            $event = json_decode($payload);
+            $mode = isset($event->livemode) && $event->livemode === false ? 'test' : StripeConfigService::mode();
         }
         $object = $event->data->object ?? null;
         $metadata = is_object($object) ? ($object->metadata ?? null) : null;
         $flow = is_object($metadata) ? ($metadata->flow ?? null) : (is_array($metadata) ? ($metadata['flow'] ?? null) : null);
         if ($flow === EventTicketStripe::FLOW && !empty($object->id)) {
-            EventTicketStripe::handleWebhook((string) ($event->type ?? ''), $object, $account);
+            EventTicketStripe::handleWebhook((string) ($event->type ?? ''), $object, $account, $mode);
         }
 
         return response('OK', 200);

@@ -16,7 +16,7 @@ class EventTicketSetting extends Model
         'event_id', 'enabled', 'online_sales', 'counter_sales', 'sales_open_at', 'sales_close_at',
         'capacity', 'sold_out_action', 'max_per_order', 'hold_minutes', 'fee_mode', 'fee_percent',
         'fee_fixed', 'fee_label', 'attendee_names', 'require_mobile', 'donation_addon',
-        'donation_addon_label', 'donation_link', 'stripe_account', 'refund_policy', 'terms', 'confirmation_message', 'ticket_note',
+        'donation_addon_label', 'donation_link', 'stripe_account', 'stripe_test_mode', 'refund_policy', 'terms', 'confirmation_message', 'ticket_note',
         'ticket_color', 'ticket_design', 'counter_payment_methods', 'seating_mode', 'reference_prefix',
     ];
 
@@ -26,6 +26,7 @@ class EventTicketSetting extends Model
         'counter_sales' => 'boolean',
         'require_mobile' => 'boolean',
         'donation_addon' => 'boolean',
+        'stripe_test_mode' => 'boolean',
         'sales_open_at' => 'datetime',
         'sales_close_at' => 'datetime',
         'capacity' => 'integer',
@@ -55,7 +56,7 @@ class EventTicketSetting extends Model
             'enabled' => false, 'online_sales' => true, 'counter_sales' => true, 'sold_out_action' => 'closed',
             'max_per_order' => 20, 'hold_minutes' => 30, 'fee_mode' => 'buyer', 'fee_percent' => 1.75,
             'fee_fixed' => 0.30, 'fee_label' => 'Card processing fee', 'attendee_names' => 'booking',
-            'require_mobile' => false, 'donation_addon' => false, 'seating_mode' => 'general',
+            'require_mobile' => false, 'donation_addon' => false, 'seating_mode' => 'general', 'stripe_test_mode' => false,
         ] as $key => $value) {
             $row->{$key} = $value;
         }

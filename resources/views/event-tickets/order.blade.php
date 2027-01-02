@@ -19,7 +19,7 @@
     <div class="row g-3 mt-1">
         <div class="col-lg-8">
             <div class="et-card">
-                <div class="hd"><h2><span class="mono">{{ $order->reference }}</span> <span class="pill p-{{ $order->status }} ms-1">{{ $order->status }}</span></h2>
+                <div class="hd"><h2><span class="mono">{{ $order->reference }}</span> <span class="pill p-{{ $order->status }} ms-1">{{ $order->status }}</span>@if($order->stripe_mode === 'test') <span class="badge bg-warning text-dark ms-1">Test</span>@endif</h2>
                     <div class="d-flex gap-2 flex-wrap">
                         @if($order->status === 'Paid')
                             <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ route('admin.events.tickets.print', [$evKey, $order->id]) }}"><i class="bi bi-printer"></i> Print</a>

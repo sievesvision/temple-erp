@@ -1591,7 +1591,7 @@
                                 @forelse($ticketSummary['orders'] as $o)
                                 <tr data-search="{{ strtolower($o->reference . ' ' . $o->customer_name . ' ' . $o->email . ' ' . $o->mobile) }}">
                                     <td>{{ $o->when_at?->format('d M Y, g:i A') }}</td>
-                                    <td class="col-txn">{{ $o->reference }}</td>
+                                    <td class="col-txn">{{ $o->reference }}@if($o->stripe_mode === 'test') <span class="badge bg-warning text-dark">Test</span>@endif</td>
                                     <td><span class="col-name">{{ $o->customer_name ?: '—' }}</span>@if($o->email)<div class="text-muted small">{{ $o->email }}</div>@endif</td>
                                     <td>{{ $o->channelLabel() }}</td>
                                     <td class="text-end">{{ $o->tickets_count }}</td>

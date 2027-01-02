@@ -720,11 +720,89 @@ class EventTicketingTest extends TestCase
         $this->assertSame(0, EventTicketOrder::count());
     }
 
-    public function test_public_pages_404_when_tickets_are_off_and_links_hide(): void
+    public function test_ticket_page_says_opening_soon_or_closed_when_not_selling(): void
     {
+        $url = route('event-tickets.show', $this->event->slug);
+
+        // Switched off and nothing sold yet: opening soon, nothing to buy.
         EventTicketSetting::where('event_id', $this->event->event_id)->update(['enabled' => false]);
-        $this->get(route('event-tickets.show', $this->event->slug))->assertNotFound();
+        $this->get($url)->assertOk()->assertSee('Tickets will open soon')->assertDontSee('id="buyForm"', false);
         $this->assertFalse(\App\Services\EventTicketAccess::sellingOnline($this->event->fresh()));
+
+        // No ticket settings at all: still opening soon, not a 404.
+        EventTicketSetting::where('event_id', $this->event->event_id)->delete();
+        $this->get($url)->assertOk()->assertSee('Tickets will open soon');
+
+        // A start time in the future names it.
+        EventTicketSetting::create(['event_id' => $this->event->event_id, 'enabled' => true, 'online_sales' => true, 'sales_open_at' => now()->addDays(3)->setTime(9, 0)]);
+        $this->get($url)->assertOk()->assertSee('Tickets will open soon')->assertSee('Online booking opens');
+
+        // After the closing time: closed.
+        EventTicketSetting::where('event_id', $this->event->event_id)->update(['sales_open_at' => null, 'sales_close_at' => now()->subHour()]);
+        $this->get($url)->assertOk()->assertSee('Ticket sales have closed')->assertDontSee('Tickets will open soon');
+
+        // Switched off after tickets were sold: closed.
+        EventTicketSetting::where('event_id', $this->event->event_id)->update(['sales_close_at' => null]);
+        EventTicketService::createOrder($this->event, ['channel' => 'counter', 'status' => 'Paid', 'payment_method' => 'Cash', 'cart' => [$this->adult->id => 1]]);
+        EventTicketSetting::where('event_id', $this->event->event_id)->update(['enabled' => false]);
+        $this->get($url)->assertOk()->assertSee('Ticket sales have closed');
+
+        // Unknown events are still a 404.
+        $this->get(route('event-tickets.show', 'no-such-event'))->assertNotFound();
+    }
+
+    public function test_test_mode_runs_one_events_tickets_on_the_sandbox_keys(): void
+    {
+        config([
+            'services.stripe.test_secret' => 'sk_test_main', 'services.stripe.live_secret' => 'sk_live_main',
+            'services.stripe_accounts.fundraiser.test_secret' => 'sk_test_fund', 'services.stripe_accounts.fundraiser.live_secret' => 'sk_live_fund',
+            'services.stripe_accounts.fundraiser.test_webhook_secret' => 'whsec_fund_test', 'services.stripe_accounts.fundraiser.live_webhook_secret' => 'whsec_fund_live',
+        ]);
+        $this->app['env'] = 'production';
+        \App\Models\Setting::set('stripe_mode', 'live');
+        $settings = EventTicketSetting::where('event_id', $this->event->event_id)->first();
+        $settings->update(['stripe_account' => 'fundraiser']);
+
+        $this->assertSame('live', EventTicketStripe::modeFor($settings->fresh()));
+        $settings->update(['stripe_test_mode' => true]);
+        $this->assertSame('test', EventTicketStripe::modeFor($settings->fresh()));
+        $this->assertSame('sk_test_fund', \App\Services\StripeConfigService::secretFor('fundraiser', 'test'));
+        // Donations and the rest of the site stay live.
+        $this->assertSame('live', \App\Services\StripeConfigService::mode());
+        $this->assertSame('sk_live_main', \App\Services\StripeConfigService::secret());
+
+        $this->get(route('event-tickets.show', $this->event->slug))->assertOk()->assertSee('Test mode.');
+
+        // A sandbox order settles from the sandbox webhook on the same address...
+        $order = $this->heldOnlineOrder('cs_sandbox', 'fundraiser');
+        $order->update(['stripe_mode' => 'test']);
+        $this->signedPost(route('stripe.webhook.account', 'fundraiser'), $this->completedEvent($order), 'whsec_fund_test')->assertOk();
+        $this->assertSame('Paid', $order->fresh()->status);
+        // ...and counts for no money on the portal.
+        $summary = \App\Services\EventTicketPortalSummary::forEvent($this->event);
+        $this->assertSame(0.0, (float) $summary['income']);
+
+        // A live order still settles from the live webhook.
+        $live = $this->heldOnlineOrder('cs_live', 'fundraiser');
+        $live->update(['stripe_mode' => 'live']);
+        $this->signedPost(route('stripe.webhook.account', 'fundraiser'), $this->completedEvent($live), 'whsec_fund_live')->assertOk();
+        $this->assertSame('Paid', $live->fresh()->status);
+    }
+
+    public function test_only_a_system_admin_switches_ticket_test_mode(): void
+    {
+        $settingsUrl = route('admin.events.tickets.settings', $this->event->slug);
+        $form = fn (array $extra = []) => array_merge([
+            'enabled' => 1, 'online_sales' => 1, 'counter_sales' => 1, 'sold_out_action' => 'closed', 'max_per_order' => 20,
+            'hold_minutes' => 30, 'fee_mode' => 'buyer', 'fee_percent' => 2, 'fee_fixed' => 0.30, 'fee_label' => 'Card fee',
+            'attendee_names' => 'booking',
+        ], $extra);
+
+        $this->actingAs($this->user('Event Coordinator', 'manager'))->post($settingsUrl, $form(['stripe_test_mode' => 1]));
+        $this->assertFalse((bool) EventTicketSetting::where('event_id', $this->event->event_id)->value('stripe_test_mode'));
+
+        $this->actingAs($this->user('Admin'))->withSession(['active_role' => 'Admin'])->post($settingsUrl, $form(['stripe_test_mode' => 1]));
+        $this->assertTrue((bool) EventTicketSetting::where('event_id', $this->event->event_id)->value('stripe_test_mode'));
     }
 
     public function test_settings_save(): void

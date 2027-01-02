@@ -27,7 +27,8 @@ class EventTicketPortalSummary
             return null;
         }
 
-        $money = fn (EventTicketOrder $o) => round(max(0, $o->netAmount() - (float) $o->donation_amount), 2);
+        // Sandbox (test mode) bookings took no real money, so they count for nothing here.
+        $money = fn (EventTicketOrder $o) => $o->stripe_mode === 'test' ? 0.0 : round(max(0, $o->netAmount() - (float) $o->donation_amount), 2);
         $orders->each(function (EventTicketOrder $o) use ($money) {
             $o->ticket_money = $money($o);
             $o->when_at = $o->paid_at ?: $o->created_at;

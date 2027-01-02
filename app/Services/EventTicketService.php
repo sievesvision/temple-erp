@@ -54,6 +54,28 @@ class EventTicketService
         return $settings->withinSalesWindow();
     }
 
+    /**
+     * Why online sales aren't open, for the public page: "soon" (not started yet, or not
+     * switched on and nothing sold) or "closed" (the closing time or the event has passed,
+     * or sales were switched off after tickets were sold).
+     */
+    public static function closedStatus(Event $event, EventTicketSetting $settings): string
+    {
+        $now = now();
+        if ($settings->sales_close_at && $now->gt($settings->sales_close_at)) {
+            return 'closed';
+        }
+        if ($event->event_date && \Illuminate\Support\Carbon::parse($event->event_date)->endOfDay()->lt($now)) {
+            return 'closed';
+        }
+        if ($settings->enabled && $settings->online_sales && $settings->sales_open_at && $now->lt($settings->sales_open_at)) {
+            return 'soon';
+        }
+        $sold = $settings->exists && EventTicketOrder::where('event_id', $event->event_id)->whereIn('status', ['Paid', 'Refunded'])->exists();
+
+        return $sold ? 'closed' : 'soon';
+    }
+
     /** Seats used by tickets and live holds, for the whole event or one session. */
     public static function seatsTaken(int $eventId, ?int $sessionId = null, bool $wholeEvent = false): int
     {
@@ -427,7 +449,8 @@ class EventTicketService
             }
         });
 
-        if ((float) $order->donation_amount > 0 && !$order->donation_record_id) {
+        // A sandbox (test mode) payment moved no real money: never record its donation.
+        if ((float) $order->donation_amount > 0 && !$order->donation_record_id && $order->stripe_mode !== 'test') {
             self::recordDonation($order->fresh());
         }
 

@@ -43,6 +43,9 @@
     @if(session('error'))<div class="tk-alert err">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="tk-alert err">{{ $errors->first() }}</div>@endif
 
+    @if($settings->stripe_test_mode)
+        <div class="tk-alert warn"><strong>Test mode is on.</strong> Online ticket payments for this event go to the Stripe sandbox and no real money is taken. Turn it off in Settings before sales open.</div>
+    @endif
     @if($tab === 'dashboard' && !$stripeReady)
         <div class="tk-alert warn">The Stripe account chosen for this event isn't set up on this server, so paid online tickets can't be sold yet.</div>
     @endif
@@ -116,7 +119,7 @@
             <table class="et" id="orderTable"><thead><tr><th>Reference</th><th>When</th><th>Name</th><th>Tickets</th><th>Channel</th><th>Payment</th><th class="text-end">Total</th><th>Status</th><th></th></tr></thead><tbody>
             @forelse($orders as $o)
                 <tr data-status="{{ $o->status }}" data-channel="{{ $o->channel }}" data-search="{{ strtolower($o->reference . ' ' . $o->customer_name . ' ' . $o->email . ' ' . $o->mobile) }}">
-                    <td class="mono">{{ $o->reference }}</td>
+                    <td class="mono">{{ $o->reference }}@if($o->stripe_mode === 'test') <span class="badge bg-warning text-dark">Test</span>@endif</td>
                     <td class="text-nowrap">{{ $o->created_at->format('d M, g:i A') }}</td>
                     <td>{{ $o->customer_name ?: '—' }}<div class="muted small">{{ $o->email }}</div></td>
                     <td>{{ $o->items->map(fn ($i) => $i->quantity . '× ' . $i->ticket_name)->implode(', ') }}@if($o->session)<div class="muted small">{{ $o->session->name }}</div>@endif</td>
@@ -509,7 +512,10 @@
                             <option value="{{ $key }}" @selected($stripeChosen === $key)>{{ $label }}{{ $ready ? '' : ' (not set up on this server)' }}</option>
                         @endforeach
                     </select>
-                    <div class="help">Card payments for this event's tickets are paid into this account (and so into its bank account). Bookings already paid stay with the account they were paid on, so refunds go back through it. Donations always use the main account. Stripe mode: {{ \App\Services\StripeConfigService::isLive() ? 'Live' : 'Test' }}.</div>
+                    <div class="help">Card payments for this event's tickets are paid into this account (and so into its bank account). Bookings already paid stay with the account they were paid on, so refunds go back through it. Donations always use the main account. Site-wide Stripe mode: {{ \App\Services\StripeConfigService::isLive() ? 'Live' : 'Test' }}.</div>
+                    @php($canTestMode = \App\Services\EventTicketAccess::activeRole(auth()->user()) === 'Admin')
+                    <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="stripe_test_mode" value="1" id="sTest" @checked($settings->stripe_test_mode) @disabled(!$canTestMode)><label class="form-check-label" for="sTest">Test mode: take ticket payments in the Stripe sandbox</label></div>
+                    <div class="help">For trying the whole booking with Stripe's test card before sales go live. Only this event's ticket sales switch; donations stay as they are. Test bookings are marked "Test" and still use seats and ticket numbers, so cancel them before opening sales.@unless($canTestMode) Only a system admin can change this.@endunless</div>
                 </div></div>
                 <div class="et-card"><div class="hd"><h2>Card fee (online)</h2></div><div class="bd row g-3">
                     <div class="col-12"><select class="form-select" name="fee_mode"><option value="buyer" @selected($settings->fee_mode !== 'absorb')>Buyer pays the card fee</option><option value="absorb" @selected($settings->fee_mode === 'absorb')>Temple absorbs the card fee</option></select></div>
