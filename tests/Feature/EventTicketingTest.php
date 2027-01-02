@@ -492,13 +492,30 @@ class EventTicketingTest extends TestCase
 
     public function test_paper_books_print_in_the_ticket_design(): void
     {
-        EventTicketService::createBooks($this->event, $this->adult, null, 1, 3, 'Book', null);
+        EventTicketService::createBooks($this->event, $this->adult, null, 1, 6, 'Book', null);
         $book = EventTicketBook::first();
         $res = $this->actingAs($this->user())->get(route('admin.events.tickets.books.print', [$this->event->slug, $book->id]));
         $res->assertOk()->assertSee('etk-classic', false);
         foreach ($book->passes as $pass) {
             $res->assertSee($pass->pass_number);
         }
+        $html = $res->getContent();
+        // Cover page + 6 tickets at 4 to an A4 page = 3 pages; every ticket has a counterfoil,
+        // its QR code and a line for the buyer's name.
+        $this->assertSame(3, substr_count($html, 'class="tks-page'));
+        $this->assertSame(6, substr_count($html, 'class="tks-foil"'));
+        $this->assertSame(6, substr_count($html, 'alt="QR code"'));
+        $this->assertSame(6, substr_count($html, 'class="etk-write"'));
+    }
+
+    public function test_counter_prints_four_designed_tickets_to_an_a4_page(): void
+    {
+        $order = EventTicketService::createOrder($this->event, ['channel' => 'counter', 'status' => 'Paid', 'payment_method' => 'Cash', 'cart' => [$this->adult->id => 5], 'customer_name' => 'Counter Buyer']);
+        $html = $this->actingAs($this->user())->get(route('admin.events.tickets.print', [$this->event->slug, $order->id]) . '?format=ticket')->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, 'class="tks-page'));
+        $this->assertSame(5, substr_count($html, 'class="tks-slot"'));
+        $this->assertSame(5, substr_count($html, 'alt="QR code"'));
+        $this->assertStringNotContainsString('class="tks-foil"', $html);
     }
 
     public function test_event_portal_has_one_tickets_entry(): void

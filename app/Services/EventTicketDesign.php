@@ -30,7 +30,7 @@ class EventTicketDesign
 
     public const PRINT_FORMATS = [
         'thermal' => 'Receipt printer (80 mm)',
-        'ticket' => 'Designed tickets (A4 sheet)',
+        'ticket' => 'Designed tickets (4 per A4 sheet)',
     ];
 
     public const SHOW_FIELDS = [

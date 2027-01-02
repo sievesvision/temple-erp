@@ -13,30 +13,24 @@
 <meta charset="utf-8">
 <title>{{ $book->label }} · {{ $event->event_name }}</title>
 <style>
-    @page { size: A4; margin: 10mm; }
-    body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #111; }
-    .bar { padding: 10px; text-align: center; background: #f3f4f6; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; }
+    .bar { padding: 10px; text-align: center; background: #f3f4f6; border-bottom: 1px solid #E5E7EB; }
     .bar button { font-size: 15px; padding: 7px 16px; }
-    .cover { border: 2px solid {{ $color }}; border-radius: 8px; padding: 10mm; margin: 6mm 0; page-break-after: always; }
+    .bar .sm { margin-left: 8px; }
+    .tks-page.cover { padding: 18mm 16mm; }
+    .cover .box { border: 2px solid {{ $color }}; border-radius: 8px; padding: 10mm; }
     .cover h1 { margin: 0 0 4mm; color: {{ $color }}; }
     .cover td { padding: 2mm 4mm 2mm 0; }
-    .row { width: 100%; border-collapse: collapse; margin-bottom: 4mm; page-break-inside: avoid; }
-    .row td { vertical-align: top; }
-    .stub { width: 44mm; border: 1.5px solid #999; border-right: 2px dashed #999; border-radius: 6px 0 0 6px; padding: 3mm; font-size: 10px; }
-    .stub .line { border-bottom: 1px solid #bbb; height: 6mm; margin-bottom: 1mm; }
-    .card { padding-left: 2mm; }
-    .card .etk-wrap { max-width: none; margin: 0; }
-    .card .etk-wrap .etk { box-shadow: none; }
     .num { font-family: 'Courier New', monospace; font-weight: bold; font-size: 14px; }
     .sm { font-size: 10px; color: #444; }
     @media print { .bar { display: none; } }
-    body { --etk-page: #fff; }
 </style>
 @include('event-tickets.partials.ticket-card-styles', ['d' => $design, 'medium' => 'screen'])
+@include('event-tickets.partials.ticket-sheet-styles')
 </head>
 <body>
 <div class="bar"><button onclick="window.print()">Print this book</button></div>
-<div class="cover">
+<div class="tks-page cover"><div class="box">
     <h1>{{ $event->event_name }} — {{ $book->label }}</h1>
     <table>
         <tr><td>Tickets</td><td><strong>{{ $book->ticket_count }} × {{ $book->type->name ?? '' }}</strong> ({{ $sym }}{{ number_format($book->type->price ?? 0, 2) }} each)</td></tr>
@@ -45,21 +39,9 @@
         <tr><td>Mobile</td><td>{{ $book->issued_to_mobile ?: '____________________________' }}</td></tr>
         <tr><td>Return by</td><td>____________________________</td></tr>
     </table>
-    <p class="sm">Write the buyer's name on each stub. Bring this book back with the cash and any unsold tickets. Unsold tickets are cancelled when the book is returned.</p>
-</div>
-@foreach($book->passes as $pass)
-<table class="row"><tr>
-    <td class="stub">
-        <div class="num">{{ $pass->pass_number }}</div>
-        <div class="sm">{{ $book->type->name ?? '' }} · {{ $sym }}{{ number_format($book->type->price ?? 0, 2) }}</div>
-        <div class="sm" style="margin-top:2mm;">Name</div><div class="line"></div>
-        <div class="sm">Phone</div><div class="line"></div>
-        <div class="sm">Paid ☐ Cash ☐ Other</div>
-    </td>
-    <td class="card">
-        @include('event-tickets.partials.ticket-card', ['d' => $design, 't' => $tickets[$pass->pass_number], 'logo' => $logo, 'medium' => 'screen'])
-    </td>
-</tr></table>
-@endforeach
+    <p class="sm">Four tickets to a page. Cut along the dashed lines, then staple the counterfoils at the left edge to make the book.</p>
+    <p class="sm">When you sell a ticket, write the buyer's name on the counterfoil and on the ticket, then tear the ticket off along the dashed line. The buyer shows the ticket's QR code at the door. Bring this book back with the cash and any unsold tickets. Unsold tickets are cancelled when the book is returned.</p>
+</div></div>
+@include('event-tickets.partials.ticket-sheet', ['tickets' => $book->passes->map(fn ($p) => $tickets[$p->pass_number])->all(), 'book' => $book])
 </body>
 </html>

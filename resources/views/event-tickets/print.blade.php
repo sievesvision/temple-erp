@@ -23,15 +23,11 @@
 @if($format === 'thermal')
     @page { size: 80mm auto; margin: 3mm; }
     @include('event-tickets.partials.ticket-thermal-styles')
-@else
-    @page { size: A4; margin: 10mm; }
-    .sheet { max-width: 190mm; margin: 6mm auto; }
-    body { --etk-page: #fff; }
 @endif
 </style>
 @if($format !== 'thermal')
 @include('event-tickets.partials.ticket-card-styles', ['d' => $design, 'medium' => 'screen'])
-<style>.etk-wrap { max-width: none; margin: 0 0 5mm; } .etk-wrap .etk { box-shadow: none; }</style>
+@include('event-tickets.partials.ticket-sheet-styles')
 @endif
 </head>
 <body>
@@ -50,11 +46,7 @@
         @include('event-tickets.partials.ticket-thermal', ['d' => $design, 't' => $t, 'logo' => $logo])
     @endforeach
 @else
-    <div class="sheet">
-        @foreach($tickets as $t)
-            @include('event-tickets.partials.ticket-card', ['d' => $design, 't' => $t, 'logo' => $logo, 'medium' => 'screen'])
-        @endforeach
-    </div>
+    @include('event-tickets.partials.ticket-sheet', ['tickets' => $tickets])
 @endif
 @if(request('auto'))<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });</script>@endif
 </body>
