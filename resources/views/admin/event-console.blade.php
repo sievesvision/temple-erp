@@ -793,6 +793,40 @@
                         </div>
                     </section>
 
+                    @if($ticketSummary)
+                    <section class="dash-kpis ec-ticket-kpis" aria-label="Ticket sales">
+                        <button type="button" class="dash-kpi" data-pane="pane-table" data-open-tickets="1">
+                            <span class="dash-kpi__icon tone-amber"><i class="bi bi-ticket-perforated"></i></span>
+                            <span class="dash-kpi__label">Ticket sales</span>
+                            <span class="dash-kpi__value {{ $ticketSummary['income'] > 0 ? '' : 'dash-kpi__value--empty' }}">{{ $ecMoney($ticketSummary['income']) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($ticketSummary['booking_count']) }} {{ $ticketSummary['booking_count'] === 1 ? 'booking' : 'bookings' }} · today {{ $ecMoney($ticketSummary['today'], 0) }} · this week {{ $ecMoney($ticketSummary['this_week'], 0) }}</span>
+                        </button>
+                        <button type="button" class="dash-kpi" data-pane="pane-table" data-open-tickets="1">
+                            <span class="dash-kpi__icon tone-teal"><i class="bi bi-people-fill"></i></span>
+                            <span class="dash-kpi__label">Tickets sold</span>
+                            <span class="dash-kpi__value {{ $ticketSummary['seats_sold'] ? '' : 'dash-kpi__value--empty' }}">{{ number_format($ticketSummary['seats_sold']) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($ticketSummary['seats_in_books']) }} more in paper books</span>
+                        </button>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-blue"><i class="bi bi-door-open"></i></span>
+                            <span class="dash-kpi__label">Seats left</span>
+                            @if($ticketSummary['seats_left'] !== null)
+                                <span class="dash-kpi__value">{{ number_format($ticketSummary['seats_left']) }}</span>
+                                <span class="dash-kpi__sub">of {{ number_format($ticketSummary['capacity']) }} · tickets {{ $ticketSummary['enabled'] ? 'on sale' : 'switched off' }}</span>
+                            @else
+                                <span class="dash-kpi__value dash-kpi__value--empty">No limit</span>
+                                <span class="dash-kpi__sub">Tickets {{ $ticketSummary['enabled'] ? 'on sale' : 'switched off' }}</span>
+                            @endif
+                        </div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-green"><i class="bi bi-safe"></i></span>
+                            <span class="dash-kpi__label">Event total</span>
+                            <span class="dash-kpi__value">{{ $ecMoney($summary['paid_total'] + $ticketSummary['income']) }}</span>
+                            <span class="dash-kpi__sub">Donations {{ $ecMoney($summary['paid_total'], 0) }} + tickets {{ $ecMoney($ticketSummary['income'], 0) }}</span>
+                        </div>
+                    </section>
+                    @endif
+
                     <section class="dash-grid">
                         <article class="dash-card dash-span-3">
                             <header class="dash-card__head">
@@ -984,7 +1018,7 @@
                         <div class="page-header-icon"><i class="bi bi-card-list"></i></div>
                         <div>
                             <h2>All Transactions</h2>
-                            <p>Every donation and EFT terminal transaction recorded for {{ $event->event_name }}</p>
+                            <p>Every donation{{ $ticketSummary ? ', ticket sale' : '' }} and EFT terminal transaction recorded for {{ $event->event_name }}</p>
                         </div>
                         <div class="page-header-actions d-flex gap-2">
                             <button type="button" class="dash-btn ec-icon-only" title="Refresh" aria-label="Refresh" onclick="try { localStorage.setItem('consoleActivePane', 'pane-table'); } catch (e) {} location.reload();"><i class="bi bi-arrow-clockwise"></i></button>
@@ -1094,6 +1128,9 @@
                     <nav class="adm-tabs ec-view-tabs donations-view-toggle" role="tablist" aria-label="Transaction views">
                         <button type="button" class="active" id="viewTogglePledges" role="tab"><i class="bi bi-journal-text"></i>Pledges <span class="adm-tabs__count">{{ number_format($rows->count() + ($canEditEvent ? ($eftOrphanRows ?? collect())->count() : 0)) }}</span></button>
                         <button type="button" id="viewTogglePayments" role="tab"><i class="bi bi-cash-stack"></i>Payments <span class="adm-tabs__count">{{ number_format($allPayments->count()) }}</span></button>
+                        @if($ticketSummary)
+                        <button type="button" id="viewToggleTickets" role="tab"><i class="bi bi-ticket-perforated"></i>Tickets <span class="adm-tabs__count">{{ number_format($ticketSummary['orders']->count()) }}</span></button>
+                        @endif
                     </nav>
                     <div id="pledgesView">
                     <div class="card-panel donations-filter-card ec-filters">
@@ -1489,6 +1526,90 @@
                         <div class="ec-dt-bottom" data-ec-pager="paymentsTable" hidden></div>
                     </div>
                     </div><!-- /paymentsView -->
+
+                    @if($ticketSummary)
+                    {{-- Tickets view: every paid/refunded ticket booking (event_ticket_orders). The
+                         amount is the ticket money only; a donation added to a booking is already
+                         its own row in Pledges/Payments. --}}
+                    <div id="ticketsView" style="display:none;">
+                    <div class="dash">
+                    <section class="dash-kpis" aria-label="Ticket figures">
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-amber"><i class="bi bi-ticket-perforated"></i></span>
+                            <span class="dash-kpi__label">Ticket sales</span>
+                            <span class="dash-kpi__value">{{ $txSym }}{{ number_format($ticketSummary['income'], 2) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($ticketSummary['booking_count']) }} paid {{ $ticketSummary['booking_count'] === 1 ? 'booking' : 'bookings' }}@if($ticketSummary['refunded'] > 0) · refunded {{ $txSym }}{{ number_format($ticketSummary['refunded'], 2) }}@endif</span>
+                        </div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-teal"><i class="bi bi-people-fill"></i></span>
+                            <span class="dash-kpi__label">Tickets sold</span>
+                            <span class="dash-kpi__value">{{ number_format($ticketSummary['seats_sold']) }}</span>
+                            <span class="dash-kpi__sub">{{ number_format($ticketSummary['seats_in_books']) }} more in paper books</span>
+                        </div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-blue"><i class="bi bi-wallet2"></i></span>
+                            <span class="dash-kpi__label">How buyers paid</span>
+                            @php $tkTop = array_key_first($ticketSummary['by_method']); @endphp
+                            <span class="dash-kpi__value {{ $tkTop ? '' : 'dash-kpi__value--empty' }}" style="font-size:1.15rem;">{{ $tkTop ?: '—' }}</span>
+                            <span class="dash-kpi__sub">@foreach($ticketSummary['by_method'] as $m => $amt){{ $m }} {{ $txSym }}{{ number_format($amt, 0) }}@if(!$loop->last) · @endif @endforeach</span>
+                        </div>
+                        <div class="dash-kpi">
+                            <span class="dash-kpi__icon tone-green"><i class="bi bi-safe"></i></span>
+                            <span class="dash-kpi__label">Event total</span>
+                            <span class="dash-kpi__value">{{ $txSym }}{{ number_format($summary['paid_total'] + $ticketSummary['income'], 2) }}</span>
+                            <span class="dash-kpi__sub">Donations + tickets</span>
+                        </div>
+                    </section>
+                    </div>
+                    <div class="card-panel ec-table-card" style="padding:0;">
+                        <div class="ec-dt-top">
+                            <div class="ec-dt-meta"><span class="ec-dt-info" id="ticketsFilterCount">{{ number_format($ticketSummary['orders']->count()) }} {{ $ticketSummary['orders']->count() === 1 ? 'booking' : 'bookings' }}</span></div>
+                            <div class="donations-search-wrap donations-search-wrap-compact">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="ticketsSearchInput" placeholder="Search name, email or reference…" aria-label="Search tickets">
+                            </div>
+                            @if($canOpenTickets)
+                            <a href="{{ route('admin.events.tickets.counter', $event->slug ?? $event->event_id) }}" class="dash-btn dash-btn--primary ec-dt-add"><i class="bi bi-ticket-perforated"></i>Open ticket POS</a>
+                            @endif
+                        </div>
+                        <div class="table-scroll-wrap">
+                        <table class="console-table" id="ticketsTable">
+                            <thead>
+                                <tr>
+                                    <th>Date &amp; Time</th>
+                                    <th>Booking</th>
+                                    <th>Buyer</th>
+                                    <th>Sold</th>
+                                    <th class="text-end">Tickets</th>
+                                    <th class="col-amount">Amount</th>
+                                    <th>Method</th>
+                                    <th>Status</th>
+                                    @if($canOpenTickets)<th class="text-end"></th>@endif
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($ticketSummary['orders'] as $o)
+                                <tr data-search="{{ strtolower($o->reference . ' ' . $o->customer_name . ' ' . $o->email . ' ' . $o->mobile) }}">
+                                    <td>{{ $o->when_at?->format('d M Y, g:i A') }}</td>
+                                    <td class="col-txn">{{ $o->reference }}</td>
+                                    <td><span class="col-name">{{ $o->customer_name ?: '—' }}</span>@if($o->email)<div class="text-muted small">{{ $o->email }}</div>@endif</td>
+                                    <td>{{ $o->channelLabel() }}</td>
+                                    <td class="text-end">{{ $o->tickets_count }}</td>
+                                    <td class="col-amount total">{{ number_format($o->ticket_money, 2) }}@if($o->donation_amount > 0)<div class="text-muted small">+ donation {{ number_format($o->donation_amount, 2) }}</div>@endif</td>
+                                    <td>{{ \App\Services\EventTicketPortalSummary::methodLabel($o) }}</td>
+                                    <td><span class="status-pill status-{{ $o->status === 'Paid' ? 'paid' : 'cancelled' }}">{{ $o->status === 'Paid' ? ((float) $o->refunded_amount > 0 ? 'Part refunded' : 'Paid') : 'Refunded' }}</span></td>
+                                    @if($canOpenTickets)<td class="text-end"><a class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:0.72rem;" href="{{ route('admin.events.tickets.order', [$event->slug ?? $event->event_id, $o->id]) }}">Open</a></td>@endif
+                                </tr>
+                                @empty
+                                <tr><td colspan="{{ $canOpenTickets ? 9 : 8 }}" class="text-center text-muted py-5">No ticket sales yet.</td></tr>
+                                @endforelse
+                                <tr id="ticketsNoMatchRow" style="display:none;"><td colspan="{{ $canOpenTickets ? 9 : 8 }}" class="text-center text-muted py-5">No bookings match your search.</td></tr>
+                            </tbody>
+                        </table>
+                        </div>
+                    </div>
+                    </div><!-- /ticketsView -->
+                    @endif
                 </div>
 
                 {{-- Per-row detail modals — everything the simplified table above doesn't
@@ -2904,6 +3025,7 @@
                 const state = {
                     at: Date.now(),
                     payments: !!(paymentsBtn && paymentsBtn.classList.contains('active')),
+                    tickets: !!(document.getElementById('viewToggleTickets') && document.getElementById('viewToggleTickets').classList.contains('active')),
                     search: {},
                     scroll: scrollers().map(function (el) { return el ? el.scrollTop : 0; }),
                 };
@@ -2923,6 +3045,7 @@
                 if (!state || Date.now() - state.at > 120000) { return; }
                 setTimeout(function () {
                     if (state.payments) { const b = document.getElementById('viewTogglePayments'); if (b) { b.click(); } }
+                    if (state.tickets) { const b = document.getElementById('viewToggleTickets'); if (b) { b.click(); } }
                     Object.keys(state.search || {}).forEach(function (id) {
                         const el = document.getElementById(id);
                         if (el) { el.value = state.search[id]; el.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -3143,23 +3266,41 @@
         // Both tables are rendered server-side; this just swaps which one is visible, same
         // pattern as the Donation Trend weekly/monthly toggle just above.
         (function () {
-            const pledgesBtn = document.getElementById('viewTogglePledges');
-            const paymentsBtn = document.getElementById('viewTogglePayments');
-            const pledgesView = document.getElementById('pledgesView');
-            const paymentsView = document.getElementById('paymentsView');
-            if (!pledgesBtn || !paymentsBtn) { return; }
-            pledgesBtn.addEventListener('click', function () {
-                pledgesBtn.classList.add('active');
-                paymentsBtn.classList.remove('active');
-                pledgesView.style.display = '';
-                paymentsView.style.display = 'none';
+            // Pledges / Payments / Tickets (the last only when the event sells tickets).
+            const tabs = [['viewTogglePledges', 'pledgesView'], ['viewTogglePayments', 'paymentsView'], ['viewToggleTickets', 'ticketsView']]
+                .map(function (p) { return { btn: document.getElementById(p[0]), view: document.getElementById(p[1]) }; })
+                .filter(function (t) { return t.btn && t.view; });
+            if (tabs.length < 2) { return; }
+            tabs.forEach(function (t) {
+                t.btn.addEventListener('click', function () {
+                    tabs.forEach(function (o) {
+                        o.btn.classList.toggle('active', o === t);
+                        o.view.style.display = o === t ? '' : 'none';
+                    });
+                });
             });
-            paymentsBtn.addEventListener('click', function () {
-                paymentsBtn.classList.add('active');
-                pledgesBtn.classList.remove('active');
-                paymentsView.style.display = '';
-                pledgesView.style.display = 'none';
+            // Dashboard ticket tiles open All Transactions on the Tickets tab.
+            document.querySelectorAll('[data-open-tickets]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    setTimeout(function () { const b = document.getElementById('viewToggleTickets'); if (b) { b.click(); } }, 0);
+                });
             });
+            const tSearch = document.getElementById('ticketsSearchInput');
+            if (tSearch) {
+                tSearch.addEventListener('input', function () {
+                    const q = tSearch.value.trim().toLowerCase();
+                    let shown = 0;
+                    document.querySelectorAll('#ticketsTable tbody tr[data-search]').forEach(function (tr) {
+                        const ok = !q || tr.getAttribute('data-search').indexOf(q) !== -1;
+                        tr.style.display = ok ? '' : 'none';
+                        if (ok) { shown++; }
+                    });
+                    const none = document.getElementById('ticketsNoMatchRow');
+                    if (none) { none.style.display = shown ? 'none' : ''; }
+                    const c = document.getElementById('ticketsFilterCount');
+                    if (c) { c.textContent = shown + (shown === 1 ? ' booking' : ' bookings'); }
+                });
+            }
         })();
 
         // Payments view: client-side search + multi-select method/status + date filter,

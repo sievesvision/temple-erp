@@ -557,6 +557,38 @@ class EventTicketingTest extends TestCase
         $dash->assertSee('Seats left');
     }
 
+    public function test_event_portal_shows_ticket_sales_beside_donations(): void
+    {
+        $plain = $this->paidOrder([$this->adult->id => 2]);                 // $100 of tickets
+        $withGift = $this->paidOrder([$this->adult->id => 1], ['donation' => 25, 'customer_name' => 'Gift Buyer']);
+        EventTicketService::createBooks($this->event, $this->adult, null, 1, 3, 'Book', null);
+
+        $summary = \App\Services\EventTicketPortalSummary::forEvent($this->event);
+        // The $25 donation is already a donation row in the portal: not counted as ticket money.
+        $this->assertSame(150.0, $summary['income']);
+        $this->assertSame(3, $summary['seats_sold']);
+        $this->assertSame(3, $summary['seats_in_books']);
+        $this->assertSame(4, $summary['seats_left']);
+
+        $html = $this->actingAs($this->user())->withSession(['active_role' => 'Admin'])
+            ->get(route('admin.events.portal', $this->event->slug))->assertOk()->getContent();
+        $this->assertStringContainsString('id="viewToggleTickets"', $html);
+        $this->assertStringContainsString($plain->reference, $html);
+        $this->assertStringContainsString($withGift->reference, $html);
+        $this->assertStringContainsString('Ticket sales', $html);
+        $this->assertStringContainsString('Event total', $html);
+        $this->assertStringContainsString(route('admin.events.tickets.order', [$this->event->slug, $plain->id]), $html);
+    }
+
+    public function test_event_portal_without_ticketing_has_no_tickets_tab(): void
+    {
+        EventTicketSetting::where('event_id', $this->event->event_id)->delete();
+        $html = $this->actingAs($this->user())->withSession(['active_role' => 'Admin'])
+            ->get(route('admin.events.portal', $this->event->slug))->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="viewToggleTickets"', $html);
+        $this->assertStringNotContainsString('Event total', $html);
+    }
+
     public function test_counter_prints_four_designed_tickets_to_an_a4_page(): void
     {
         $order = EventTicketService::createOrder($this->event, ['channel' => 'counter', 'status' => 'Paid', 'payment_method' => 'Cash', 'cart' => [$this->adult->id => 5], 'customer_name' => 'Counter Buyer']);

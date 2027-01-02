@@ -308,7 +308,14 @@ class EventConsoleController extends Controller
 
         $temple = Setting::templeBranding();
 
+        // Ticket sales (event_ticket_* tables) shown beside the donations: dashboard tiles and
+        // the All Transactions "Tickets" tab. Null when the event has no ticketing.
+        $ticketSummary = \App\Services\EventTicketPortalSummary::forEvent($event);
+        $canOpenTickets = $ticketSummary && \App\Services\EventTicketAccess::canView($event, $user);
+
         return view('admin.event-console', compact(
+            'ticketSummary',
+            'canOpenTickets',
             'event',
             'options',
             'rows',
