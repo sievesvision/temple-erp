@@ -444,7 +444,8 @@ class EventTicketService
             'event_id' => $eventId,
             'session_id' => $sessionId,
             'ticket_type_id' => $typeId,
-            'pass_number' => (string) Str::uuid(),
+            // Placeholder until the id is known; must fit the 30-char column (MySQL enforces it).
+            'pass_number' => 'TMP-' . Str::random(24),
             'token' => self::newToken(),
             'status' => $status,
             'seats' => $seats,
