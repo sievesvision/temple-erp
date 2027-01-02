@@ -368,7 +368,7 @@
                     @php $expected = \App\Services\EventTicketService::bookExpected($b); @endphp
                     <tr>
                         <td><strong>{{ $b->label }}</strong></td>
-                        <td>{{ $b->ticket_count }} × {{ $b->type->name ?? '—' }}<div class="muted small mono">{{ optional($b->passes()->first())->pass_number }} – {{ optional($b->passes()->orderByDesc('id')->first())->pass_number }}</div></td>
+                        <td>{{ $b->ticket_count }} × {{ $b->type->name ?? '—' }}<div class="muted small mono">{{ optional($b->passes()->first())->pass_number }} – {{ optional($b->passes()->reorder('id', 'desc')->first())->pass_number }}</div></td>
                         <td>{{ $b->issued_to ?: '—' }}@if($b->issued_to_mobile)<div class="muted small">{{ $b->issued_to_mobile }}</div>@endif @if($b->issued_at)<div class="muted small">{{ $b->issued_at->format('d M') }}</div>@endif</td>
                         <td class="text-end">{{ $b->sold_count }}</td><td class="text-end">{{ $b->unsold_count }}</td>
                         <td class="text-end">{{ $b->status === 'returned' ? $money($expected) : '—' }}</td>

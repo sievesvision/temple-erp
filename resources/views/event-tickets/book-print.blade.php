@@ -26,7 +26,7 @@
     @media print { .bar { display: none; } }
 </style>
 @include('event-tickets.partials.ticket-card-styles', ['d' => $design, 'medium' => 'screen'])
-@include('event-tickets.partials.ticket-sheet-styles')
+@include('event-tickets.partials.ticket-sheet-styles', ['d' => $design])
 </head>
 <body>
 <div class="bar"><button onclick="window.print()">Print this book</button></div>

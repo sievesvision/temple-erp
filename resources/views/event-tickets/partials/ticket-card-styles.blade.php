@@ -21,7 +21,6 @@
     .etk .etk-facts td { padding: 0 12px 0 0; }
     .etk .etk-gap { height: 9px; }
     .etk .etk-facts td.etk-nw { white-space: nowrap; }
-    .etk .etk-write { min-width: 150px; height: 15px; border-bottom: 1px solid currentColor; opacity: .8; }
     .etk-bg { background-color: {{ $d['accent'] }};@if($bgSrc) background-image: url('{{ $bgSrc }}'); background-size: cover; background-position: center center; background-repeat: no-repeat;@endif }
 
     /* Classic: coloured ticket, tear-off stub on the right. */

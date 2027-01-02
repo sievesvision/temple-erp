@@ -13,7 +13,6 @@
     if ($d['show_venue'] && $event->location) { $facts[] = ['Venue', $event->location]; }
     $details = [['Ticket', $t['type'] . ($t['seat'] ? ' · ' . $t['seat'] : '')]];
     if ($d['show_name'] && !empty($t['name'])) { $details[] = ['Name', $t['name']]; }
-    elseif (!empty($paper)) { $details[] = ['Name', null]; } // printed sheets: a line to write the name on
     if ($d['show_price'] && $t['price'] !== null) { $details[] = ['Price', $t['price'] > 0 ? $sym . number_format($t['price'], 2) : 'Complimentary']; }
     $qr = \App\Services\EventTicketQr::dataUri($t['token'], 5);
     $templeName = $d['show_temple'] ? ($temple['name'] ?? '') : '';
@@ -35,8 +34,8 @@
     </td></tr>
     <tr>
         <td class="etk-body">
-            @if($facts)<table class="etk-facts"><tr>@foreach($facts as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div>@if($v === null)<div class="etk-write"></div>@else<div class="etk-val">{{ $v }}</div>@endif</td>@endforeach</tr></table><div class="etk-gap"></div>@endif
-            <table class="etk-facts"><tr>@foreach($details as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div>@if($v === null)<div class="etk-write"></div>@else<div class="etk-val">{{ $v }}</div>@endif</td>@endforeach</tr></table>
+            @if($facts)<table class="etk-facts"><tr>@foreach($facts as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div><div class="etk-val">{{ $v }}</div></td>@endforeach</tr></table><div class="etk-gap"></div>@endif
+            <table class="etk-facts"><tr>@foreach($details as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div><div class="etk-val">{{ $v }}</div></td>@endforeach</tr></table>
             @if(!empty($t['checked_in_at']))<span class="etk-checked">Checked in {{ $t['checked_in_at']->format('g:i A') }}</span>@endif
         </td>
         <td class="etk-qr">
@@ -66,8 +65,8 @@
             <div class="etk-title">{{ $title }}</div>
             @if($subtitle)<div class="etk-sub">{{ $subtitle }}</div>@endif
             <div class="etk-gap"></div>
-            @if($facts)<table class="etk-facts"><tr>@foreach($facts as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div>@if($v === null)<div class="etk-write"></div>@else<div class="etk-val">{{ $v }}</div>@endif</td>@endforeach</tr></table><div class="etk-gap"></div>@endif
-            <table class="etk-facts"><tr>@foreach($details as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div>@if($v === null)<div class="etk-write"></div>@else<div class="etk-val">{{ $v }}</div>@endif</td>@endforeach</tr></table>
+            @if($facts)<table class="etk-facts"><tr>@foreach($facts as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div><div class="etk-val">{{ $v }}</div></td>@endforeach</tr></table><div class="etk-gap"></div>@endif
+            <table class="etk-facts"><tr>@foreach($details as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div><div class="etk-val">{{ $v }}</div></td>@endforeach</tr></table>
             @if($d['note'] !== '')<div class="etk-small" style="margin-top:6px;">{{ $d['note'] }}</div>@endif
             @if($d['fine_print'] !== '')<div class="etk-small" style="margin-top:2px;">{{ $d['fine_print'] }}</div>@endif
             @if(!empty($t['checked_in_at']))<span class="etk-checked">Checked in {{ $t['checked_in_at']->format('g:i A') }}</span>@endif
@@ -92,8 +91,8 @@
             <div class="etk-title">{{ $title }}</div>
             @if($subtitle)<div class="etk-sub">{{ $subtitle }}</div>@endif
             <div class="etk-gap"></div>
-            @if($facts)<table class="etk-facts"><tr>@foreach($facts as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div>@if($v === null)<div class="etk-write"></div>@else<div class="etk-val">{{ $v }}</div>@endif</td>@endforeach</tr></table><div class="etk-gap"></div>@endif
-            <table class="etk-facts"><tr>@foreach($details as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div>@if($v === null)<div class="etk-write"></div>@else<div class="etk-val">{{ $v }}</div>@endif</td>@endforeach</tr></table>
+            @if($facts)<table class="etk-facts"><tr>@foreach($facts as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div><div class="etk-val">{{ $v }}</div></td>@endforeach</tr></table><div class="etk-gap"></div>@endif
+            <table class="etk-facts"><tr>@foreach($details as [$l, $v])<td class="{{ in_array($l, ['Venue', 'Name', 'Ticket'], true) ? '' : 'etk-nw' }}"><div class="etk-lbl">{{ $l }}</div><div class="etk-val">{{ $v }}</div></td>@endforeach</tr></table>
             @if($d['note'] !== '')<div class="etk-small" style="margin-top:7px;">{{ $d['note'] }}</div>@endif
             @if($d['fine_print'] !== '')<div class="etk-small" style="margin-top:2px;">{{ $d['fine_print'] }}</div>@endif
         </td>

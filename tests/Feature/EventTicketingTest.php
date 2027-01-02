@@ -505,7 +505,11 @@ class EventTicketingTest extends TestCase
         $this->assertSame(3, substr_count($html, 'class="tks-page'));
         $this->assertSame(6, substr_count($html, 'class="tks-foil"'));
         $this->assertSame(6, substr_count($html, 'alt="QR code"'));
-        $this->assertSame(6, substr_count($html, 'class="etk-write"'));
+        $this->assertSame(6, substr_count($html, 'class="etkp-write"'));
+
+        // The books table shows the book's real first and last ticket numbers.
+        $range = $book->passes->first()->pass_number . ' – ' . $book->passes->last()->pass_number;
+        $this->actingAs($this->user())->get(route('admin.events.tickets', $this->event->slug) . '?tab=books')->assertOk()->assertSee($range);
     }
 
     public function test_counter_prints_four_designed_tickets_to_an_a4_page(): void

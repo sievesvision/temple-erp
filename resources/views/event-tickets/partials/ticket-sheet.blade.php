@@ -22,7 +22,7 @@
             <div class="num">{{ $t['number'] }}</div>
             <div class="sm">{{ $t['type'] }}@if($t['price'] !== null) · {{ $sym }}{{ number_format($t['price'], 2) }}@endif</div>
             <div class="sm">{{ $book->label }}</div>
-            <div class="lbl">Name</div><div class="line"></div>
+            <div class="lbl">Buyer's name</div><div class="line"></div>
             <div class="lbl">Phone</div><div class="line"></div>
             <div class="sm" style="margin-top:2.6mm;">Paid &#9744; Cash &#9744; Other</div>
             <div class="keep">Counterfoil · keep in book</div>
@@ -30,30 +30,9 @@
         <div class="tks-perf"><i>&#9986;</i></div>
         @endif
         <div class="tks-fit">
-            @include('event-tickets.partials.ticket-card', ['d' => $design, 't' => $t, 'logo' => $logo, 'medium' => 'screen', 'paper' => true])
+            @include('event-tickets.partials.ticket-paper', ['d' => $design, 't' => $t, 'logo' => $logo])
         </div>
     </div>
     @endforeach
 </div>
 @endforeach
-<script>
-    // Shrink any ticket that is taller than its row, keeping it full width.
-    (function () {
-        function fit() {
-            document.querySelectorAll('.tks-fit').forEach(function (box) {
-                var t = box.firstElementChild;
-                if (!t) { return; }
-                t.style.zoom = ''; t.style.width = '';
-                for (var n = 0; n < 3; n++) {
-                    var s = Math.min(1, box.getBoundingClientRect().height / t.getBoundingClientRect().height);
-                    if (s >= 0.995) { break; }
-                    var z = (parseFloat(t.style.zoom) || 1) * s;
-                    t.style.zoom = z;
-                    t.style.width = (box.clientWidth / z) + 'px';
-                }
-            });
-        }
-        if (document.readyState === 'complete') { fit(); } else { window.addEventListener('load', fit); }
-        window.__tksFit = fit;
-    })();
-</script>
