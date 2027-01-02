@@ -16,27 +16,36 @@
     .tks-cut-v { position: absolute; top: 0; width: 0; border-left: 1px dashed #8A8F98; }
     .tks-cut-h i { position: absolute; left: 2.5mm; top: -2.3mm; font-style: normal; font-size: 3.6mm; line-height: 1; color: #6B7280; background: #FFFFFF; padding: 0 .8mm; font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif; }
 
-    /* Paper books: counterfoil kept in the book, perforation, then the ticket. */
-    .tks-foil { flex: 0 0 42mm; height: 100%; box-sizing: border-box; padding: 1mm 4mm 1mm 1mm; display: flex; flex-direction: column; justify-content: center;
-        font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 9.5px; }
-    .tks-foil .num { font-family: 'Courier New', monospace; font-weight: bold; font-size: 15px; }
-    .tks-foil .sm { font-size: 9px; color: #444; }
-    .tks-foil .lbl { font-size: 8px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #555; margin-top: 2.6mm; }
-    .tks-foil .line { border-bottom: 1px solid #999; height: 5.5mm; }
-    .tks-foil .keep { margin-top: 2.5mm; font-size: 7.5px; letter-spacing: 1px; text-transform: uppercase; color: #777; }
-    .tks-perf { flex: 0 0 0; align-self: stretch; margin: -3.5mm 3.5mm -3.5mm 0; border-left: 1px dashed #8A8F98; position: relative; }
-    .tks-perf i { position: absolute; left: -2mm; top: 50%; transform: translateY(-50%) rotate(90deg); font-style: normal; font-size: 3.6mm; color: #6B7280; background: #FFFFFF; font-family: 'Segoe UI Symbol', 'DejaVu Sans', sans-serif; }
-
     /* The printed ticket: fills its 63 mm row, QR and number inside the design. */
-    .etkp { width: 100%; height: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; border-radius: 10px; overflow: hidden;
+    .etkp-outer { width: 100%; height: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; border-radius: 12px;
         font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: #1A1A1A; }
+    .etkp-outer > tbody > tr > td, .etkp-outer > tr > td { padding: 0; vertical-align: top; }
+    .etkp-filled { border: 2px solid {{ $d['accent_dark'] }}; }
+    .etkp-light { border: 1.5px solid #CFCAC2; background: #FFFFFF; }
+    .etkp-buyer { height: 100%; border-radius: 10px; overflow: hidden; }
+    .has-foil .etkp-buyer { border-radius: 0 10px 10px 0; }
+    .etkp-filled .etkp-buyer { color: {{ $d['on_accent'] }}; }
+    .etkp { width: 100%; height: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
     .etkp td { vertical-align: top; }
     .etkp table { border-collapse: collapse; width: 100%; }
-    .etkp-filled { border: 1.5px solid {{ $d['accent_dark'] }}; color: {{ $d['on_accent'] }}; }
-    .etkp-light { border: 1.5px solid #CFCAC2; background: #FFFFFF; }
+
+    /* Counterfoil stub on the left of book tickets: kept in the book when the ticket is torn off. */
+    .etkp-foil { width: 46mm; background: #FFFFFF; color: #1A1A1A; text-align: center; padding: 9px 10px 7px !important; vertical-align: middle !important;
+        border-right: 2px dashed {{ $d['accent_dark'] }}; border-radius: 10px 0 0 10px; position: relative; }
+    .etkp-light .etkp-foil { border-right: 1.5px dashed #CFCAC2; }
+    .etkp-foil .etkp-lbl { color: #6B6B6B; opacity: 1; }
+    .etkp-foilnum { font-size: 15px; margin-top: 1px; }
+    .etkp-foil-sm { font-size: 8.5px; color: #555555; line-height: 1.3; margin-top: 2px; }
+    .etkp-foil-lbl { font-size: 7.5px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #6B6B6B; text-align: left; margin-top: 7px; }
+    .etkp-foil-line { border-bottom: 1px solid #9A948C; height: 15px; }
+    .etkp-keep { margin-top: 5px; font-size: 7px; letter-spacing: 1px; text-transform: uppercase; color: #8A8580; }
+    .etkp-foil::before, .etkp-foil::after { content: ''; position: absolute; right: -11px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; border: 2px solid {{ $d['accent_dark'] }}; }
+    .etkp-light .etkp-foil::before, .etkp-light .etkp-foil::after { border: 1.5px solid #CFCAC2; }
+    .etkp-foil::before { top: -12px; clip-path: inset(50% 0 0 0); }
+    .etkp-foil::after { bottom: -12px; clip-path: inset(0 0 50% 0); }
     .etkp-edge { width: 9px; background: {{ $d['accent'] }}; }
     .etkp-main { padding: 9px 12px 0 14px; }
-    .etkp-side { width: 36mm; padding: 9px 10px 9px 0; vertical-align: middle !important; text-align: center; }
+    .etkp-side { width: 31mm; padding: 9px 10px 9px 0; vertical-align: middle !important; text-align: center; }
     .etkp-fine { padding: 0 12px 7px 14px; vertical-align: bottom !important; font-size: 8px; line-height: 1.3; height: 1px; }
     .etkp-fine > div { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .etkp-muted { color: {{ $d['on_accent_muted'] }}; }
@@ -61,6 +70,10 @@
     .etkp-qrbox { display: inline-block; background: #FFFFFF; border-radius: 8px; padding: 6px 6px 5px; color: #1A1A1A; }
     .etkp-light .etkp-qrbox { border: 1px solid #E3DED6; }
     .etkp-qr { width: 29mm; height: 29mm; display: block; }
+    .has-foil .etkp-side { width: 28mm; }
+    .has-foil .etkp-qr { width: 23mm; height: 23mm; }
+    .has-foil .etkp-num { font-size: 11px; }
+    .has-foil .etkp-foil .etkp-foilnum { font-size: 15px; }
     .etkp-num { font-family: ui-monospace, Menlo, Consolas, 'Courier New', monospace; font-weight: bold; font-size: 12.5px; letter-spacing: .3px; color: {{ $d['accent_dark'] }}; }
 @if($d['on_accent'] === '#FFFFFF' && $d['has_background'])
     .etkp-filled .etkp-main, .etkp-filled .etkp-fine { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }

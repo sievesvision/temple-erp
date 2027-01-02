@@ -1,6 +1,6 @@
 {{-- Tickets laid out 4 to an A4 page with cut lines. Needs $tickets (EventTicketDesign
-     ticket arrays), $design, $logo, $event, $temple, $sym. Pass $book to add a counterfoil
-     (kept in the book, with lines for the buyer's name) beside each ticket.
+     ticket arrays), $design, $logo, $event, $temple, $sym. Pass $book to give each ticket a
+     counterfoil stub (kept in the book, with lines for the buyer's name).
      Styles: partials/ticket-sheet-styles. --}}
 @php
     $perPage = 4;
@@ -17,20 +17,8 @@
     <div class="tks-cut-v" style="right: 8mm; height: {{ $cutEnd }}mm;"></div>
     @foreach($page as $t)
     <div class="tks-slot">
-        @if($book)
-        <div class="tks-foil">
-            <div class="num">{{ $t['number'] }}</div>
-            <div class="sm">{{ $t['type'] }}@if($t['price'] !== null) · {{ $sym }}{{ number_format($t['price'], 2) }}@endif</div>
-            <div class="sm">{{ $book->label }}</div>
-            <div class="lbl">Buyer's name</div><div class="line"></div>
-            <div class="lbl">Phone</div><div class="line"></div>
-            <div class="sm" style="margin-top:2.6mm;">Paid &#9744; Cash &#9744; Other</div>
-            <div class="keep">Counterfoil · keep in book</div>
-        </div>
-        <div class="tks-perf"><i>&#9986;</i></div>
-        @endif
         <div class="tks-fit">
-            @include('event-tickets.partials.ticket-paper', ['d' => $design, 't' => $t, 'logo' => $logo])
+            @include('event-tickets.partials.ticket-paper', ['d' => $design, 't' => $t, 'logo' => $logo, 'foil' => $book ? $book->label : null])
         </div>
     </div>
     @endforeach

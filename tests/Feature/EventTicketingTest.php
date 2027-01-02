@@ -503,7 +503,7 @@ class EventTicketingTest extends TestCase
         // Cover page + 6 tickets at 4 to an A4 page = 3 pages; every ticket has a counterfoil,
         // its QR code and a line for the buyer's name.
         $this->assertSame(3, substr_count($html, 'class="tks-page'));
-        $this->assertSame(6, substr_count($html, 'class="tks-foil"'));
+        $this->assertSame(6, substr_count($html, 'class="etkp-foil"'));
         $this->assertSame(6, substr_count($html, 'alt="QR code"'));
         $this->assertSame(6, substr_count($html, 'class="etkp-write"'));
 
@@ -519,7 +519,7 @@ class EventTicketingTest extends TestCase
         $this->assertSame(2, substr_count($html, 'class="tks-page'));
         $this->assertSame(5, substr_count($html, 'class="tks-slot"'));
         $this->assertSame(5, substr_count($html, 'alt="QR code"'));
-        $this->assertStringNotContainsString('class="tks-foil"', $html);
+        $this->assertStringNotContainsString('class="etkp-foil"', $html);
     }
 
     public function test_event_portal_has_one_tickets_entry(): void
