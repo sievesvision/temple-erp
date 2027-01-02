@@ -512,6 +512,51 @@ class EventTicketingTest extends TestCase
         $this->actingAs($this->user())->get(route('admin.events.tickets', $this->event->slug) . '?tab=books')->assertOk()->assertSee($range);
     }
 
+    public function test_ticket_numbers_run_in_one_unbroken_sequence_per_event(): void
+    {
+        // Another event selling at the same time must not leave gaps in this event's numbers.
+        $otherId = DB::table('events')->insertGetId(['event_name' => 'Navarathri Night', 'slug' => 'navarathri-night', 'event_date' => now()->addMonth()->toDateString(), 'status' => 'Upcoming', 'created_at' => now(), 'updated_at' => now()]);
+        EventTicketSetting::create(['event_id' => $otherId, 'enabled' => true, 'online_sales' => true, 'counter_sales' => true, 'capacity' => 50, 'fee_mode' => 'absorb', 'max_per_order' => 20, 'hold_minutes' => 30]);
+        $otherType = EventTicketType::create(['event_id' => $otherId, 'name' => 'Adult', 'price' => 10, 'seats_per_ticket' => 1, 'min_per_order' => 1, 'channel' => 'both', 'status' => 'Active']);
+        $other = Event::find($otherId);
+
+        $a = $this->paidOrder([$this->adult->id => 2]);
+        EventTicketService::createOrder($other, ['channel' => 'counter', 'status' => 'Paid', 'payment_method' => 'Cash', 'cart' => [$otherType->id => 3], 'customer_name' => 'X']);
+        EventTicketService::createBooks($this->event, $this->adult, null, 1, 3, 'Book', null);
+        $b = $this->paidOrder([$this->adult->id => 1]);
+
+        $prefix = EventTicketSetting::forEvent($this->event)->prefix();
+        $numbers = EventTicketPass::where('event_id', $this->event->event_id)->orderBy('id')->pluck('pass_number')->all();
+        $this->assertSame(array_map(fn ($n) => $prefix . '-' . str_pad((string) $n, 5, '0', STR_PAD_LEFT), range(1, 6)), $numbers);
+        $otherPrefix = EventTicketSetting::forEvent($other)->prefix();
+        $this->assertSame($otherPrefix . '-00001', EventTicketPass::where('event_id', $otherId)->orderBy('id')->value('pass_number'));
+    }
+
+    public function test_paper_books_hold_their_seats_so_the_event_cannot_be_oversold(): void
+    {
+        // Capacity 10: a book of 4 leaves 6 for online and counter sales.
+        EventTicketService::createBooks($this->event, $this->adult, null, 1, 4, 'Book', null);
+        $settings = EventTicketSetting::forEvent($this->event);
+        $this->assertSame(6, EventTicketService::seatsRemaining($this->event, $settings));
+
+        try {
+            $this->paidOrder([$this->adult->id => 7]);
+            $this->fail('Sold more seats than were left.');
+        } catch (RuntimeException $e) {
+            $this->assertMatchesRegularExpression('/Only 6 .*left/', $e->getMessage());
+        }
+        $this->paidOrder([$this->adult->id => 6]);
+        $this->assertSame(0, EventTicketService::seatsRemaining($this->event, $settings));
+
+        // The book comes back with 1 sold: its 3 unsold tickets are cancelled and the seats reopen.
+        $book = EventTicketBook::first();
+        EventTicketService::returnBook($book, [$book->passes->first()->id], 50, null, null);
+        $this->assertSame(3, EventTicketService::seatsRemaining($this->event, $settings));
+
+        $dash = $this->actingAs($this->user())->get(route('admin.events.tickets', $this->event->slug))->assertOk();
+        $dash->assertSee('Seats left');
+    }
+
     public function test_counter_prints_four_designed_tickets_to_an_a4_page(): void
     {
         $order = EventTicketService::createOrder($this->event, ['channel' => 'counter', 'status' => 'Paid', 'payment_method' => 'Cash', 'cart' => [$this->adult->id => 5], 'customer_name' => 'Counter Buyer']);

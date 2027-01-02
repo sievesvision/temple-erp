@@ -434,24 +434,42 @@ class EventTicketService
         self::sendTickets($order->fresh());
     }
 
+    /**
+     * The next ticket number for a prefix: PREFIX-00001, -00002, … in one unbroken run for the
+     * event, whichever way the ticket was issued (online, counter, paper book). Call inside a
+     * transaction holding the event's settings lock.
+     */
+    public static function nextPassNumber(string $prefix): string
+    {
+        $last = EventTicketPass::where('pass_number', 'like', $prefix . '-%')
+            ->orderByRaw('LENGTH(pass_number) DESC')->orderByDesc('pass_number')
+            ->lockForUpdate()->value('pass_number');
+        $n = 0;
+        if ($last && preg_match('/-(\d+)$/', $last, $m)) {
+            $n = (int) $m[1];
+        }
+
+        return $prefix . '-' . str_pad((string) ($n + 1), 5, '0', STR_PAD_LEFT);
+    }
+
     /** Creates a pass and one attendee per seat. */
     public static function createPass(int $eventId, ?int $sessionId, ?int $typeId, int $seats, string $status, array $extra = [], array $labels = []): EventTicketPass
     {
-        $settings = EventTicketSetting::where('event_id', $eventId)->first();
-        $prefix = $settings ? $settings->prefix() : 'EVT';
+        $pass = DB::transaction(function () use ($eventId, $sessionId, $typeId, $seats, $status, $extra) {
+            // Lock the event's settings row so two sales at once cannot take the same number.
+            $settings = EventTicketSetting::where('event_id', $eventId)->lockForUpdate()->first();
+            $prefix = $settings ? $settings->prefix() : 'EVT';
 
-        $pass = EventTicketPass::create(array_merge([
-            'event_id' => $eventId,
-            'session_id' => $sessionId,
-            'ticket_type_id' => $typeId,
-            // Placeholder until the id is known; must fit the 30-char column (MySQL enforces it).
-            'pass_number' => 'TMP-' . Str::random(24),
-            'token' => self::newToken(),
-            'status' => $status,
-            'seats' => $seats,
-        ], $extra));
-        $pass->pass_number = $prefix . '-' . str_pad((string) $pass->id, 5, '0', STR_PAD_LEFT);
-        $pass->save();
+            return EventTicketPass::create(array_merge([
+                'event_id' => $eventId,
+                'session_id' => $sessionId,
+                'ticket_type_id' => $typeId,
+                'pass_number' => self::nextPassNumber($prefix),
+                'token' => self::newToken(),
+                'status' => $status,
+                'seats' => $seats,
+            ], $extra));
+        });
 
         // One QR per seat; an add-on (0 seats) still gets one QR, marked collected when scanned.
         for ($s = 1; $s <= max(1, $seats); $s++) {
@@ -771,7 +789,9 @@ class EventTicketService
                 ->where('event_ticket_orders.status', 'Paid')
                 ->sum('event_ticket_order_items.line_total');
 
-            return ['type' => $type, 'sold' => $sold, 'in_books' => $inBooks, 'revenue' => round($revenue, 2)];
+            $left = $type->quantity_limit ? max(0, (int) $type->quantity_limit - self::typeTaken($type)) : null;
+
+            return ['type' => $type, 'sold' => $sold, 'in_books' => $inBooks, 'left' => $left, 'revenue' => round($revenue, 2)];
         });
 
         return [

@@ -62,8 +62,8 @@
         $inPct = $summary['seats_sold'] ? (int) round($summary['checked_in'] / $summary['seats_sold'] * 100) : 0;
     @endphp
     <div class="row g-3 mb-3">
-        <div class="col-6 col-lg-3"><div class="kpi"><div class="l">Seats sold</div><div class="v">{{ number_format($summary['seats_sold']) }}@if($cap)<span class="muted" style="font-size:.9rem;"> / {{ number_format($cap) }}</span>@endif</div>
-            <div class="s">{{ $summary['seats_in_books'] }} in paper books · {{ max(0, $summary['seats_held']) }} being paid for</div>@if($pct !== null)<div class="bar"><span style="width:{{ $pct }}%"></span></div>@endif</div></div>
+        <div class="col-6 col-lg-3"><div class="kpi"><div class="l">Seats left</div><div class="v">@if($cap){{ number_format(max(0, $cap - $used)) }}<span class="muted" style="font-size:.9rem;"> / {{ number_format($cap) }}</span>@else<span style="font-size:1.1rem;">No limit</span>@endif</div>
+            <div class="s">{{ number_format($summary['seats_sold']) }} sold · {{ number_format($summary['seats_in_books']) }} in paper books · {{ max(0, $summary['seats_held']) }} being paid for</div>@if($pct !== null)<div class="bar"><span style="width:{{ $pct }}%"></span></div>@endif</div></div>
         <div class="col-6 col-lg-3"><div class="kpi"><div class="l">Money taken</div><div class="v">{{ $money($summary['net']) }}</div><div class="s">{{ $summary['orders'] }} bookings · refunds {{ $money($summary['refunded']) }}</div></div></div>
         <div class="col-6 col-lg-3"><div class="kpi"><div class="l">Ticket income</div><div class="v">{{ $money($summary['ticket_income']) }}</div><div class="s">Discounts {{ $money($summary['discounts']) }} · card fees {{ $money($summary['fees']) }} · donations {{ $money($summary['donations']) }}</div></div></div>
         <div class="col-6 col-lg-3"><div class="kpi"><div class="l">Checked in</div><div class="v">{{ number_format($summary['checked_in']) }} <span class="muted" style="font-size:.9rem;">/ {{ number_format($summary['seats_sold']) }}</span></div><div class="bar"><span style="width:{{ $inPct }}%;background:#16a34a;"></span></div></div></div>
@@ -71,11 +71,11 @@
     <div class="row g-3">
         <div class="col-lg-7">
             <div class="et-card"><div class="hd"><h2>By ticket type</h2></div><div class="bd p-0">
-                <table class="et"><thead><tr><th>Type</th><th class="text-end">Price</th><th class="text-end">Sold</th><th class="text-end">In books</th><th class="text-end">Limit</th><th class="text-end">Income</th></tr></thead><tbody>
+                <table class="et"><thead><tr><th>Type</th><th class="text-end">Price</th><th class="text-end">Sold</th><th class="text-end">In books</th><th class="text-end">Left</th><th class="text-end">Income</th></tr></thead><tbody>
                 @forelse($summary['types'] as $row)
                     <tr><td>{{ $row['type']->name }} @if($row['type']->seats() > 1)<span class="muted">· {{ $row['type']->seats() }} seats</span>@elseif($row['type']->isAddon())<span class="muted">· add-on</span>@endif @if($row['type']->status !== 'Active')<span class="pill p-off">Off</span>@endif</td>
                         <td class="text-end">{{ $money($row['type']->currentPrice()) }}</td><td class="text-end">{{ $row['sold'] }}</td><td class="text-end">{{ $row['in_books'] }}</td>
-                        <td class="text-end">{{ $row['type']->quantity_limit ?: '—' }}</td><td class="text-end">{{ $money($row['revenue']) }}</td></tr>
+                        <td class="text-end">@if($row['type']->quantity_limit){{ $row['left'] }} <span class="muted small">/ {{ $row['type']->quantity_limit }}</span>@else<span class="muted">—</span>@endif</td><td class="text-end">{{ $money($row['revenue']) }}</td></tr>
                 @empty
                     <tr><td colspan="6" class="muted text-center py-4">No ticket types yet. @if($canManage)<a href="?tab=types">Add one</a>.@endif</td></tr>
                 @endforelse
@@ -191,13 +191,14 @@
     <div class="et-card">
         <div class="hd"><h2>Ticket types</h2><button class="btn btn-sm btn-maroon" data-edit-type="{}"><i class="bi bi-plus-lg"></i> Add ticket type</button></div>
         <div class="bd p-0 table-responsive">
-            <table class="et"><thead><tr><th>Name</th><th class="text-end">Price</th><th>Early bird</th><th class="text-end">Seats each</th><th class="text-end">Limit</th><th>Sold on</th><th>Session</th><th>Status</th><th></th></tr></thead><tbody>
+            <table class="et"><thead><tr><th>Name</th><th class="text-end">Price</th><th>Early bird</th><th class="text-end">Seats each</th><th class="text-end">Taken</th><th class="text-end">Limit</th><th>Sold on</th><th>Session</th><th>Status</th><th></th></tr></thead><tbody>
             @forelse($types as $t)
                 <tr>
                     <td><strong>{{ $t->name }}</strong>@if($t->hidden) <span class="pill p-offered">Code only</span>@endif @if($t->category)<div class="muted small">{{ $t->category }}</div>@endif</td>
                     <td class="text-end">{{ $money($t->price) }}</td>
                     <td>@if($t->early_bird_price !== null){{ $money($t->early_bird_price) }} <span class="muted small">until {{ $t->early_bird_until?->format('d M Y g:i A') }}</span>@else<span class="muted">—</span>@endif</td>
                     <td class="text-end">{{ $t->isAddon() ? 'Add-on' : $t->seats() }}@if($t->seats() > 1)<div class="muted small">{{ implode(', ', $t->seatLabelList()) }}</div>@endif</td>
+                    <td class="text-end">{{ \App\Services\EventTicketService::typeTaken($t) }}<div class="muted small">incl. paper books</div></td>
                     <td class="text-end">{{ $t->quantity_limit ?: '—' }}</td>
                     <td>{{ ['both' => 'Online + counter', 'online' => 'Online only', 'counter' => 'Counter only'][$t->channel] ?? $t->channel }}</td>
                     <td>{{ $t->session->name ?? 'All' }}</td>
@@ -208,7 +209,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="9" class="muted text-center py-4">No ticket types yet — add Adult, Child, Family and so on.</td></tr>
+                <tr><td colspan="10" class="muted text-center py-4">No ticket types yet — add Adult, Child, Family and so on.</td></tr>
             @endforelse
             </tbody></table>
         </div>
